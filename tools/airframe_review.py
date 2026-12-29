@@ -1,4 +1,4 @@
-"""Repeatable side, wing, and high-lift views of every flyable geometry."""
+"""Repeatable nose, wing, exit, tail and gear views of every flyable geometry."""
 
 import argparse
 import json
@@ -57,6 +57,18 @@ def render(regs, folder, size):
             g.f.flaps = 30
             view("flaps", (span * 0.484, -span * 0.133, z - 0.26 * r), 157, 25, span * 1.48)
             view("below", (span * 0.385, span * 0.091, z - r), 23, -30, span * 1.42)
+            g.f.airborne = False
+            g.f.spoilers = g.f.reverse = 1
+            engine = max(g.jet.fans, key=lambda rotor: rotor.getX())
+            if spec["series"] == "A380-800":
+                engine = min(
+                    (f for f in g.jet.fans if f.getX() > 0), key=lambda rotor: rotor.getX()
+                )
+            center = engine.getPos(g.jet.root) + Vec3(0, -1, 0)
+            view("reverse", center, 108, -7, spec["diameter"] * 3.2 if "diameter" in spec else 7.7)
+            view("lift-dump", (span * 0.484, -span * 0.133, z - 0.26 * r), 157, 25, span * 1.48)
+            g.f.spoilers = g.f.reverse = 0
+            g.f.airborne = True
             if jumbo or spec["series"].startswith("787"):
                 view("markings", (-span * 0.52, -span * 0.047, z), -14, -64, span * 1.24)
                 for demand in (0, 15, 30):
@@ -68,6 +80,19 @@ def render(regs, folder, size):
                         19,
                         span * 0.85,
                     )
+            g.f.flaps = 0
+            view("aft", (-r, -length * 0.315, z + r * 0.57), -103, 8, length * 0.82)
+            view("exits", (-r, 0, z), -86, 6, length * 0.85)
+            main_y = length / 2 - g.jet.landing.main_d if g.jet.variant else 0
+            for pct in (100, 50, 0):
+                g.f.gear = pct / 100
+                view(
+                    f"gear-{pct}",
+                    (0, main_y - (1.5 if spec["axles"] > 1 else 0), spec["clearance"]),
+                    162,
+                    -43,
+                    spec["track"] * 2.45,
+                )
             print(reg, spec["mesh"], flush=True)
     finally:
         g.destroy()
@@ -88,6 +113,11 @@ def index(folder):
                 for v in views
                 if v != "plan" and (folder.parent / "review-before" / f"{reg}-{v}.png").is_file()
             ]
+        for key in ("exits", "aft", "reverse", "lift-dump"):
+            if (folder / f"{reg}-{key}.png").is_file():
+                views.append(key)
+        if all((folder / f"{reg}-gear-{n}.png").is_file() for n in (100, 50, 0)):
+            views.append("gear")
         if (folder / f"{reg}-markings.png").is_file():
             views.append("markings")
         if all((folder / f"{reg}-tracks-{n}.png").is_file() for n in (0, 15, 30)):

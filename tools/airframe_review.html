@@ -28,11 +28,11 @@ footer{margin-top:12px}
 <header><div><small>STRAIT WINGS　 /　 MODEL REVIEW</small><h1>机体复核</h1></div>
 <div class="tools"><button id="prev" aria-label="上一构型">←</button><select id="plane" aria-label="构型"></select><button id="next" aria-label="下一构型">→</button></div></header>
 <nav aria-label="视角"></nav><div id="title"></div><div id="gallery"></div>
-<footer>← → 切换飞机，单击图片查看原图。下方标注为游戏内襟翼指令。图册仅展示模型，未包含实机照片。</footer>
+<footer>← → 切换飞机，单击图片查看原图。襟翼行程标注游戏内指令。图册仅展示模型，未包含实机照片。</footer>
 </main>
 <script>
 const fleet=__REGISTRATIONS__;
-const views={profile:'机鼻侧面',front:'斜前方',plan:'主翼俯视',flaps:'襟翼展开',below:'机翼下方',markings:'翼下机号',tracks:'襟翼行程'};
+const views={profile:'机鼻侧面',front:'斜前方',plan:'主翼俯视',flaps:'襟翼展开',below:'机翼下方',exits:'翼上舷窗',aft:'后舱与尾翼',gear:'主起落架收放',markings:'翼下机号',tracks:'襟翼行程',reverse:'反推展开','lift-dump':'接地扰流板'};
 const select=document.getElementById('plane'), nav=document.querySelector('nav'), gallery=document.getElementById('gallery');
 let view='profile';
 fleet.forEach(({mesh,reg})=>select.add(new Option(mesh+'　·　'+reg,reg)));
@@ -54,7 +54,9 @@ function show(){
     img.src=link.href=path;img.alt=plane.reg+' '+title;caption.textContent=title+'　·　'+plane.mesh;
     link.append(img);fig.append(link,caption);gallery.append(fig);
   }
-  if(view==='tracks'){
+  if(view==='gear'){
+    for(const [k,title] of [[100,'放下'],[50,'收放中途'],[0,'收起']]) picture(plane.reg+'-gear-'+k+'.png',title);
+  }else if(view==='tracks'){
     for(const k of [0,15,30]) picture(plane.reg+'-tracks-'+k+'.png','襟翼 '+k);
   }else{
     const file=plane.reg+'-'+view+'.png';
