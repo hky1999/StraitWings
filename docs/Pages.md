@@ -4,9 +4,9 @@
 
 ## 可以交付什么
 
-- 仅发布 `web/`。本版共 442 个文件，64,128,986 字节，约 61.2 MiB。首页、机库、80 个机号、按需加载的 22 份网格、手动驾驶和两条示范航线均可静态托管。机型参数取自 `web/handling.mjs`。
-- 在本机将静态根目录挂在 `/StraitWings/` 后，通过 HTTP 逐个请求文件，核对了内容和模块 MIME。页面使用相对链接，机体和纹理相对 `import.meta.url` 解析。另跑过 39 项 Node 测试。实际 CDN 的缓存、模块 MIME 和用户浏览器渲染仍需在首次发布后检查。
-- [GitHub Pages 的限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)包括站点最大 1 GB 和每月 100 GB 软带宽上限。每人若完整下载站点一次，约 1,560 次即可接近该带宽。正常游戏只加载所选机型的资源，实际访问量取决于缓存与换机频率。
+- 仅发布 `web/`。本版共 561 个文件，72,734,578 字节，约 69.4 MiB。首页、80 个民航机号、16 型军机、按需加载的 38 份网格、手动驾驶和两条示范航线均可静态托管。机型参数取自 `web/handling.mjs`。
+- 在本机将静态根目录挂在 `/StraitWings/` 后，通过 HTTP 逐个请求文件，核对了内容和模块 MIME。页面使用相对链接，机体和纹理相对 `import.meta.url` 解析。另跑过 45 项 Node 测试。实际 CDN 的缓存、模块 MIME 和用户浏览器渲染仍需在首次发布后检查。
+- [GitHub Pages 的限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)包括站点最大 1 GB 和每月 100 GB 软带宽上限。每人若完整下载站点一次，约 1,375 次即可接近该带宽。正常游戏只加载所选机型的资源，实际访问量取决于缓存与换机频率。
 - [Pages 的可见性说明](https://docs.github.com/en/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site)解释了受限发布的适用条件。在这个公开仓库发布将提供公开访问。保留个人访问权限时继续使用原私有站点或游戏内的 **厦门航线**。
 - Pages 无法运行 Python 服务、桌面 JSBSim、OpenVINO 或本机模型。远程站点使用浏览器端规则控制器，`/pilot/` 仅用于 127.0.0.1 本机模式。公开发布前需复核涂装和素材的使用许可，保留地图数据、署名、下载入口及依赖许可。
 
