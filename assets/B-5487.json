@@ -1,0 +1,35 @@
+{
+  "registration": "B-5487",
+  "type": "737-85C",
+  "series": "737-800",
+  "msn": 35058,
+  "operator": "厦门航空",
+  "length": 39.5,
+  "span": 35.8,
+  "height": 12.5,
+  "engines": "CFM56-7B",
+  "reference": "B-5487.jpg",
+  "sha256": "c2b2064da6c3eac5a6918430548fd43546698f51abff15a756eedf73d3b9aba4",
+  "sample_pixels": {
+    "tail": [
+      320,
+      409
+    ],
+    "belly": [
+      591,
+      716
+    ],
+    "turquoise": [
+      1504,
+      707
+    ],
+    "navy": [
+      1194,
+      600
+    ]
+  },
+  "sources": [
+    "https://www.airnavradar.com/data/registration/B-5487",
+    "https://www.boeing.com/commercial/737ng"
+  ]
+}

@@ -1,0 +1,5 @@
+numpy==2.2.6
+openvino==2026.5.1
+openvino-telemetry==2026.5.1
+Panda3D==1.10.16
+pillow==13.0.0

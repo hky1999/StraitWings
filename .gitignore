@@ -1,0 +1,11 @@
+.venv/
+.local/
+__pycache__/
+*.py[cod]
+*.log
+*.egg-info/
+.vscode/
+.idea/
+reference/raw/
+dist/
+build/
