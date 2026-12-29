@@ -40,7 +40,7 @@ async function loadPaint(loader, url) {
     let timeout;
     try {
       const fallback = new Promise((_, reject) => {
-        timeout = setTimeout(() => reject(new Error('贴图加载超时')), 10000);
+        timeout = setTimeout(() => reject(new Error('贴图加载超时')), url.protocol === 'https:' ? 90000 : 10000);
       });
       return await Promise.race([loader.loadAsync(url.href), fallback]);
     } catch (error) {
@@ -52,14 +52,35 @@ async function loadPaint(loader, url) {
   }
 }
 
+async function packedPaint(spec, base) {
+  if (!spec.paintPack) return null;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 90000);
+  try {
+    const response = await fetch(new URL(spec.paintPack, base), { signal: controller.signal });
+    if (!response.ok) throw Error('Missing paint pack');
+    return await response.json();
+  } catch {
+    // An old catalogue can survive a release. Fall back to its individual images.
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function aircraft(scene, spec, { preview = false } = {}) {
   const base = new URL(spec.military ? './assets/airshow/' : './assets/fleet/', import.meta.url);
   const loader = new T.TextureLoader();
   const textures = new Map();
+  const pack = packedPaint(spec, base);
   const [{ scene: model }] = await Promise.all([
     rigBytes(new URL(spec.rig, base)).then((data) => new GLTFLoader().parseAsync(data, base.href)),
     ...Object.entries(spec.slots).map(async ([name, file]) => {
-      const tex = await loadPaint(loader, new URL(file, base));
+      const data = (await pack)?.[file];
+      const original = () => loadPaint(loader, new URL(file, base));
+      const tex = data?.startsWith('data:image/webp;base64,')
+        ? await loader.loadAsync(data).catch(original)
+        : await original();
       tex.flipY = false;
       tex.colorSpace = T.SRGBColorSpace;
       tex.anisotropy = 8;

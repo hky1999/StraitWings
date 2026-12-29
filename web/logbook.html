@@ -18,6 +18,11 @@
     <script type="importmap">
       { "imports": { "three": "./vendor/three.module.min.js" } }
     </script>
+    <link rel="modulepreload" href="./fleet.mjs" />
+    <link rel="modulepreload" href="./viewer.mjs" />
+    <link rel="modulepreload" href="./vendor/three.module.min.js" />
+    <link rel="modulepreload" href="./vendor/three.core.min.js" />
+    <link rel="modulepreload" href="./vendor/GLTFLoader.js" />
   </head>
   <body>
     <main>
@@ -116,7 +121,7 @@
         <template id="entry">
           <article>
             <button class="show">
-              <img alt="" loading="lazy" width="824" height="378" decoding="async" />
+              <img alt="" loading="lazy" fetchpriority="low" width="824" height="378" decoding="async" />
               <span class="caption"><strong></strong><span></span></span>
               <span class="carrier"></span>
             </button>

@@ -36,7 +36,11 @@ async function exhibit(reg, scroll = false) {
     $('sky').scrollIntoView({
       behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
-  $('poster').hidden = true;
+  $('poster').src = './assets/fleet/' + reg + '.webp';
+  $('poster').alt = reg + ' ' + plane.operator + ' ' + label;
+  $('poster').hidden = false;
+  $('gesture').hidden = true;
+  document.querySelector('canvas').style.visibility = 'hidden';
   $('gear').disabled = $('reset').disabled = true;
   $('loading').hidden = false;
   $('loading').textContent = '正在装载 ' + reg + '…';
@@ -46,17 +50,15 @@ async function exhibit(reg, scroll = false) {
     preview ??= viewer(document.querySelector('canvas'));
     await preview.load(plane);
     if (token !== serial) return;
+    $('poster').hidden = true;
+    document.querySelector('canvas').style.visibility = 'visible';
     $('loading').hidden = true;
     $('gesture').hidden = false;
     $('gear').disabled = $('reset').disabled = false;
   } catch (error) {
     if (token !== serial) return;
     console.warn('3D preview unavailable', error);
-    $('poster').src = './assets/fleet/' + reg + '.webp';
-    $('poster').alt = reg + ' ' + plane.operator + ' ' + label;
-    $('poster').hidden = false;
-    $('gesture').hidden = true;
-    $('loading').textContent = '静态预览 · 三维飞行需要 WebGL 2';
+    $('loading').textContent = '静态预览 · 请检查网络连接和 WebGL 2 支持';
   }
 }
 

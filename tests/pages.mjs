@@ -43,6 +43,24 @@ test('The airshow hangar has separate models and does not add passenger records'
       assert(existsSync(join(output, 'assets/airshow', name)), id + ' / ' + name);
   }
 });
+test('Each aircraft can fetch its exact paint in a single request on Pages', () => {
+  for (const folder of ['fleet', 'airshow']) {
+    const base = 'assets/' + folder + '/';
+    const catalogue = JSON.parse(text(base + 'catalog.json'));
+    for (const spec of Object.values(catalogue)) {
+      assert.match(spec.paintPack, /^[A-Za-z0-9_-]+-[0-9a-f]{16}\.json$/);
+      const pack = JSON.parse(text(base + spec.paintPack));
+      for (const file of new Set(Object.values(spec.slots))) {
+        const bytes = readFileSync(join(source, base, file));
+        assert.equal(pack[file], 'data:image/webp;base64,' + bytes.toString('base64'));
+      }
+    }
+  }
+  for (const page of ['index.html', 'logbook.html', 'flight.html']) {
+    const { imports } = JSON.parse(text(page).match(/<script type="importmap">([^<]+)<\/script>/)[1]);
+    assert.match(imports['./aircraft.mjs'], /^\.\/aircraft\.mjs\?v=[0-9a-f]{16}$/);
+  }
+});
 test('The web root shows the book, old game links and both game screens stay in the project', () => {
   assert.match(text('index.html'), /我坐过的飞机/);
   assert.match(text('index.html'), /location\.replace\("\.\/flight\.html"/);

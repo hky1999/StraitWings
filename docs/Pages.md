@@ -38,7 +38,9 @@ node tools/build_pages.mjs
 
 ## 发布范围与检查
 
-本版包含 566 个文件，约 67 MiB。民航和[军机机库](AIRSHOW.md)按需加载 38 套三维网格。49 项网页测试覆盖 80 架民航和 16 型军机前往两个目的地的 192 次航线模拟。机型参数见 [handling.mjs](../web/handling.mjs)。
+本版包含 662 个文件，约 78 MiB。民航和[军机机库](AIRSHOW.md)按需加载 38 套三维网格。50 项网页测试覆盖 80 架民航和 16 型军机前往两个目的地的 192 次航线模拟。机型参数见 [handling.mjs](../web/handling.mjs)。
+
+乘机册会在三维模型下载期间先展示所选飞机的缩略图。发布时每架飞机的涂装会打成独立的 JSON 文件，内含原始 WebP 图像，换机时按需加载。以 B-5487 为例，7 张贴图只需一次请求。原始图片作为旧版缓存和网络出错时的后备。桌面模式继续使用独立贴图。
 
 此项目站点[公开可见](https://docs.github.com/en/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site)。原私有站点和本机模式独立运行。发布前核对素材的使用许可，保留地图署名和依赖许可。流量取决于换机次数和浏览器缓存，发布容量及带宽以 [GitHub Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)为准。
 
