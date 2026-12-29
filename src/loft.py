@@ -6,11 +6,10 @@ from math import atan2, ceil, cos, pi, sin, sqrt
 
 from panda3d.core import Vec3
 
-from .design import BODY, read
+from .design import BODY
+from .design import DECKS as DECKS
 from .joints import ALLOY, DARK, GLASS, METAL, TIRE
 from .mesh import WHITE, Mesh
-
-DECKS = read("decks")
 
 
 def mix(a, b, t):
@@ -56,7 +55,13 @@ def openings(data, length):
         for d in exits:
             yield index, "exit", d, deck.get("exit_level", deck["level"] - 0.079), 0.52, 1.12
         a, b = map(station, deck["range"])
-        w, h = (0.30, 0.465) if data.get("tailspan") == 19 else (0.26, 0.372)
+        w, h = (
+            (0.30, 0.465)
+            if len(data["decks"]) == 1
+            and len(data.get("lower", [])) == 3
+            and data.get("tailspan") == 19
+            else (0.26, 0.372)
+        )
         # Reserve the outer frame, hatch seal and a strip of clear skin.
         reserved = [(d, deck["door"][0] * 0.5 + 0.032 + w * 0.5 + 0.014 + 0.17) for d in doors]
         reserved.extend((d, 0.26 + 0.032 + w * 0.5 + 0.014 + 0.115) for d in exits)
@@ -218,58 +223,6 @@ class Shell:
                     )
 
 
-class StandardShell(Shell):
-    """Polar texture chart and simple sections for the remaining airframes."""
-
-    def __init__(self, rig, sec, side):
-        self.rig = rig
-        self.s = side
-        self.front = rig.L * 0.5
-        points = [(round(self.front - y, 7), r, h, k) for y, r, h, k in sec]
-        self.sample = sectional(points)
-        self.start = self.end = self.cut = 0
-        ds = {p[0] for p in points} | {rig.landing.nose_split}
-        for a, b, _n, _label in rig.landing.bays:
-            ds.update([a, (a + b) * 0.5, b])
-        # Fit window bevels to sampled skin even at the taper. Using the raw
-        # sparse stations here leaves gaps at the rear service door.
-        for (a, *_), (b, *_) in zip(points, points[1:], strict=False):
-            count = ceil((b - a) / 0.45)
-            ds.update(mix(a, b, j / count) for j in range(1, count))
-        self.ds = sorted(ds)
-        self.surface = Mesh()
-        self.loft()
-        self.surface.finish(rig.root, "pressure hull").setTag("side", str(side))
-        self.data = {"decks": [DECKS[rig.spec.get("cabin", rig.model)]]}
-        self.frames, self.seals, self.windows = Mesh(), Mesh(), Mesh()
-        self.fittings()
-        self.frames.finish(rig.root, "cabin reveals")
-        self.seals.finish(rig.root, "exit markings and handles")
-        self.windows.finish(rig.root, "cabin glazing", kind=7)
-
-    def chart(self, p):
-        d = self.front - p.y
-        r, h, k = self.sample(d)
-        a = atan2(abs(p.x) / r, (2 * p.z - h - k) / (h - k))
-        t = max(0.0, min(1.0, (0.088 - d / self.rig.L) / 0.048))
-        v = 1 - a / pi
-        deck = DECKS[self.rig.spec.get("cabin", self.rig.model)]
-        # Hold the window line fixed on the UV chart through aft taper.
-        if 0.095 < d / self.rig.L < 0.87:
-            angle = atan2(
-                sqrt(max(0, 1 - ((2 * deck["level"] - h - k) / (h - k)) ** 2)),
-                (2 * deck["level"] - h - k) / (h - k),
-            )
-            v += (
-                (angle / pi - 326 / 768)
-                * max(0, 1 - abs(p.z - deck["level"]) / 1.45)
-                * min(1, (d / self.rig.L - 0.095) * 28, (0.87 - d / self.rig.L) * 24)
-            )
-        return 0.5 + self.s * p.y / self.rig.L, mix(
-            v, 0.5 + (p.z - self.rig.Z) * 0.3183 / self.rig.R, t * t * (3 - 2 * t)
-        )
-
-
 class Hull(Shell):
     def __init__(self, rig):
         self.rig = rig
@@ -323,6 +276,13 @@ class Hull(Shell):
         loop = [self.point(d, pi * i / 68, 0.004) for i in range(69)]
         for a, b in zip(loop, loop[1:], strict=False):
             self.details.tube(a, b, 0.0065, METAL, 5, caps=False)
+        if self.rig.model == "777-300ER":
+            for d, z in ((2.54, -0.13), (2.83, 0.04), (3.13, 0.19)):
+                p = self.point(d, pi * 0.5 + z, 0.009)
+                self.details.tube(
+                    p, p + Vec3(0.078 * self.s, 0.121, -0.056), 0.024, METAL, 10, 0.011
+                )
+            return
         for d, z in ((self.start + 0.57, -0.055), (self.start + 0.85, 0.23)):
             if self.rig.jumbo:
                 d += 0.75
@@ -385,7 +345,13 @@ class Hull(Shell):
             u = x / (b - a).length()
             v = y / (d - a).length()
             outer = index == len(self.data["lower"]) - 2
-            scale = 0.20 if outer and self.rig.dream else 0.05 if outer else 0.023
+            scale = (
+                0.20
+                if outer and (self.rig.dream or self.data.get("mask"))
+                else 0.05
+                if outer
+                else 0.023
+            )
             result = []
             for i, j, dx, dy in [
                 (u, v, 1, 1),
@@ -407,14 +373,15 @@ class Hull(Shell):
         rim = ring(0.023, 0.024, 0)
         gasket = ring(0.04, 0.046, 0.005)
         glass = ring(0.052, 0.059, 0.012)
+        surround = DARK if self.data.get("mask") else BODY
         for j, p in enumerate((a, b, c, d)):
             for i in range(4):
                 n = j * 4 + i
                 q = (a, b, c, d)[(j + 1) % 4] if i == 3 else p
                 if i == 3:
-                    self.details.face([p, q, rim[n + 1], rim[n]], BODY)
+                    self.details.face([p, q, rim[n + 1], rim[n]], surround)
                 else:
-                    self.details.face([p, rim[n + 1], rim[n]], BODY)
+                    self.details.face([p, rim[n + 1], rim[n]], surround)
         self.details.grid([rim, gasket], DARK if self.rig.dream else METAL)
         self.details.grid([gasket, glass], TIRE)
         pane = Mesh()

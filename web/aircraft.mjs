@@ -10,6 +10,27 @@ async function rigBytes(url) {
   return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
+// The windshield surround and the two mirrored shell halves have different
+// winding. Three.js flips normals on back faces of double-sided materials.
+// Align each indexed triangle with its authored outward vertex normals once.
+function orientSkin(geometry) {
+  const index = geometry.index.array;
+  const { position, normal } = geometry.attributes;
+  const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), n = new T.Vector3();
+  for (let i = 0; i < index.length; i += 3) {
+    a.fromBufferAttribute(position, index[i]);
+    b.fromBufferAttribute(position, index[i + 1]).sub(a);
+    c.fromBufferAttribute(position, index[i + 2]).sub(a);
+    n.fromBufferAttribute(normal, index[i]);
+    if (b.cross(c).dot(n) < 0) {
+      const tmp = index[i + 1];
+      index[i + 1] = index[i + 2];
+      index[i + 2] = tmp;
+    }
+  }
+  geometry.index.needsUpdate = true;
+}
+
 export async function aircraft(scene, spec) {
   const base = new URL('./assets/fleet/', import.meta.url);
   const loader = new T.TextureLoader();
@@ -62,6 +83,7 @@ export async function aircraft(scene, spec) {
     if (part === 'CFM56 fan' || part === 'fan') fans.push(n);
     if (part === 'CFM56-7B' || part === 'engine mount') engines.push(n);
     if (part === 'winglet') tips.push(n);
+    if (part === 'pressure hull' && n.isMesh) orientSkin(n.geometry);
     if (part === 'windscreen') {
       n.material.color.setRGB(0.62, 0.81, 0.96);
       n.material.emissive.setHex(0x142738);

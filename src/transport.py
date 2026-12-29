@@ -2,12 +2,10 @@
 
 from math import sqrt
 
-from panda3d.core import Vec3
-
 from .design import BODY, structure
 from .gear import LandingGear
-from .joints import ALLOY, DARK, GLASS, METAL, Hinge
-from .loft import Hull, StandardShell
+from .joints import ALLOY, METAL, Hinge
+from .loft import Hull
 from .mesh import WHITE, Mesh
 from .wing import planform
 
@@ -32,12 +30,9 @@ class Transport:
         self.doors = []
         self.joints = []
         self.details = Mesh()
-        self.structure = structure(self.model)
+        self.structure = structure(self.model, spec.get("cabin"))
         self.landing = LandingGear(self)
-        if self.structure:
-            Hull(self)
-        else:
-            self.loft()
+        Hull(self)
         self.vertical()
         for side in (-1, 1):
             self.wing(side, False)
@@ -45,93 +40,6 @@ class Transport:
         self.landing.install()
         self.details.finish(root, "fairings and air data")
         root.setTag("model_source", "Parametric")
-
-    def sections(self):
-        r = self.R
-        z = self.Z
-        # Radius ratios, crown and keel of the forward barrel. The 747 flight
-        # deck sits above the radome and the crown descends behind the upper deck.
-        nose = [
-            (0, 0.003, -0.18, -0.19),
-            (0.05, 0.167, -0.025, -0.32),
-            (0.17, 0.30, 0.10, -0.46),
-            (0.36, 0.425, 0.235, -0.58),
-            (0.59, 0.546, 0.41, -0.69),
-            (0.86, 0.662, 0.60, -0.78),
-            (1.15, 0.761, 0.78, -0.86),
-            (1.5, 0.86, 0.90, -0.92),
-            (1.96, 0.944, 0.965, -0.98),
-            (2.52, 0.99, 0.996, -1),
-            (3.12, 1, 1, -1),
-        ]
-        if self.dream or self.model == "A350-900":
-            nose = [(d * 1.16, b, h - (0.055 if 0.2 < d < 2 else 0), k) for d, b, h, k in nose]
-        for d, b, h, k in nose:
-            yield (self.L / 2 - r * d, r * b, z + r * (h * (1.36 if self.double else 1)), z + r * k)
-        for frac, b, h, k in [
-            (0.54, 1, 1, -1),
-            (0.68, 1, 1, -1),
-            (0.735, 0.998, 1, -0.986),
-            (0.79, 0.972, 1, -0.87),
-            (0.85, 0.85, 0.99, -0.61),
-            (0.918, 0.565, 0.98, -0.095),
-            (0.968, 0.293, 0.91, 0.35),
-            (0.995, 0.093, 0.823, 0.636),
-            (1, 0.051, 0.789, 0.683),
-        ]:
-            yield (
-                (0.5 - frac) * self.L,
-                b * r,
-                z + h * r * (1.36 if self.double else 1),
-                z + k * r,
-            )
-
-    def loft(self):
-        sec = list(self.sections())
-        for s in (-1, 1):
-            shell = StandardShell(self, sec, s)
-
-            def glass_point(d, a, out=0.015, shell=shell):
-                return shell.point(d * self.R, a, out)
-
-            # Coordinates in units of body radius and angular distance from crown.
-            b = [(0.56, 0.016), (0.94, 0.703), (1.21, 0.938), (1.58, 0.94)]
-            t = [(0.91, 0.016), (1.13, 0.57), (1.36, 0.75), (1.58, 0.806)]
-            if self.airbus:
-                b = [(0.43, 0.016), (0.787, 0.76), (1.04, 1.06), (1.46, 1.113)]
-                t = [(0.78, 0.016), (1.00, 0.608), (1.24, 0.802), (1.48, 0.88)]
-            for j in range(3):
-                pane = Mesh()
-                rim = []
-                for level in range(5):
-                    row = []
-                    v = level / 4
-                    for col in range(9):
-                        u = 0.036 + 0.928 * col / 8
-                        d, a = [
-                            (1 - v) * (b[j][k] * (1 - u) + b[j + 1][k] * u)
-                            + v * (t[j][k] * (1 - u) + t[j + 1][k] * u)
-                            for k in range(2)
-                        ]
-                        row.append(glass_point(d, a, 0.012))
-                    rim.append(row)
-                pane.grid(rim, GLASS)
-                pane.finish(self.root, "windscreen", kind=7)
-                for edge in (rim[0], rim[-1], [v[0] for v in rim], [v[-1] for v in rim]):
-                    for p, q in zip(edge, edge[1:], strict=False):
-                        self.details.tube(
-                            p, q, 0.014 if not self.wide else 0.022, DARK, 6, caps=False
-                        )
-            for d in (1.2, 1.43):
-                p = glass_point(d, 1.5)
-                self.details.tube(p, p + Vec3(0.09 * s, 0.18, 0), 0.027, METAL, 8, 0.014)
-        y, r, h, k = sec[-1]
-        self.details.tube((0, y, (h + k) / 2), (0, y + 0.07, (h + k) / 2), r, DARK, 16)
-        for a in (-0.16, 0.075):
-            z = self.Z + self.R * (1.36 if self.double else 1)
-            self.details.tube(
-                (0, self.L * a, z), (0, self.L * a, z + 0.055), 0.105, (240, 51, 45), 14
-            )
 
     def vertical(self):
         length = self.L

@@ -401,6 +401,14 @@ def fuselage(s, reg):
     if p == "airasia":
         title(0.37, 290, "airasia.com", 225, BODY, limit=0.54)
     elif p == "emirates":
+        if series == "777-300ER":
+            d.text(
+                at(3.25 / length, 380),
+                "BOEING 777-300ER",
+                INK,
+                font=font(19, "arialbi.ttf"),
+                anchor="mm",
+            )
         title(0.292, ty, "Emirates", 158, root, "timesbd.ttf", 0.303)
         title(0.337, 466 if double else 440, "www.emirates.com", 32, "#35363a", "arial.ttf")
     elif p == "shandong":

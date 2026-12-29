@@ -1,10 +1,9 @@
-"""Standalone inspection window. Animate the same Blender rig used in flight."""
+"""One inspection scene shared by the desktop game and offline render tools."""
 
-import subprocess
-import sys
 import time
 from math import cos, radians, sin
 
+from direct.showbase.DirectObject import DirectObject
 from direct.showbase.ShowBase import ShowBase
 from panda3d.core import BitMask32, ClockObject, Filename, Vec3, loadPrcFileData
 from PIL import Image, ImageDraw
@@ -14,7 +13,7 @@ from .fleet import AIRLINES, DEFAULT, FLEET, TYPES, repaint_key, select, selecte
 from .flight import Flight, clamp
 from .hud import ICE, MUTED, WHITE, Strip, label, mono
 from .light import Daylight
-from .session import STATE, WORK, child_env, command
+from .session import STATE
 from .window import DesktopWindow
 
 VIEWS = [
@@ -45,6 +44,9 @@ W, H = 630, 1640
 
 
 PAGE = 10
+VISIBLE = 7
+DROP_TOP = 394
+ROW = 95
 
 
 def matches(query, series=None, carrier=None):
@@ -74,29 +76,20 @@ def matches(query, series=None, carrier=None):
     ]
 
 
-class Hangar(DesktopWindow, ShowBase):
+class Inspection:
+    host = None
+    cursor = 0
+    offset = 0
+    hover = None
     browse = False
     query = ""
     page = 0
     picker = None
     series = None
     carrier = None
-    linked = False
     saved = False
 
-    def __init__(self, capture=False, size=None):
-        self.configure("Strait Wings  |  Model Studio", size, capture)
-        loadPrcFileData("", "audio-library-name null")
-        super().__init__()
-
-        self.disableMouse()
-        self.camLens.setNearFar(0.032, 74000)
-        self.world = self.render.attachNewNode("studio")
-        self.world.hide(BitMask32.bit(2))
-        self.lighting = Daylight(self)
-        self.lighting.sky.setShaderInput("kind", 8.0)
-        self.enable_samples()
-        self.jet = Airframe(self.render, reg=DEFAULT if capture else selected())
+    def setup(self, capture):
         self.capture = capture
         self.f = Flight(y=0, flaps=0, airborne=True, mesh=self.jet.shape["mesh"])
         self.drag = None
@@ -128,23 +121,62 @@ class Hangar(DesktopWindow, ShowBase):
         self.accept("space", self.animate)
         self.accept("tab", self.switch)
         self.accept("enter", self.apply)
+        self.accept("arrow_up", self.step_choice, [-1])
+        self.accept("arrow_down", self.step_choice, [1])
+        self.accept("home", self.step_choice, [-100])
+        self.accept("end", self.step_choice, [100])
         for key in "abcdefghijklmnopqrstuvwxyz0123456789-":
             self.accept(key, self.type_key, [key])
-        self.taskMgr.add(self.tick, "inspector")
         self.refresh(0)
 
     def results(self):
         return matches(self.query, self.series, self.carrier)
 
+    def choices(self):
+        if self.picker == "livery":
+            return list(AIRLINES)
+        return [None, *list(TYPES if self.picker == "series" else AIRLINES)]
+
     def open_picker(self, kind):
+        if kind == self.picker:
+            self.close_picker()
+            return
         self.browse = True
         self.picker = kind
+        keys = self.choices()
+        value = self.jet.spec["paint"] if kind == "livery" else getattr(self, kind)
+        self.cursor = keys.index(value)
+        self.offset = clamp(self.cursor - VISIBLE // 2, 0, len(keys) - VISIBLE)
+        self.hover = None
         self.drag = None
+
+    def step_choice(self, delta):
+        if not self.picker:
+            return
+        self.cursor = clamp(self.cursor + delta, 0, len(self.choices()) - 1)
+        self.offset = clamp(self.offset, self.cursor - VISIBLE + 1, self.cursor)
+        self.hover = None
+
+    def pick(self, index):
+        key = self.choices()[index]
+        if self.picker == "livery":
+            self.paint_as(key)
+        else:
+            self.filter_by(key)
+        self.drag = None
+
+    def scrollbar(self):
+        count = len(self.choices())
+        height = ROW * VISIBLE
+        thumb = round(height * VISIBLE / count)
+        top = DROP_TOP + round((height - thumb) * self.offset / (count - VISIBLE))
+        return top, thumb
 
     def close_picker(self):
         if self.picker == "livery":
             self.browse = False
         self.picker = None
+        self.drag = None
 
     def filter_by(self, key):
         setattr(self, self.picker, key)
@@ -155,18 +187,15 @@ class Hangar(DesktopWindow, ShowBase):
         self.choose(repaint_key(self.jet.key, key))
 
     def fly(self):
-        if self.capture:
+        if self.picker:
+            self.close_picker()
             return
-        select(self.jet.key)
-        if self.linked:
-            raise SystemExit(42)
-        subprocess.Popen(
-            command("src.game", "--depart"),
-            cwd=WORK,
-            env=child_env(),
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
-        self.userExit()
+        if self.browse:
+            self.apply()
+            if self.browse:
+                return
+        if self.host:
+            self.host.leave_hangar(True)
 
     def type_key(self, key):
         if self.picker:
@@ -185,9 +214,13 @@ class Hangar(DesktopWindow, ShowBase):
         elif self.browse:
             self.toggle_list()
         else:
-            self.userExit()
+            if self.host:
+                self.host.leave_hangar(False)
+            else:
+                self.userExit()
 
     def toggle_list(self):
+        self.last_paint = -1
         self.browse = not self.browse
         self.picker = None
         self.query = ""
@@ -197,7 +230,9 @@ class Hangar(DesktopWindow, ShowBase):
         self.drag = None
 
     def turn_page(self, delta):
-        if self.browse:
+        if self.picker:
+            self.step_choice(delta * VISIBLE)
+        elif self.browse:
             self.page = (self.page + delta) % max(1, (len(self.results()) + PAGE - 1) // PAGE)
 
     def reset(self):
@@ -207,6 +242,7 @@ class Hangar(DesktopWindow, ShowBase):
 
     def apply(self):
         if self.picker:
+            self.pick(self.hover if self.hover is not None else self.cursor)
             return
         if self.browse:
             items = self.results()[self.page * PAGE :]
@@ -265,7 +301,12 @@ class Hangar(DesktopWindow, ShowBase):
                 self.dist = 4.7 + 1.52 * a["clearance"]
 
     def zoom(self, k):
-        if self.browse:
+        if self.picker:
+            step = -1 if k < 1 else 1
+            self.offset = clamp(self.offset + step, 0, len(self.choices()) - VISIBLE)
+            self.cursor = clamp(self.cursor, self.offset, self.offset + VISIBLE - 1)
+            self.hover = None
+        elif self.browse:
             self.turn_page(-1 if k < 1 else 1)
         else:
             self.dist = clamp(self.dist * k, 0.7, 340)
@@ -301,6 +342,24 @@ class Hangar(DesktopWindow, ShowBase):
 
     def begin(self, x, y, pan=0):
         self.drag = None
+        if self.host and 60 <= x <= 400 and 202 <= y <= 277:
+            self.host.leave_hangar(False)
+            return
+        if self.picker:
+            u = x - self.x0
+            if 46 <= u <= 584 and DROP_TOP <= y < DROP_TOP + ROW * VISIBLE:
+                if u >= 533:
+                    top, thumb = self.scrollbar()
+                    self.drag = ("scroll", y - top if top <= y <= top + thumb else thumb / 2, 0)
+                    self.move(x, y)
+                else:
+                    self.pick(self.offset + int((y - DROP_TOP) // ROW))
+                return
+            if self.picker != "livery" and 292 <= y <= 376 and 46 <= u <= 584:
+                self.open_picker("series" if u < 315 else "carrier")
+            else:
+                self.close_picker()
+            return
         if x < self.x0:
             self.drag = ("pan" if pan else "orbit", x, y)
         elif not pan:
@@ -327,6 +386,16 @@ class Hangar(DesktopWindow, ShowBase):
 
     def move(self, x, y):
         mode, a, b = self.drag
+        if mode == "scroll":
+            if self.picker:
+                _, thumb = self.scrollbar()
+                last = len(self.choices()) - VISIBLE
+                self.offset = clamp(
+                    round(last * (y - a - DROP_TOP) / (VISIBLE * ROW - thumb)), 0, last
+                )
+                self.cursor = clamp(self.cursor, self.offset, self.offset + VISIBLE - 1)
+                self.hover = None
+            return
         if mode == "slider":
             self.slide(a, x - self.x0)
             return
@@ -357,11 +426,16 @@ class Hangar(DesktopWindow, ShowBase):
             label(d, (x + width / 2, y + height / 2), text, 28, INK if on else WHITE, "mm")
             self.buttons.append((x, y, x + width, y + height, action))
 
-        im = Image.new("RGBA", (825, 172))
+        im = Image.new("RGBA", (825, 242))
         d = ImageDraw.Draw(im)
         mono(d, (0, 25), "S T R A I T    W I N G S     /     STUDIO", 24, ICE)
-        label(d, (0, 98), "航模查看", 62)
+        label(d, (0, 98), "机库选机" if self.browse else "航模查看", 62)
         mono(d, (305, 104), self.jet.reg, 44, MUTED)
+        if self.host:
+            d.rounded_rectangle((0, 156, 318, 223), 11, fill=PANEL, outline=RULE, width=2)
+            label(
+                d, (159, 189), "‹   返回主菜单" if self.host.menu else "‹   返回飞行", 30, ICE, "mm"
+            )
         self.title.draw(im, 62, 51)
         im = Image.new("RGBA", (1320, 80))
         d = ImageDraw.Draw(im)
@@ -369,7 +443,7 @@ class Hangar(DesktopWindow, ShowBase):
             d,
             (0, 35),
             (
-                "Esc 返回模型    ·    F2 机库    ·    F3 换涂装"
+                "点击机号查看模型    ·    Esc 返回模型    ·    F3 换涂装"
                 if self.browse
                 else (
                     "已保存这架飞机   ·   F5 进入游戏   ·   1–9 视角"
@@ -383,63 +457,6 @@ class Hangar(DesktopWindow, ShowBase):
         im = Image.new("RGBA", (W, H), INK)
         d = ImageDraw.Draw(im)
 
-        if self.picker:
-            paint = self.picker == "livery"
-            planes = self.picker == "series"
-            label(
-                d,
-                (46, 65),
-                {"series": "筛选机型", "carrier": "筛选航司", "livery": "更换涂装"}[self.picker],
-                43,
-            )
-            btn(445, 32, 139, 70, "返回", self.close_picker)
-            label(
-                d, (46, 159), "保留机体和当前姿态" if paint else "可同时筛选机型和航司", 27, MUTED
-            )
-            entries = list(TYPES if planes else AIRLINES)
-            if not paint:
-                entries.insert(0, None)
-            for i, key in enumerate(entries):
-                text = (
-                    (("A320ceo" if key == "A320" else key) if planes else AIRLINES[key]["operator"])
-                    if key
-                    else "全部"
-                )
-                active = key == (spec["paint"] if paint else getattr(self, self.picker))
-                x = 45 + (i % 2) * 276
-                y = 236 + (i // 2) * 137
-                btn(
-                    x,
-                    y,
-                    261,
-                    104,
-                    "",
-                    lambda k=key: (
-                        self.paint_as(k) if self.picker == "livery" else self.filter_by(k)
-                    ),
-                    active,
-                )
-                label(d, (x + 130, y + 32), text, 26, INK if active else WHITE, "mm")
-                if paint:
-                    preview = repaint_key(self.jet.key, key)
-                    note = "创意试涂" if "@" in preview else preview
-                else:
-                    count = len(
-                        matches(self.query, key, self.carrier)
-                        if planes
-                        else matches(self.query, self.series, key)
-                    )
-                    note = f"{count} 架"
-                label(d, (x + 130, y + 74), note, 23, INK if active else MUTED, "mm")
-            label(
-                d,
-                (46, 1522),
-                "SW 编号仅代表试涂方案" if paint else "先选一个条件，再选另一个",
-                27,
-                MUTED,
-            )
-            self.sidebar.draw(im, self.x0, 0)
-            return
         if self.browse:
             found = self.results()
             pages = max(1, (len(found) + PAGE - 1) // PAGE)
@@ -454,7 +471,7 @@ class Hangar(DesktopWindow, ShowBase):
                 292,
                 259,
                 84,
-                "A320ceo" if self.series == "A320" else self.series or "全部机型",
+                ("A320ceo" if self.series == "A320" else self.series or "全部机型") + "   ",
                 lambda: self.open_picker("series"),
                 bool(self.series),
             )
@@ -463,10 +480,27 @@ class Hangar(DesktopWindow, ShowBase):
                 292,
                 259,
                 84,
-                AIRLINES[self.carrier]["operator"] if self.carrier else "全部航司",
+                (AIRLINES[self.carrier]["operator"] if self.carrier else "全部航司") + "   ",
                 lambda: self.open_picker("carrier"),
                 bool(self.carrier),
             )
+            if self.picker == "livery":
+                d.rectangle((0, 0, W, H), INK)
+                label(d, (46, 86), "更换涂装", 47)
+                label(d, (46, 167), "保留机体与姿态，SW 表示试涂", 27, MUTED)
+                btn(46, 292, 538, 84, spec["operator"], self.close_picker, True)
+            else:
+                for x, chosen, kind in (
+                    (278, self.series, "series"),
+                    (558, self.carrier, "carrier"),
+                ):
+                    color = INK if chosen else ICE
+                    j = -1 if self.picker == kind else 1
+                    d.line([(x - 9, 334 - j * 5), (x, 334 + j * 5), (x + 9, 334 - j * 5)], color, 4)
+            if self.picker:
+                self.draw_dropdown(d)
+                self.sidebar.draw(im, self.x0, 0)
+                return
             for i, r in enumerate(found[self.page * PAGE : (self.page + 1) * PAGE]):
                 a = FLEET[r]
                 y = 419 + i * 104
@@ -489,7 +523,7 @@ class Hangar(DesktopWindow, ShowBase):
         label(d, (47, 200), f"{spec['operator']}   ·   {self.jet.reg}", 32, MUTED)
         if spec.get("custom"):
             label(d, (578, 132), "试涂", 27, ICE, "rm")
-        btn(45, 256, 162, 76, "机库 F2", self.toggle_list)
+        btn(45, 256, 162, 76, "选机 F2", self.toggle_list)
         btn(218, 256, 160, 76, "涂装 F3", lambda: self.open_picker("livery"))
         btn(390, 256, 195, 76, "进入游戏", self.fly, True)
         mono(d, (46, 398), "02    /    CAMERA", 26, ICE)
@@ -523,6 +557,46 @@ class Hangar(DesktopWindow, ShowBase):
         btn(46, 1490, 344, 86, "停止联动" if self.anim else "播放收放动画", self.animate, True)
         btn(406, 1490, 178, 86, "复位", self.reset)
         self.sidebar.draw(im, self.x0, 0)
+
+    def draw_dropdown(self, d):
+        entries = self.choices()
+        paint = self.picker == "livery"
+        planes = self.picker == "series"
+        current = self.jet.spec["paint"] if paint else getattr(self, self.picker)
+        active = self.cursor if self.hover is None else self.hover
+        bottom = DROP_TOP + VISIBLE * ROW
+        d.rounded_rectangle(
+            (45, DROP_TOP - 4, 585, bottom + 4), 14, fill=PANEL, outline=RULE, width=2
+        )
+        for row, key in enumerate(entries[self.offset : self.offset + VISIBLE]):
+            i = row + self.offset
+            y = DROP_TOP + row * ROW
+            if i == active:
+                d.rounded_rectangle((51, y + 4, 533, y + ROW - 4), 9, fill="#245367")
+            text = (
+                (("A320ceo" if key == "A320" else key) if planes else AIRLINES[key]["operator"])
+                if key
+                else ("全部机型" if planes else "全部航司")
+            )
+            if paint:
+                code = repaint_key(self.jet.key, key)
+                note = "创意试涂" if "@" in code else code
+            else:
+                count = len(
+                    matches(self.query, key, self.carrier)
+                    if planes
+                    else matches(self.query, self.series, key)
+                )
+                note = f"{count} 架"
+            if key == current:
+                d.line([(66, y + 46), (75, y + 55), (91, y + 36)], ICE, 4)
+            label(d, (110, y + 46), text, 32, ICE if current == key else WHITE)
+            label(d, (505, y + 46), note, 26, MUTED, "rm")
+        y, h = self.scrollbar()
+        d.rounded_rectangle((546, DROP_TOP, 567, bottom), 10, INK)
+        d.rounded_rectangle((546, y, 567, y + h), 10, ICE)
+        label(d, (46, bottom + 70), "滚轮滑动    ↑ ↓ 选择    Enter 确认", 27, MUTED)
+        label(d, (46, bottom + 124), "Esc 收起", 26, MUTED)
 
     def studio_shadows(self):
         a = self.jet.spec
@@ -566,6 +640,9 @@ class Hangar(DesktopWindow, ShowBase):
             self.series,
             self.carrier,
             self.picker,
+            self.offset,
+            self.cursor,
+            self.hover,
             self.applied,
             self.saved,
             self.browse,
@@ -582,14 +659,21 @@ class Hangar(DesktopWindow, ShowBase):
             self.cache = key
             self.last_paint = now
 
-    def destroy(self):
-        self.taskMgr.remove("inspector")
-        super().destroy()
-
     def tick(self, task):
-        if self.win.getProperties().getMinimized():
+        if not self.capture and self.win.getProperties().getMinimized():
             time.sleep(0.05)
             return task.cont
+        if self.picker and not self.drag:
+            pos = self.pointer()
+            if pos != getattr(self, "pointer_last", None):
+                self.pointer_last = pos
+                self.hover = None
+                if (
+                    pos
+                    and 46 <= pos[0] - self.x0 <= 532
+                    and DROP_TOP <= pos[1] < DROP_TOP + VISIBLE * ROW
+                ):
+                    self.hover = self.offset + int((pos[1] - DROP_TOP) // ROW)
         if self.drag:
             pos = self.pointer()
             if pos:
@@ -599,6 +683,7 @@ class Hangar(DesktopWindow, ShowBase):
 
     def snapshot(self, name):
         STATE.mkdir(exist_ok=True)
+        self.last_paint = -1
         self.refresh(0)
         for _ in range(4):
             self.graphicsEngine.renderFrame()
@@ -607,12 +692,56 @@ class Hangar(DesktopWindow, ShowBase):
             raise OSError(target)
 
 
+class Studio(Inspection, DirectObject):
+    def __init__(self, game):
+        self.host = game
+        for key in (
+            "jet",
+            "camera",
+            "camLens",
+            "pixel2d",
+            "win",
+            "lighting",
+            "graphicsEngine",
+            "mouseWatcherNode",
+            "resize",
+        ):
+            setattr(self, key, getattr(game, key))
+        self.setup(game.capture)
+
+
+class Hangar(Inspection, DesktopWindow, ShowBase):
+    """Offscreen fixture for mesh export and gallery tools."""
+
+    def __init__(self, capture=True, size=None):
+        self.configure("Strait Wings", size, capture)
+        loadPrcFileData("", "audio-library-name null")
+        super().__init__()
+        self.disableMouse()
+        self.camLens.setNearFar(0.032, 74000)
+        self.world = self.render.attachNewNode("studio")
+        self.world.hide(BitMask32.bit(2))
+        self.lighting = Daylight(self)
+        self.lighting.sky.setShaderInput("kind", 8.0)
+        self.enable_samples()
+        self.jet = Airframe(self.render, reg=DEFAULT if capture else selected())
+        self.setup(capture)
+        self.taskMgr.add(self.tick, "inspector")
+
+    def destroy(self):
+        self.taskMgr.remove("inspector")
+        super().destroy()
+
+
 def main(capture=False, size=None):
-    g = Hangar(capture, size)
     if not capture:
-        g.linked = "--linked" in sys.argv
+        from .game import Game
+
+        g = Game(size=size)
+        g.hangar()
         g.run()
     else:
+        g = Hangar(True, size)
         g.snapshot("studio")
         g.preset(3)
         g.snapshot("windshield")

@@ -16,7 +16,22 @@ TYPES = read("types")
 STRUCTURES = read("structure")
 
 
-def structure(series):
+FOREBODIES = read("forebodies")
+DECKS = read("decks")
+
+
+def structure(series, cabin=None):
+    if series in ("A319", "A321", "A321neo"):
+        # Common A320 flight deck. Only stretch the constant barrel.
+        base = STRUCTURES["A320"]
+        delta = TYPES[series]["length"] - TYPES["A320"]["length"]
+        sections = [
+            [round(d + delta, 6) if d > 20 else d, *section] for d, *section in base["sections"]
+        ]
+        return {**base, "sections": sections, "decks": [DECKS[cabin or series]], "gear": {}}
+    family = "A330" if series.startswith("A330-") else series
+    if family in FOREBODIES:
+        return {**FOREBODIES[family], "decks": [DECKS[series]]}
     if series == "A320neo":
         return STRUCTURES["A320"]
     return STRUCTURES.get("787" if series.startswith("787-") else series)

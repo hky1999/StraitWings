@@ -12,14 +12,3 @@ if FROZEN and WORK.name == "dist" and (WORK.parent / "StraitWings.spec").exists(
 if FROZEN and not os.access(WORK, os.W_OK):
     WORK = Path(os.environ["LOCALAPPDATA"]) / "StraitWings"
 STATE = WORK / ".local"
-
-
-def command(module, *args):
-    if FROZEN:
-        return [sys.executable, *(["--hangar"] if module == "src.hangar" else []), *args]
-    return [sys.executable, "-m", module, *args]
-
-
-def child_env():
-    # A detached game must own its unpacked data after the inspector exits.
-    return dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1") if FROZEN else None

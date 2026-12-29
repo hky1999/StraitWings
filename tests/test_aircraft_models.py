@@ -25,7 +25,7 @@ class AircraftModels(unittest.TestCase):
             if series in ("737-800", "737 MAX 8"):
                 continue  # Separate loft, tested on both sides in test_variants.
             with self.subTest(mesh=mesh):
-                data = structure(series) or {"decks": [DECKS[spec.get("cabin", series)]]}
+                data = structure(series, spec.get("cabin"))
                 holes = list(openings(data, spec["length"]))
                 for deck in range(len(data["decks"])):
                     windows = [(d, w) for i, k, d, z, w, h in holes if i == deck and k == "window"]
@@ -40,8 +40,16 @@ class AircraftModels(unittest.TestCase):
     def test_wordmarks_leave_room_for_exit_frames(self):
         from PIL import ImageDraw
 
-        for reg in ("B-32CU", "B-309G", "B-32L6", "B-1395", "A6-EOQ", "B-301E"):
-            bays = list(marking_bays(FLEET[reg]))
+        for reg in ("B-32CU", "B-309G", "B-32L6", "B-1395", "A6-EOQ", "B-301E", "A6-ECM"):
+            spec = FLEET[reg]
+            bays = list(marking_bays(spec))
+            nose = []
+            if spec["series"] == "777-300ER":
+                # The model designation sits under the windshield, ahead of L1/R1.
+                length = spec["length"]
+                doors = openings(structure(spec["series"]), length)
+                edge = min(d - w / 2 for _, kind, d, _, w, _ in doors if kind == "door")
+                nose.append((0, (edge - 0.24) / length))
             for side in (-1, 1):
                 with (
                     self.subTest(reg=reg, side=side),
@@ -58,8 +66,10 @@ class AircraftModels(unittest.TestCase):
                         left, _, right, _ = call.kwargs["font"].getbbox(txt, anchor="mm")
                         center = 0.5 - side * (x - 2048) / 4095
                         half = max(-left, right) / 4095
+                        spans = nose if txt == "BOEING 777-300ER" else bays
                         self.assertTrue(
-                            any(lo <= center - half and center + half <= hi for lo, hi in bays), txt
+                            any(lo <= center - half and center + half <= hi for lo, hi in spans),
+                            txt,
                         )
                         checked += 1
                     self.assertGreaterEqual(checked, 3)

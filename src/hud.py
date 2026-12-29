@@ -45,7 +45,7 @@ class Strip:
             self.tex.setRamImage(pic.tobytes("raw", "BGRA", 0, -1))
 
 
-def menu_image(h, device, reg):
+def menu_image(h, device, reg, status=""):
     spec = resolve(reg)
     reg = spec["registration"]
     im = Image.new("RGBA", (2880, h))
@@ -76,10 +76,21 @@ def menu_image(h, device, reg):
     label(d, (662, y), "五边进近", 46)
     mono(d, (996, y), "T", 36, ICE, "rm")
     d.rounded_rectangle((1097, y - 65, 1545, y + 65), 13, (9, 27, 45, 175), MUTED, 2)
-    label(d, (1149, y), "选机换装", 46)
+    label(d, (1149, y), "机库选机", 46)
     mono(d, (1483, y), "L", 36, ICE, "rm")
-    label(d, (2770, y), "I   AI 起飞    ·    拖动环视    ·    滚轮缩放", 34, WHITE, "rm")
-    label(d, (109, h - 71), "H   操作说明       F11   窗口切换       ESC   退出", 29, MUTED)
+    for x, right, title, key in [(1584, 2032, "厦门航线", "X"), (2071, 2627, "本机 AI 航线", "U")]:
+        d.rounded_rectangle((x, y - 65, right, y + 65), 13, (9, 27, 45, 183), MUTED, 2)
+        label(d, (x + 48, y), title, 46)
+        mono(d, (right - 50, y), key, 36, ICE, "rm")
+    if status:
+        label(d, (109, y - 139), status, 38, ICE)
+    label(
+        d,
+        (109, h - 71),
+        "I   AI 起飞       H   操作说明       F11   窗口切换       ESC   退出",
+        29,
+        MUTED,
+    )
     mono(d, (2770, h - 71), "01    /    COASTAL TRAINING", 28, MUTED, "rm")
     return im
 
@@ -160,14 +171,24 @@ class HUD:
         h = self.height = min(round(h / scale), 4800)
         self.root.setScale(scale)
         self.root.setX((w - 2880 * scale) / 2)
-        key = (g.menu, g.pause, g.help_open, g.coach.status, w, h, g.view, g.jet.key)
+        key = (
+            g.menu,
+            g.pause,
+            g.help_open,
+            g.coach.status,
+            w,
+            h,
+            g.view,
+            g.jet.key,
+            g.routes.status,
+        )
         if self.cache != key or force:
             self.cache = key
             self.last = -1
             for el in [self.menu, self.top, self.bottom, self.note, self.help]:
                 el.node.hide()
             if g.menu:
-                self.menu.draw(menu_image(h, g.coach.status, g.jet.key), 0, 0)
+                self.menu.draw(menu_image(h, g.coach.status, g.jet.key, g.routes.status), 0, 0)
             if g.pause or g.help_open:
                 self.help.draw(help_image(g.pause, g.jet.reg), 815, (h - 1052) // 2)
                 self.help.node.setBin("fixed", 90)

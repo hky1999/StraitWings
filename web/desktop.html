@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>海峡之翼 · 厦门</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0;background:#0b2031;color:#c0d4e0;font:14px "Microsoft YaHei UI",sans-serif}
+  header {height:44px;display:flex;align-items:center;padding:0 18px;gap:20px}
+  button {border:none;background:none;color:#99f5eb;font:inherit;font-weight:700;cursor:pointer;padding:6px 10px}
+  button:hover {background:#163447;border-radius:4px}
+  strong {margin-left:auto;font:600 12px Consolas,monospace;letter-spacing:2px}
+  iframe {display:block;width:100%;height:calc(100vh - 44px);border:0}
+</style>
+<header><button id="home">‹　返回主菜单</button><span id="mode"></span><strong>STRAIT WINGS　/　ZSAM</strong></header>
+<iframe title="厦门飞行" id="game" allow="autoplay; fullscreen"></iframe>
+<script>
+const frame=document.getElementById('game');
+const options=new URLSearchParams(location.search);
+document.getElementById('mode').textContent=options.has('offline') ? '本机 AI 未连接　·　使用规则驾驶' : options.get('pilot')==='local'
+  ? '跨海航线　·　本机 AI 辅助' : '厦门高崎　·　手动与示范';
+frame.onload=()=>frame.contentWindow.focus();
+frame.src='./index.html'+location.search;
+document.getElementById('home').onclick=()=>{
+  const aircraft=frame.contentDocument?.getElementById('registration')?.textContent || options.get('aircraft');
+  if(window.chrome?.webview) window.chrome.webview.postMessage({command:'home',aircraft});
+  else location.replace('./index.html');
+};
+</script>
+</html>

@@ -1,9 +1,9 @@
 import argparse
-import subprocess
 import time
 from datetime import datetime
 from math import cos, radians, sin
 
+from direct.showbase.DirectObject import DirectObject
 from direct.showbase.ShowBase import ShowBase
 from panda3d.core import (
     BitMask32,
@@ -16,13 +16,15 @@ from panda3d.core import (
 from .airframe import Airframe
 from .airport import airport
 from .cockpit import Cockpit
+from .fleet import select as save_selection
 from .fleet import selected
 from .flight import STEP, Controls, Flight
 from .hud import HUD
+from .launcher import Routes
 from .light import Daylight
 from .pilot import Pilot
 from .predict import Coach
-from .session import STATE, WORK, child_env, command
+from .session import STATE
 from .sound import Sounds
 from .window import DesktopWindow
 
@@ -32,8 +34,9 @@ class Game(DesktopWindow, ShowBase):
         self.configure("Strait Wings", size, capture)
         self.coach = Coach(device)
         self.pilot = Pilot()
-        self.viewer = None
-        self.poll_plane = 0
+        self.studio = None
+        self.inputs = DirectObject()
+        self.routes = Routes(self)
         self.capture = capture
         STATE.mkdir(exist_ok=True)
         super().__init__()
@@ -56,35 +59,52 @@ class Game(DesktopWindow, ShowBase):
         self.drag = None
         self.hud = HUD(self)
         self.sound = Sounds(self)
-        self.accept("n", self.mute)
-        self.accept("f10", self.hide_ui)
         self.acc = 0
-        self.accept("escape", self.escape)
-        self.accept("enter", self.start)
-        self.accept("t", self.reset, [True])
-        self.accept("r", lambda: self.reset(self.f.approach))
-        self.accept("m", self.home)
-        self.accept("p", self.paused)
-        self.accept("h", self.help_toggle)
-        self.accept("l", self.hangar)
-        self.accept("i", self.toggle_pilot)
-        for key in ("w", "s", "a", "d", "q", "e", "j", "k", "space", "arrow_up", "arrow_down"):
-            self.accept(key, self.takeover)
-        self.accept("c", self.cycle)
-        self.accept("g", self.gear)
-        self.accept("b", self.speedbrake)
-        self.accept("f", self.flap, [1])
-        self.accept("v", self.flap, [-1])
-        for i in range(6):
-            self.accept(str(i + 1), self.select, [i])
-        self.accept("f11", self.resize)
-        self.accept("f12", self.screen)
-        self.accept("mouse1", self.click)
-        self.accept("mouse1-up", self.release)
-        self.accept("wheel_up", self.zoom, [0.91])
-        self.accept("wheel_down", self.zoom, [1.10])
+        self.bind_flight()
         self.refresh(0)
         self.taskMgr.add(self.update, "simulation")
+
+    def bind_flight(self):
+        self.inputs.accept("n", self.mute)
+        self.inputs.accept("x", self.regional, [False])
+        self.inputs.accept("u", self.regional, [True])
+        self.inputs.accept("f10", self.hide_ui)
+        self.inputs.accept("escape", self.escape)
+        self.inputs.accept("enter", self.start)
+        self.inputs.accept("t", self.reset, [True])
+        self.inputs.accept("r", lambda: self.reset(self.f.approach))
+        self.inputs.accept("m", self.home)
+        self.inputs.accept("p", self.paused)
+        self.inputs.accept("h", self.help_toggle)
+        self.inputs.accept("l", self.hangar)
+        self.inputs.accept("i", self.toggle_pilot)
+        for key in ("w", "s", "a", "d", "q", "e", "j", "k", "space", "arrow_up", "arrow_down"):
+            self.inputs.accept(key, self.takeover)
+        self.inputs.accept("c", self.cycle)
+        self.inputs.accept("g", self.gear)
+        self.inputs.accept("b", self.speedbrake)
+        self.inputs.accept("f", self.flap, [1])
+        self.inputs.accept("v", self.flap, [-1])
+        for i in range(6):
+            self.inputs.accept(str(i + 1), self.select, [i])
+        self.inputs.accept("f11", self.resize)
+        self.inputs.accept("f12", self.screen)
+        self.inputs.accept("mouse1", self.click)
+        self.inputs.accept("mouse1-up", self.release)
+        self.inputs.accept("wheel_up", self.zoom, [0.91])
+        self.inputs.accept("wheel_down", self.zoom, [1.10])
+
+    def draw_background(self, active):
+        # Keep the native window pumping events while WebView2 owns the client.
+        for buffer in [self.lighting.buffer, *self.filters.buffers]:
+            buffer.setActive(active)
+        if not active:
+            self.hud.update(force=True)
+
+    def regional(self, assisted):
+        if self.menu and not self.help_open:
+            self.drag = None
+            self.routes.start(assisted)
 
     def mute(self):
         self.sound.muted = not self.sound.muted
@@ -109,7 +129,9 @@ class Game(DesktopWindow, ShowBase):
         self.help_open = not self.help_open
 
     def escape(self):
-        if self.help_open:
+        if getattr(self, "routes", None) and self.routes.pending:
+            self.routes.leave()
+        elif self.help_open:
             self.help_open = False
         elif self.menu:
             self.userExit()
@@ -121,6 +143,8 @@ class Game(DesktopWindow, ShowBase):
             self.reset(False)
 
     def reset(self, approach=False):
+        if self.routes.pending:
+            self.routes.leave()
         self.hud.root.show()
         self.pilot.stop()
         mesh = self.jet.shape["mesh"]
@@ -160,15 +184,59 @@ class Game(DesktopWindow, ShowBase):
             self.f.select_flap(inc)
 
     def hangar(self):
-        if self.viewer is None or self.viewer.poll() is not None:
-            self.viewer = subprocess.Popen(
-                command("src.hangar", "--linked"),
-                cwd=WORK,
-                env=child_env(),
-                creationflags=subprocess.CREATE_NO_WINDOW,
-            )
-        if not self.menu and not self.pause:
+        if self.studio is not None or self.routes.active:
+            return
+        from .hangar import Studio
+
+        if self.routes.pending:
+            self.routes.leave()
+        self.pilot.invalidate()
+        self.inputs.ignoreAll()
+        self.sound.update(self.f, False, True)
+        self.drag = None
+        self.hud.root.hide()
+        sky = self.lighting.sky
+        sky.reparentTo(self.render)
+        sky.setShaderInput("kind", 8.0)
+        self.world.hide()
+        self.jet.root.show(BitMask32.bit(1))
+        self.camLens.setNearFar(0.032, 74000)
+        self.studio = Studio(self)
+        self.studio.toggle_list()
+        self.studio.refresh(0)
+
+    def leave_hangar(self, fly=False):
+        page = self.studio
+        if page is None:
+            return
+        key = page.jet.key if fly else page.applied
+        if fly and not self.capture:
+            save_selection(key)
+        page.ignoreAll()
+        page.ui.removeNode()
+        self.studio = None
+        self.jet = page.jet
+        self.world.show()
+        self.world.hide(BitMask32.bit(2))
+        sky = self.lighting.sky
+        sky.reparentTo(self.world)
+        sky.setShaderInput("kind", 1.0)
+        self.camLens.setNearFar(0.12, 74000)
+        self.camLens.setFilmOffset(0, 0)
+        self.inputs.ignoreAll()
+        self.bind_flight()
+        self.hud.root.show()
+        self.hud.cache = None
+        self.change_aircraft(key)
+        if fly:
+            self.help_open = False
+            if self.menu:
+                self.start()
+            elif self.pause:
+                self.paused()
+        elif not self.menu and not self.pause:
             self.paused()
+        self.refresh(0)
 
     def toggle_pilot(self):
         if self.menu:
@@ -194,6 +262,8 @@ class Game(DesktopWindow, ShowBase):
         x, y = 1440 + p.x * self.hud.width / 2, (1 - p.y) * h / 2
         if self.help_open:
             self.help_open = False
+        elif self.menu and h - 279 <= y <= h - 149 and (1584 <= x <= 2032 or 2071 <= x <= 2627):
+            self.regional(x >= 2071)
         elif self.menu and h - 279 <= y <= h - 149 and 1097 <= x <= 1545:
             self.hangar()
         elif self.menu and h - 279 <= y <= h - 149 and (108 <= x <= 571 or 610 <= x <= 1058):
@@ -211,11 +281,13 @@ class Game(DesktopWindow, ShowBase):
 
     def destroy(self):
         self.taskMgr.remove("simulation")
+        self.inputs.ignoreAll()
+        if self.studio:
+            self.studio.ignoreAll()
+        self.routes.close()
         super().destroy()
 
     def change_aircraft(self, key):
-        if key == self.jet.key:
-            return
         self.jet = self.jet.switch(key)
         mesh = self.jet.shape["mesh"]
         if mesh == self.f.mesh:
@@ -229,24 +301,17 @@ class Game(DesktopWindow, ShowBase):
 
     def update(self, task):
         dt = min(ClockObject.getGlobalClock().getDt(), 0.10)
+        if self.studio is not None:
+            return self.studio.tick(task)
+        if self.routes.tick():
+            time.sleep(0.018)
+            return task.cont
         if not self.capture and self.win.getProperties().getMinimized():
             if not self.menu and not self.pause:
                 self.paused()
                 self.sound.update(self.f, self.view == 1, True)
             time.sleep(0.04)
             return task.cont
-        if self.viewer is not None and self.viewer.poll() is not None:
-            code = self.viewer.returncode
-            self.viewer = None
-            if code == 42:
-                self.change_aircraft(selected())
-                if self.menu:
-                    self.start()
-                elif self.pause:
-                    self.paused()
-        if not self.capture and self.t >= self.poll_plane:
-            self.poll_plane = self.t + 0.5
-            self.change_aircraft(selected())
         mw = self.mouseWatcherNode
         if self.drag and mw and mw.hasMouse():
             p = mw.getMouse()
@@ -380,16 +445,18 @@ def main():
     p.add_argument("--capture", action="store_true")
     p.add_argument("--size", help="width x height, e.g. 1920x1080")
     p.add_argument("--hangar", action="store_true")
-    p.add_argument("--linked", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--check-launcher", action="store_true")
     p.add_argument("--depart", action="store_true")
     p.add_argument("--cpu", action="store_true")
     args = p.parse_args()
-    if args.hangar:
+    if args.hangar and args.capture:
         from .hangar import main as show
 
         return show(args.capture, args.size)
     game = Game(args.capture, "CPU" if args.cpu else "NPU", args.size)
-    if args.depart:
+    if args.hangar:
+        game.hangar()
+    elif args.depart:
         game.start()
     print(
         game.win.getGsg().getDriverRenderer(),
@@ -400,7 +467,14 @@ def main():
         flush=True,
     )
     try:
-        if args.capture:
+        if args.check_launcher:
+            from .check_window import verify
+
+            try:
+                verify(game)
+            finally:
+                game.destroy()
+        elif args.capture:
             for _ in range(80):
                 game.refresh(0.08)
                 if game.coach.result is not None:

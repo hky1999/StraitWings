@@ -3,7 +3,7 @@
 from PIL import ImageDraw
 
 from .design import HALF, structure
-from .loft import DECKS, openings
+from .loft import openings
 from .ng import NG_DOORS, NG_EXITS, ng_chart, window_height
 
 INK = (26, 43, 72)
@@ -15,7 +15,7 @@ def marking_bays(shape):
     if series in ("737-800", "737 MAX 8"):
         frames = [(HALF - y, 0.80) for y in NG_DOORS] + [(HALF - y, 0.64) for y in NG_EXITS]
     else:
-        data = structure(series) or {"decks": [DECKS[shape.get("cabin", series)]]}
+        data = structure(series, shape.get("cabin"))
         frames = [
             (d, w)
             for deck, kind, d, _, w, _ in openings(data, length)

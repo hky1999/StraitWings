@@ -19,16 +19,10 @@ def launch():
 
             if pyi_splash.is_alive():
                 pyi_splash.close()
-        if len(sys.argv) == 1 or sys.argv[1] == "--check-launcher":
-            from src.launcher import Launcher
+        from src.embedded import init_apartment
 
-            app = Launcher()
-            if len(sys.argv) == 1:
-                app.root.mainloop()
-            else:
-                app.check()
-            return
-        if sys.argv[1] == "--web":
+        init_apartment()
+        if sys.argv[1:2] == ["--web"]:
             from tools.browser_preview import main as preview
 
             del sys.argv[1]

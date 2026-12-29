@@ -5,12 +5,14 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 from PyInstaller.utils.hooks import (
+    collect_all,
     collect_data_files,
     collect_dynamic_libs,
     copy_metadata,
 )
 
 from src.launcher import CYAN, NAVY, WHITE, emblem
+from tools.webview_runtime import prepare
 
 root = Path(SPECPATH)
 icon = Path(workpath) / "StraitWings.ico"
@@ -41,7 +43,7 @@ pen.text(
 card.save(splash_file)
 data = [
     ("web", "web"),
-    ("docs/previews/airborne.png", "docs/previews"),
+    (str(prepare()), "WebView2"),
     ("assets/*.json", "assets"),
     ("assets/*.npz", "assets"),
     ("assets/fdm", "assets/fdm"),
@@ -68,13 +70,18 @@ hidden = [
     "jsbsim._jsbsim",
     "src.hangar",
 ]
+for package in ("pythonnet", "clr_loader"):
+    files, dlls, extra = collect_all(package)
+    data.extend(files)
+    binaries.extend(dlls)
+    hidden.extend(extra)
 a = Analysis(
     ["desktop.py"],
     pathex=[str(root)],
     binaries=binaries,
     datas=data,
     hiddenimports=hidden,
-    excludes=["torch", "matplotlib", "scipy", "pytest", "IPython", "onnx", "jupyter"],
+    excludes=["torch", "matplotlib", "scipy", "pytest", "IPython", "onnx", "jupyter", "tkinter"],
 )
 pyz = PYZ(a.pure)
 splash = Splash(str(splash_file), binaries=a.binaries, datas=a.datas, always_on_top=False)

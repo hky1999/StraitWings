@@ -1,14 +1,14 @@
 # 海峡之翼 · Strait Wings
 
-**双击 `StraitWings.exe`**。按 **Enter** 进入桌面跑道，按 **L** 选机。想从厦门高崎起飞，点 **网页飞行**。要用本机模型飞跨海航线，先勾选 **网页航线使用本机 AI**。
+**双击 `StraitWings.exe`** 直接进入游戏主菜单。按 **Enter** 开飞、**T** 进近、**L** 选机、**X** 进入厦门航线、**U** 使用本机 AI 辅助航线。各模式在同一个游戏窗口内切换。
 
-**[网页版 · 厦门高崎机场](docs/Browser.md)**　启动器会打开默认浏览器。飞行期间可最小化启动器，关闭它会停止本地网页服务。首页按 **L** 或点 **机库选机**，按机型、航司和机号组合筛选。全部 **80 架** 都能驾驶。点飞机图片预览机体，或点卡片下的 **起飞训练**、**进近着陆** 直接开飞。按 **X** 巡览机场和跨海桥，按 **I** 开关自动示范。
+**[网页版 · 厦门高崎机场](docs/Browser.md)**　[厦门场景](docs/previews/embedded.png)在游戏内打开，点左上角 **返回主菜单** 回到海岬湾。首页按 **L** 或点 **机库选机**，按机型、航司和机号组合筛选。全部 **80 架** 都能驾驶。点飞机图片预览机体，或点卡片下的 **起飞训练**、**进近着陆** 直接开飞。按 **X** 巡览机场和跨海桥，按 **I** 开关自动示范。
 
-**[跨海航线](docs/Browser.md#跨海航线)**　在网页版首页选「跨海航线」，从厦门高崎起飞，在厦门翔安或金门尚义降落。按 **I** 可随时接管。勾选 AI 后会直接打开航线选择。若 Game2Player 不可用，启动器会提示并切换到规则驾驶。静态网站使用规则控制器。
+**[跨海航线](docs/Browser.md#跨海航线)**　在网页版首页选「跨海航线」，从厦门高崎起飞，在厦门翔安或金门尚义降落。按 **I** 可随时接管。在主菜单按 **U** 可直接选择 AI 航线。Game2Player 不可用时会提示并切换到规则驾驶。静态网站使用规则控制器。
 
-**Windows 桌面版**　从海岬湾 05 跑道起飞，沿海岸自由飞行，或直接从五边进近开始，尝试把飞机平稳停在跑道上。游戏内可切换六个视角，另有独立的三维航模查看器，可以近看涂装、机轮和飞行控制面。
+**Windows 桌面版**　从海岬湾 05 跑道起飞，沿海岸自由飞行，或直接从五边进近开始，尝试把飞机平稳停在跑道上。游戏内可切换六个视角，内置三维航模查看器，可以近看涂装、机轮和飞行控制面。
 
-**[机队清单与全部 80 架预览](docs/FLEET.md)** · **[设计草图、机型对照和 JetPhotos 索引](docs/design/README.md)** · [快速起飞](#第一次起飞) · [降落和按键](#进近与着陆) · [航模查看与换机](#独立航模窗口) · [开发说明](docs/DEVELOPMENT.md) · [GitHub Pages 部署评估](docs/Pages.md)
+**[机队清单与全部 80 架预览](docs/FLEET.md)** · **[设计草图、机型对照和 JetPhotos 索引](docs/design/README.md)** · [快速起飞](#第一次起飞) · [降落和按键](#进近与着陆) · [航模查看与换机](#机库与航模查看) · [开发说明](docs/DEVELOPMENT.md) · [GitHub Pages 部署评估](docs/Pages.md)
 
 网页版按 **17 个机型系列** 设置抬轮和进近速度、推力、操纵响应及收轮时间。滑跑和进近时请跟随所选机型的游戏提示。[国航 B-1395 后舱窗](docs/design/B-1395-aft.png) · [MAX 8 分叉翼尖](docs/design/B-1395-front.png)
 
@@ -16,11 +16,11 @@
 
 首次启动默认驾驶厦门航空 **B-5487**。机队按 136 张参考照片整理，覆盖 **17 家航司、17 个机型系列、80 个注册号**。桌面版场景为虚构机场，所有操作说明仅适用于游戏。
 
-**直接开始**　双击 `StraitWings.exe` 打开启动器，按 **Enter** 或点 **开始飞行** 进入跑道，按住 **W** 加油门。按 **T** 可以直接练习进近。
+**直接开始**　双击 `StraitWings.exe` 打开游戏主菜单，按 **Enter** 或点 **开始飞行** 进入跑道，按住 **W** 加油门。按 **T** 可以直接练习进近。
 
-**从源码启动或打包**　开发者可运行 `tools\dev\play.cmd` 进入启动器。运行 `tools\dev\build-desktop.cmd` 在项目根目录生成单文件 Windows x64 版。桌面游戏和网页素材都在 EXE 内，可离线游玩。Git 管理打包配方，生成的程序不随源码提交。另提供 [Windows 构建任务](.github/workflows/windows.yml)。
+**从源码启动或打包**　开发者可运行 `tools\dev\play.cmd` 进入游戏主菜单。运行 `tools\dev\build-desktop.cmd` 在项目根目录生成单文件 Windows x64 版。桌面游戏和网页素材都在 EXE 内，可离线游玩。Git 管理打包配方，生成的程序不随源码提交。另提供 [Windows 构建任务](.github/workflows/windows.yml)。
 
-**先选飞机**　首页按 **L** 打开机库，按 **F2** 组合筛选机型和航司，点中机号，再点 **进入游戏** 或按 **F5**。从启动器进入机库后，按 F5 会带着所选飞机直接上跑道。
+**先选飞机**　主菜单按 **L**，点 **全部机型** 下拉框，滚动选 **777-300ER**，再在 **全部航司** 里选 **阿联酋航空**。点击 A6-ECM、A6-ENM 或 A6-EQF，按 **4** 看机鼻。按 **F5** 带着选定飞机进入跑道。可看[新版风挡斜前视图](docs/design/A6-ECM-quarter.png)、[正面](docs/design/A6-ENM-front.png)和[侧面](docs/design/A6-EQF-profile.png)。
 
 ![B-5487 游戏首页](docs/previews/main.png)
 
@@ -51,7 +51,7 @@
 
 ## 在 Windows 上运行
 
-已有 `StraitWings.exe` 时无需安装 Python。首次打开请等待加载画面消失。桌面版需要支持 OpenGL 3.3 的显卡驱动，以及系统的微软雅黑、Arial、Times New Roman 和 Consolas 字体。
+已有 `StraitWings.exe` 时无需安装 Python。内嵌厦门航线依赖 [Microsoft Edge WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)，桌面训练与机库可单独使用。首次打开请等待加载画面消失。桌面版需要支持 OpenGL 3.3 的显卡驱动，以及系统的微软雅黑、Arial、Times New Roman 和 Consolas 字体。
 
 仅从源码构建时需要安装 Windows 版 Python 3.12（64 位）。以下命令会联网安装开发依赖，然后启动游戏。
 
@@ -64,16 +64,16 @@ cd StraitWings
 
 默认打开带标题栏的 Windows 窗口，支持拖动缩放、最大化和最小化。F11 在当前窗口与主屏幕无边框全屏之间切换，返回时恢复窗口位置与大小。最小化后飞行自动暂停，恢复窗口后按 Esc 继续。本机已实测 Intel Arc 渲染 2880 × 1800，场景缓冲区启用 4× MSAA。若需减轻显卡负担，可以从 PowerShell 执行 `.\StraitWings.exe --size 1920x1200`。在无 NPU 时预测会切回 CPU，亦可执行 `.\StraitWings.exe --cpu`。
 
-### 独立航模窗口
+### 机库与航模查看
 
-在启动器点 **机库选机** 或在游戏中按 **L**。飞行时打开会暂停当前任务。按 F5 回到游戏。同构型换涂装保留飞行状态，换构型会重开当前训练科目。
+主菜单点 **机库选机** 或在飞行中按 **L**，直接打开可筛选列表。进入机库时飞行暂停。按 F5 返回并飞行，同构型换涂装保留飞行状态，换构型会重开当前训练科目。点击左上角返回按钮放弃尚未保存的预览。
 
 - 左键拖动环视，右键拖动平移，滚轮缩放。数字 1–9 对应全机、侧面、正面、机鼻、发动机、机腹、机翼、尾翼、前轮。
 - 拖动右侧滑块可连续检查八项运动。起落架 0% 为收上，100% 为放下。空格播放或停止收放动画，R 复位。查看器中的角度与行程只用于检查模型。
-- 点 **机库** 或按 **F2** 打开清单。[机型](docs/previews/series.png)与[航司](docs/previews/carrier.png)可同时筛选，结果实时显示匹配的飞机数。也可键入注册号、机型、发动机或航司英文名，例如 `B659K`、`A380`、`Xiamen`。退格删除，滚轮或 Page Up / Page Down 翻页，Esc 返回模型。输入时建议使用英文输入法。
-- 点击条目预览，或按 Enter 选中本页第一项。按 **F3** 打开[涂装面板](docs/previews/livery.png)。回到航模面板按 **F5** 直接飞行，按 Enter 仅保存。Tab 可直接预览下一架。选择记在 `.local/aircraft.txt`，飞行窗口会同步换机并保留飞行状态。
+- 在模型页点 **选机** 或按 **F2** 重新打开清单。[机型](docs/previews/series.png)与[航司](docs/previews/carrier.png)可同时筛选，结果实时显示匹配的飞机数。也可键入注册号、机型、发动机或航司英文名，例如 `B659K`、`A380`、`Xiamen`。下拉框展开时，用滚轮、拖动右侧滚动条或 ↑ ↓ 移动，单击或 Enter 选择，Esc 收起。列表状态下退格删除，滚轮或 Page Up / Page Down 翻页，Esc 返回模型。输入时建议使用英文输入法。
+- 点击条目预览，或按 Enter 选中本页第一项。按 **F3** 打开[涂装面板](docs/previews/livery.png)。回到航模面板按 **F5** 直接飞行，按 Enter 仅保存。Tab 可直接预览下一架。选择记在 `.local/aircraft.txt`。回到主菜单后，厦门航线也会沿用所选注册号。自定义试涂仅用于桌面训练和机库。
 
-![按注册号或机型查找航模](docs/previews/fleet.png)
+![机库按 777-300ER 与阿联酋航空组合筛选](docs/previews/fleet.png)
 
 | 局部检查 | 放下 | 收起 |
 |---|---|---|
@@ -82,7 +82,7 @@ cd StraitWings
 
 [南航机鼻色带近景](docs/previews/southern-nose.png) · [南航 A380 侧面](docs/fleet/B-6136.png)
 
-[航模窗口](docs/previews/studio.png) · [风挡](docs/previews/quarter.png) · [发动机](docs/previews/engine.png) · [收起主轮](docs/previews/wells.png) · [前轮舱门](docs/previews/nosegear.png) · [南航涂装](docs/previews/southern.png) · [机场上空](docs/previews/apron.png)
+[航模查看](docs/previews/studio.png) · [风挡](docs/previews/quarter.png) · [发动机](docs/previews/engine.png) · [收起主轮](docs/previews/wells.png) · [前轮舱门](docs/previews/nosegear.png) · [南航涂装](docs/previews/southern.png) · [机场上空](docs/previews/apron.png)
 
 ### 第一次起飞
 
@@ -109,12 +109,12 @@ cd StraitWings
 | F10 / F11 / F12 | 隐藏飞行界面 / 切换窗口 / 截图至 .local |
 | R / T / M | 重开当前任务 / 从进近开始 / 返回主菜单 |
 | Esc | 关闭帮助，飞行中暂停或继续，在菜单退出 |
-| L | 打开独立航模窗口 |
+| L | 打开机库选机 |
 | I | AI 辅助起飞或接管，手动操纵也会立即接管 |
 
 ### AI 辅助起飞
 
-默认手动飞行。已启动配套 Game2Player 服务时，在桌面起飞任务中按 **I** 启用模型辅助。启动器中的 AI 选项用于网页航线。再次按 I，或操作油门、舵面、刹车、起落架等，即切回手动。按 R 重开时也会切回手动。进近任务保持手动。
+默认手动飞行。已启动配套 Game2Player 服务时，在桌面起飞任务中按 **I** 启用模型辅助。主菜单中的 **U** 用于厦门航线。再次按 I，或操作油门、舵面、刹车、起落架等，即切回手动。按 R 重开时也会切回手动。进近任务保持手动。
 
 Game2Player 在本机 Arc GPU 上读取单独绘制的游戏提示条。它只决定开始加油门和离地后收轮。游戏控制器用实时空速和姿态完成抬轮、爬升与收轮保护。达到任务目标后交还操纵。状态条会显示模型延迟、离线或实时辅助状态。模型未连接时也可用规则辅助。手动和航模查看均不依赖模型服务。
 

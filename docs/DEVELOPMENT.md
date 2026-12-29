@@ -17,13 +17,13 @@
 
 ## Windows 入口
 
-运行 `tools\dev\build-desktop.cmd` 安装依赖并在仓库根目录生成 `StraitWings.exe`。无参数时 `desktop.py` 打开 `src/launcher.py` 的中文启动器。桌面飞行、机库与网页共用一个可执行文件。开发脚本集中在 `tools/dev/`。打包包括整个 web 目录、渲染插件、着色器、机体、JSBSim 参数、OpenVINO CPU/NPU 运行库和短时预测权重。Game2Player 服务、用户照片、Blender 和开发环境留在包外。机库由同一 EXE 的 `--hangar` 分支启动。
+运行 `tools\dev\build-desktop.cmd` 安装依赖并在仓库根目录生成 `StraitWings.exe`。无参数时 `desktop.py` 直接进入 Panda3D 游戏主菜单。飞行和机库复用同一个窗口、渲染器和飞机对象。`src/launcher.py` 提供回环服务，`src/embedded.py` 在当前窗口内托管 WebView2。开发脚本集中在 `tools/dev/`。打包包括整个 web 目录、渲染插件、着色器、机体、JSBSim 参数、OpenVINO CPU/NPU 运行库和短时预测权重。Game2Player 服务、用户照片、Blender 和开发环境留在包外。`--hangar` 可直接进入选机模式。首轮源码运行或构建时，`tools/webview_runtime.py` 下载 [Microsoft.Web.WebView2 1.0.3650.58](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3650.58)，检查固定摘要后将 x64 加载器、托管组件和许可装入包内。Windows 需有 WebView2 运行时。它使用自己的渲染子进程。
 
-启动器默认只访问本机回环地址。网页普通模式与 AI 模式使用不同端口。可选模型已运行时只检查 18157 端口的模型列表。若服务尚未运行，启动器尝试调用 `STRAITWINGS_HOME` 所指工作区下的 `.venv/Scripts/python.exe` 和 `.local/pilot-lab/serve.py start`。本机工作区默认是 `D:\Workspace\StraitWings`。复制程序到其他电脑无需配置此项即可手动飞行及使用规则驾驶。
+内嵌航线默认只访问本机回环地址。网页普通模式与 AI 模式使用不同端口。可选模型已运行时只检查 18157 端口的模型列表。若服务尚未运行，游戏尝试调用 `STRAITWINGS_HOME` 所指工作区下的 `.venv/Scripts/python.exe` 和 `.local/pilot-lab/serve.py start`。本机工作区默认是 `D:\Workspace\StraitWings`。复制程序到其他电脑无需配置此项即可手动飞行及使用规则驾驶。
 
 旧版本地飞行员脚本若引用了根目录的 `play.cmd`，对应的新入口为 `tools\dev\play.cmd --depart`。先启动服务，再进入桌面起飞任务，按 I 启用辅助。网页模式的 AI 复选框独立于桌面控制。
 
-用 `--check-launcher` 在不打开浏览器的情况下检查启动器、两种网页模式和已打包的机队。用 `--web --no-open --port 18745` 启动本机测试服务。直接飞行用 `--depart`，直接选机用 `--hangar`。
+用 `--check-launcher --size 1280x768` 实际启动一个窗口，自动检查下拉选择、777 起飞入口、保留进近状态、两种航线页面及返回后的窗口句柄。此检查不触发模型驾驶或保存机号。用 `--web --no-open --port 18745` 启动本机测试服务。直接飞行用 `--depart`，直接选机用 `--hangar`。
 
 本机可用 `--capture --size 1024x640` 验证首页、起降画面和 22 份 JSBSim 积分，另用 `--hangar --capture --size 1024x640` 验证机库。无终端的程序写 `.local/desktop-*.log`。在仓库根目录运行时与源码版共用选择记录，独立复制到可写目录后使用 EXE 同级的 `.local`。可选的 [Windows 工作流](../.github/workflows/windows.yml)仅手动触发，保留 14 天构建产物，托管构建未验证本机显卡驱动。
 
@@ -49,7 +49,7 @@
 
 ## 窗口、场景与辅助飞行验证
 
-主程序和航模窗口各自持有 Panda3D 实例。窗口按像素大小更新场景缓冲，主菜单和 HUD 单独缩放。实测从 1080 × 702 改为 1344 × 756 后，4× MSAA 缓冲同步更新。F11 进入 2880 × 1800，再次按下回到原尺寸。最小化与恢复时保留暂停状态。飞行中用 Esc 暂停和继续，M 明确返回菜单。
+游戏内机库使用同一 Panda3D 实例，离线截图工具可单独创建离屏场景。窗口按像素大小更新场景缓冲，主菜单和 HUD 单独缩放。实测从 1080 × 702 改为 1344 × 756 后，4× MSAA 缓冲同步更新。F11 进入 2880 × 1800，再次按下回到原尺寸。最小化与恢复时保留暂停状态。飞行中用 Esc 暂停和继续，M 明确返回菜单。
 
 跑道、标线、沿岸草地和海面共用透视相机。主视图改用逐片元对数深度，正交阴影通道保持原有算法。着色器根据屏幕像素覆盖过滤细线，城市和树木使用静态阴影图。执行 `python -m tools.check_ground` 可切换相同场景的深度写法，在 810 m 高、1280 × 720 的俯视画面中水平移动八次，每步 0.02 m。按 RGB 任一通道相邻帧差值超过 35 计数，一次本机测试中标准深度平均 122,685.875 像素，对数深度平均 77 像素。该指标包含正常边缘移动，仅用于复查这一机位的严重闪烁。
 
@@ -100,9 +100,9 @@ $env:OPENBLAS_NUM_THREADS='1'
 
 [支持的注册号](FLEET.md)由数据文件生成。新增机号时先在 `assets/fleet.json` 写明具体型号、系列、涂装键和可核对的来源。机身配置在 `assets/types.json`，涂装及航司名称在 `assets/airlines.json`。同一系列有不同发动机或翼尖时，在 `assets/variants.json` 定义物理构型，在机号条目中引用 `variant`。不要在涂装或机号条目覆盖任何几何尺寸。
 
-- `src/design.py` 读取与航空公司无关的机型和构型。`assets/structure.json` 保存以机鼻为原点向后的截面、玻璃角点、客舱、轮组和发动机站位。负站位从尾端计。机库和游戏通过 `Airframe` 装配同一套关节。
+- `src/design.py` 读取与航空公司无关的机型和构型。`assets/structure.json` 保存以机鼻为原点向后的截面、玻璃角点、客舱、轮组和发动机站位。`assets/forebodies.json` 补充 777-300ER、A330、A350-900 和 737-700 的截面和风挡，客舱采用 `assets/decks.json` 的布局。负站位从尾端计。机库和游戏通过 `Airframe` 装配同一套关节。
 - `src/fleet.py` 解析真实注册号和本地试涂键 `原机号@涂装键`。只有 `Airframe.paint` 切换材质和显示信息。换涂装不会改变翼梢构型、轮组、玻璃、舵面、轮舱和操纵姿态。同一构型下有多条记录时取清单中的第一条。小窗布局在 `src/cabin.py` 或 `src/loft.py` 内按机型定义。
-- F5 在独立机库保存选择并启动 `src.game --depart`。从游戏里打开的机库用退出码 42 通知原进程进入或恢复飞行。Enter 仅保存。背景预览可以使用自定义试涂，清单和统计仅包括注册号。
+- `Studio` 复用主场景的相机和显示窗口，预览时用独立姿态驱动机体。F5 保存选择并进入或恢复飞行，Enter 仅保存。离开机库时，同构型保留原来的积分器，换构型会重建积分器和驾驶舱。背景预览可以使用自定义试涂，清单和统计仅包括注册号。
 
 ```powershell
 # 已激活游戏虚拟环境。扫描只写文件名、摘要和 Markdown，原片留在本地。

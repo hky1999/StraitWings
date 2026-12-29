@@ -7,11 +7,12 @@ if not exist ".venv\Scripts\python.exe" (
   call python -m venv .venv
   if errorlevel 1 goto fail
 )
-".venv\Scripts\python.exe" -c "import panda3d,openvino,PIL,numpy,jsbsim" >nul 2>&1
+".venv\Scripts\python.exe" -c "import panda3d,openvino,PIL,numpy,jsbsim,pythonnet" >nul 2>&1
 if errorlevel 1 (
   ".venv\Scripts\python.exe" -m pip install -r requirements.txt
   if errorlevel 1 goto fail
 )
+if not exist ".local\WebView2\Microsoft.Web.WebView2.Core.dll" ".venv\Scripts\python.exe" -m tools.webview_runtime
 ".venv\Scripts\python.exe" desktop.py %*
 if errorlevel 1 goto fail
 exit /b 0

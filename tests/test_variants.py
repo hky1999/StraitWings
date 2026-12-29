@@ -1,17 +1,15 @@
 """Regression checks for the studio, paint slots and shared physical rigs."""
 
-from pathlib import Path
-from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 from panda3d.core import NodePath, Vec3
 
 from src.airframe import Airframe
 from src.design import SHAPES, structure
-from src.fleet import AIRLINES, FLEET, repaint_key, resolve, selected
+from src.fleet import AIRLINES, FLEET, repaint_key, resolve
 from src.flight import Flight
-from src.hangar import Hangar, matches
+from src.hangar import DROP_TOP, ROW, VISIBLE, Hangar, matches
 from src.loft import openings
 from src.max_tip import LOWER, UPPER
 from src.model_io import walk
@@ -150,22 +148,52 @@ class VariantTests(TestCase):
                 3 if model == "C919" or model.startswith("787") else 4,
             )
 
-    def test_depart_and_linked_handoff(self):
+    def test_hangar_handoff_uses_game_object(self):
         g = Hangar.__new__(Hangar)
-        g.jet = Mock(key="B-659K@xiamen")
-        g.capture = False
-        g.userExit = Mock()
-        with (
-            TemporaryDirectory() as tmp,
-            patch("src.fleet.SELECTION", Path(tmp) / "test.txt"),
-            patch("src.hangar.subprocess.Popen") as launch,
-        ):
-            g.fly()
-            self.assertEqual(selected(), g.jet.key)
-            self.assertEqual(launch.call_args.args[0][-3:], ["-m", "src.game", "--depart"])
-            g.userExit.assert_called_once()
-            g.linked = True
-            with self.assertRaises(SystemExit) as error:
-                g.fly()
-            self.assertEqual(error.exception.code, 42)
-            launch.assert_called_once()
+        g.host = Mock()
+        g.fly()
+        g.host.leave_hangar.assert_called_once_with(True)
+        g.escape()
+        g.host.leave_hangar.assert_called_with(False)
+
+    def test_scroll_and_combine_filters(self):
+        g = Hangar.__new__(Hangar)
+        g.x0 = 1100
+        g.jet = Mock(spec=FLEET["A6-ECM"])
+        g.page = 3
+        g.open_picker("series")
+        for _ in range(24):
+            g.zoom(1.12)
+        self.assertEqual(g.page, 3)
+        self.assertEqual(g.offset, len(g.choices()) - VISIBLE)
+        top, _ = g.scrollbar()
+        g.begin(1650, top + 7)
+        g.move(1650, DROP_TOP)
+        g.release()
+        self.assertEqual(g.offset, 0)
+        g.step_choice(g.choices().index("777-300ER") - g.cursor)
+        g.apply()
+        self.assertEqual(g.series, "777-300ER")
+        g.open_picker("carrier")
+        g.step_choice(g.choices().index("emirates") - g.cursor)
+        g.begin(g.x0 + 150, DROP_TOP + ROW * (g.cursor - g.offset + 0.5))
+        self.assertEqual(set(g.results()), {"A6-ECM", "A6-ENM", "A6-EQF"})
+        g.open_picker("carrier")
+        g.begin(0, 0)
+        self.assertIsNone(g.picker)
+        self.assertIsNone(g.drag)
+        self.assertEqual(g.carrier, "emirates")
+
+    def test_777_six_recessed_windshields(self):
+        jet = Airframe(NodePath("bench"), reg="A6-ECM")
+        glasses = jet.root.findAllMatches("**/windscreen")
+        self.assertEqual(glasses.getNumPaths(), 6)
+        base = jet.rig.structure
+        low = base["lower"]
+        self.assertLess(low[2][2], min(low[1][2], low[3][2]))
+        for reg in ("A6-ENM", "A6-EQF", "B-1429"):
+            self.assertIs(jet.switch(reg), jet)
+            self.assertIs(jet.rig.structure, base)
+        for row in ("upper", "lower"):
+            for _, d, _ in base[row]:
+                self.assertTrue(base["cut"][0] < d < base["cut"][1])
