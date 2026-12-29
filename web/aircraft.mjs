@@ -4,11 +4,43 @@ import { D, clamp } from './flight.mjs';
 import { crumple, fireball } from './damage.mjs';
 import { drawTexture } from './airfield.mjs';
 
-export async function aircraft(scene) {
-  const { scene: model } = await new GLTFLoader().loadAsync(
-    new URL('./assets/B-5487.glb', import.meta.url).href,
-  );
+async function rigBytes(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error('Missing airframe: ' + url);
+  return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
+export async function aircraft(scene, spec) {
+  const base = new URL('./assets/fleet/', import.meta.url);
+  const loader = new T.TextureLoader();
+  const textures = new Map();
+  const [{ scene: model }] = await Promise.all([
+    rigBytes(new URL(spec.rig, base)).then((data) => new GLTFLoader().parseAsync(data, base.href)),
+    ...Object.entries(spec.slots).map(async ([name, file]) => {
+      const tex = await loader.loadAsync(new URL(file, base).href);
+      tex.flipY = false;
+      tex.colorSpace = T.SRGBColorSpace;
+      tex.anisotropy = 8;
+      textures.set(name, tex);
+    }),
+  ]);
   scene.add(model);
+  // Parametric nacelles have separate fan and paint nodes. Keep the whole
+  // assembly together during detachment, including the outboards of a quad.
+  const mounts = [];
+  model.traverse((n) => {
+    if (n.userData.part === 'cowling') mounts.push(n);
+  });
+  for (const cowling of mounts) {
+    const siblings = cowling.parent.children;
+    const i = siblings.indexOf(cowling);
+    const parts = siblings.slice(i, i + 3);
+    if (parts[1]?.userData.part !== 'fan' || parts[2]?.userData.part !== 'nacelle') continue;
+    const mount = new T.Group();
+    mount.userData.part = 'engine mount';
+    cowling.parent.add(mount);
+    mount.add(...parts);
+  }
   const controls = [],
     fans = [],
     wheels = [],
@@ -19,18 +51,27 @@ export async function aircraft(scene) {
       n.castShadow = true;
       n.receiveShadow = true;
     }
-    if (n.material?.map) n.material.map.anisotropy = 8;
+    const slot = n.material?.userData.slot;
+    if (slot) {
+      if (!textures.has(slot)) throw Error('Missing paint slot: ' + slot);
+      n.material.map = textures.get(slot);
+    }
     const { part, drive } = n.userData;
     if (drive) controls.push(n);
     if (part === 'rolling axle') wheels.push(n);
-    if (part === 'CFM56 fan') fans.push(n);
-    if (part === 'CFM56-7B') engines.push(n);
+    if (part === 'CFM56 fan' || part === 'fan') fans.push(n);
+    if (part === 'CFM56-7B' || part === 'engine mount') engines.push(n);
     if (part === 'winglet') tips.push(n);
     if (part === 'windscreen') {
       n.material.color.setRGB(0.62, 0.81, 0.96);
       n.material.emissive.setHex(0x142738);
     }
   });
+  for (const group of [engines, tips]) {
+    for (const n of group) n.userData.station = new T.Box3().setFromObject(n).getCenter(new T.Vector3()).x;
+    group.sort((a, b) => a.userData.station - b.userData.station);
+  }
+  const droop = new T.Quaternion();
   const temp = new T.Quaternion(),
     a = new T.Vector3(),
     b = new T.Vector3();
@@ -40,7 +81,7 @@ export async function aircraft(scene) {
     for (const node of controls) {
       const { drive, curve, part } = node.userData;
       const val =
-        part === 'flight spoiler'
+        part === 'flight spoiler' || part === 'spoiler'
           ? Math.max(f.spoilers, clamp((f.aileron * Math.sign(node.position.x) - 0.13) * 0.77, 0, 1))
           : f[drive];
       let j = 1;
@@ -50,12 +91,30 @@ export async function aircraft(scene) {
         t = clamp((val - x) / (y - x), 0, 1);
       node.position.lerpVectors(a.fromArray(l), b.fromArray(r), t);
       node.quaternion.fromArray(l, 3).slerp(temp.fromArray(r, 3), t);
+      const flap = node.userData.droop;
+      if (flap) {
+        let k = 1;
+        while (k < flap.length - 1 && flap[k][0] < f.flaps) k++;
+        const [u, m] = flap[k - 1],
+          [v, n] = flap[k];
+        droop.fromArray(m, 3).slerp(temp.fromArray(n, 3), clamp((f.flaps - u) / (v - u), 0, 1));
+        node.quaternion.multiply(droop);
+      }
     }
     for (const n of fans) n.rotation.z = -f.spin;
-    for (const n of wheels) n.rotation.x = -f.taxi / (n.parent.userData.part === 'main gear' ? 0.56 : 0.365);
+    for (const n of wheels)
+      n.rotation.x =
+        -f.taxi /
+        (n.parent.userData.part === 'nose gear'
+          ? spec.width > 5
+            ? 0.49
+            : 0.365
+          : spec.width > 5
+            ? 0.68
+            : 0.56);
   }
   const particles = effects(scene),
-    deform = crumple(model),
+    deform = crumple(model, spec.length),
     blast = fireball(scene, drawTexture);
   const chunks = [];
   function detach(node, f) {
@@ -84,8 +143,10 @@ export async function aircraft(scene) {
     blast(c);
     if (c?.broken && !chunks.length && (f.h < 2.5 || c.time > 0.4)) {
       model.updateMatrixWorld(true);
-      detach(engines[c.side < 0 ? 0 : 1], f);
-      detach(tips[c.side < 0 ? 0 : 1], f);
+      for (const group of [engines, tips]) {
+        const part = group.at(c.side < 0 ? 0 : -1);
+        if (part) detach(part, f);
+      }
     }
     for (const o of chunks) {
       o.v.y -= 9.81 * dt;
@@ -224,7 +285,7 @@ function effects(scene) {
       debt += dt * (c ? 92 : 46);
       while (debt >= 1) {
         debt--;
-        if (landing) emit(f, 'rubber', Math.random() < 0.5 ? -2.86 : 2.86);
+        if (landing) emit(f, 'rubber', (Math.random() < 0.5 ? -0.5 : 0.5) * f.type.track);
         else if (water && c.time < 3.8) emit(f, 'water', (Math.random() - 0.5) * 8);
         else if (c.fire && Math.random() < 0.63)
           emit(f, Math.random() > 0.48 ? 'smoke' : 'flame', 3 * c.side);
@@ -247,9 +308,9 @@ function effects(scene) {
           for (const k of [-1, 1]) {
             if (tread.count >= 1600) break;
             p.set(
-              (last.x + f.x) / 2 + 2.86 * k * Math.cos(angle),
+              (last.x + f.x) / 2 + f.type.track * 0.5 * k * Math.cos(angle),
               0.038,
-              (z + last.z) / 2 - 2.86 * k * Math.sin(angle),
+              (z + last.z) / 2 - f.type.track * 0.5 * k * Math.sin(angle),
             );
             tread.setMatrixAt(tread.count++, m.compose(p, q, scale));
           }

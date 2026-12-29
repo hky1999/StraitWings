@@ -27,6 +27,10 @@
           STRAIT WINGS
         </div>
         <div class="tools">
+          <a id="hangar" class="home" href="./hangar.html" title="进入机库 L">
+            <svg viewBox="0 0 24 24"><path d="M2 21V8l10-5 10 5v13M5 21V10h14v11M5 14h14M5 18h14" /></svg>
+            机库选机
+          </a>
           <button id="tour" class="home" disabled title="机场巡览 X">
             <svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15" /></svg
             ><span>机场巡览</span>
@@ -55,7 +59,9 @@
       <section class="home" id="title">
         <div class="eyebrow"><span></span> 厦门高崎国际机场　/　ZSAM</div>
         <h1>海峡之翼</h1>
-        <div class="identity"><b>B-5487</b>厦门航空<span></span>Boeing 737-85C</div>
+        <div class="identity">
+          <b id="registration"></b><strong id="operator"></strong><span></span><strong id="model"></strong>
+        </div>
       </section>
       <section id="tourInfo" hidden>
         <div class="eyebrow"><span></span> XMN　/　ZSAM</div>
@@ -88,7 +94,7 @@
           <button class="ghost" id="guide">操作指南 <kbd>H</kbd></button>
         </div>
       </section>
-      <div id="loading" role="status">正在装载 B-5487…</div>
+      <div id="loading" role="status">正在装载飞机…</div>
       <section class="in-flight" id="hud">
         <div id="flightTag"><strong id="phase"></strong><small id="vehicle">B-5487 · RWY 05</small></div>
         <div id="heading">

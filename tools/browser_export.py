@@ -1,5 +1,6 @@
 """Generate a browser-ready GLB from the desktop geometry, materials and hinge curves."""
 
+import gzip
 import io
 import json
 import struct
@@ -22,9 +23,9 @@ def pose(n):
     return [round(a, 7) for a in (v.x, v.z, -v.y, q.getI(), q.getK(), -q.getJ(), q.getR())]
 
 
-def main():
+def main(airframe=None, target=None):
     OUT.mkdir(exist_ok=True, parents=True)
-    jet = Airframe(NodePath("export"), reg=REG)
+    jet = airframe or Airframe(NodePath("export"), reg=REG)
     nodes = walk(jet.root)
     doc = {
         "asset": {"version": "2.0", "generator": "Strait Wings / desktop rig"},
@@ -65,6 +66,8 @@ def main():
     def material(path):
         t = path.getTexture()
         key = t or ("glass" if path.getName() == "windscreen" else "metal")
+        if t and target:
+            key = ("slot", path.getName(), path.getTag("side"))
         if key in textures:
             return textures[key]
         pbr = {"metallicFactor": 0.07, "roughnessFactor": 0.55}
@@ -73,7 +76,9 @@ def main():
             "doubleSided": True,
             "name": path.getName() + path.getTag("side"),
         }
-        if t:
+        if t and target:
+            mat["extras"] = {"slot": mat["name"]}
+        elif t:
             im = Image.frombytes(
                 "RGBA", (t.getXSize(), t.getYSize()), bytes(t.getRamImageAs("RGBA"))
             ).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
@@ -115,7 +120,7 @@ def main():
         idx = indices.reshape(-1)[
             np.array([prim.getVertex(k) for k in range(prim.getNumVertices())])
         ]
-        assert len(uniq) < 65536
+        compact = len(uniq) < 65536
 
         def conv(a):
             return (a[:, [0, 2, 1]] * [1, 1, -1]).astype("<f4")
@@ -140,7 +145,11 @@ def main():
             {
                 "primitives": [
                     {
-                        "indices": acc(idx.astype("<u2"), "SCALAR", 5123),
+                        "indices": acc(
+                            idx.astype("<u2" if compact else "<u4"),
+                            "SCALAR",
+                            5123 if compact else 5125,
+                        ),
                         "attributes": attrs,
                         "material": material(path),
                     }
@@ -165,19 +174,26 @@ def main():
         for j, series in enumerate(zip(*frames, strict=True)):
             if any(x != series[0] for x in series):
                 extra = doc["nodes"][j]["extras"]
+                if extra.get("drive") == "flaps" and key == "aileron":
+                    extra["droop"] = extra["curve"]
                 extra["drive"] = key
                 extra["curve"] = list(zip(samples, series, strict=True))
     doc["buffers"] = [{"byteLength": len(binary)}]
+    packed = target is not None
+    if packed:
+        doc.pop("images")
+        doc.pop("textures")
     meta = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
     meta += b" " * ((-len(meta)) % 4)
     binary.extend(b"\0" * ((-len(binary)) % 4))
-    target = OUT / f"{REG}.glb"
-    target.write_bytes(
+    target = target or OUT / f"{REG}.glb"
+    data = (
         struct.pack("<4s4I", b"glTF", 2, 28 + len(meta) + len(binary), len(meta), 0x4E4F534A)
         + meta
         + struct.pack("<II", len(binary), 0x004E4942)
         + binary
     )
+    target.write_bytes(gzip.compress(data, compresslevel=5, mtime=0) if packed else data)
     print(target, target.stat().st_size, "bytes", len(nodes), "nodes", len(doc["meshes"]), "meshes")
 
 

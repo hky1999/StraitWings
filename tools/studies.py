@@ -144,6 +144,9 @@ def studies():
                 low, high = tip[0].getTightBounds(jet.root)
                 x, y, z = (low + high) * 0.5
                 view(reg + "-tip", (-abs(x), y, z), -62, 7, max(7, (high.z - low.z) * 3.25))
+            if reg == "B-1395":
+                view("B-1395-aft", (-1.65, -10.35, 3.46), -90, 3, 11.55)
+                view("B-1395-front", (-16.48, -3.94, 4.03), -5, 1, 9.74)
             if reg == "B-659K":
                 view("exits", (-1.97, 3.47, 4.64), -88, 7, 6.4)
                 g.f.flaps = 32

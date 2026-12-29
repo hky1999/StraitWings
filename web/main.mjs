@@ -5,6 +5,8 @@ import { newFlight, step, clamp, D, FLAPS, FT, KT, STEP, guidance } from './flig
 import { heading, obstacle } from './terrain.mjs';
 import * as routes from './routes/ui.mjs';
 import { views } from './views.mjs';
+import { fleet, selection } from './fleet.mjs';
+let reg, plane;
 let tour = -1;
 function visit(index) {
   tour = index;
@@ -148,7 +150,7 @@ function reset(isHome, which = mode) {
   if (!ready) return;
   home = isHome;
   mode = which;
-  simulation = newFlight(home ? 'departure' : mode);
+  simulation = newFlight(home ? 'departure' : mode, plane);
   simulation.auto = !home && assist;
   routes.begin(simulation);
   if (home) simulation.flaps = 0;
@@ -193,10 +195,16 @@ function showDialog(kind) {
   const row = (a, b) => '<div class="keyrow"><span>' + a + '</span><b>' + b + '</b></div>';
   let info = '';
   if (kind === 'help') {
-    $('kicker').textContent = 'B-5487   /   QUICK GUIDE';
+    $('kicker').textContent = reg + '   /   QUICK GUIDE';
     $('dialogTitle').textContent = '操作指南';
     info =
-      '<p>厦门高崎国际机场 · ZSAM · 05 跑道</p><p>起飞时按住 W 加至满推力，145 节拉杆至约 11°，离地后按 G 收轮，爬升至 500 英尺。</p><p>进近时保持约 140 节，30 英尺轻拉到 5° 并收油门。接地后按住空格刹停。</p>' +
+      '<p>厦门高崎国际机场 · ZSAM · 05 跑道</p><p>起飞时按住 W 加至满推力，' +
+      simulation.type.rotation +
+      ' 节拉杆至约 11°，离地后按 G 收轮，爬升至 500 英尺。</p><p>进近时保持约 ' +
+      Math.round(simulation.type.ref * KT) +
+      ' 节，' +
+      Math.round(33 / Math.sqrt(simulation.type.response)) +
+      ' 英尺轻拉到 5° 并收油门。接地后按住空格刹停。</p>' +
       [
         ['W / S', '增加 / 减少推力'],
         ['↓ / ↑', '拉杆 / 推杆'],
@@ -222,7 +230,7 @@ function showDialog(kind) {
     action('重新开始', () => reset(false));
     action('主菜单', () => reset(true));
   } else {
-    $('kicker').textContent = c ? 'INCIDENT   /   B-5487' : 'FLIGHT LOG   /   B-5487';
+    $('kicker').textContent = (c ? 'INCIDENT   /   ' : 'FLIGHT LOG   /   ') + reg;
     $('dialogTitle').textContent = c ? c.cause : f.finished;
     if (c)
       info =
@@ -297,6 +305,7 @@ const flyKeys = [
 ];
 function act(code) {
   if ($('routes').open) return;
+  if (home && !modal && code === 'KeyL') return $('hangar').click();
   if (!ready) return;
   if (modal) {
     if (code === 'Escape' || code === 'Enter' || code === 'KeyP' || code === 'KeyH') {
@@ -349,7 +358,7 @@ window.addEventListener('keydown', (e) => {
   if (e.altKey || e.metaKey || e.ctrlKey) return;
   if (
     ['Enter', 'Space'].includes(e.code) &&
-    document.activeElement.tagName === 'BUTTON' &&
+    ['BUTTON', 'A'].includes(document.activeElement.tagName) &&
     document.activeElement.matches(':focus-visible')
   )
     return;
@@ -461,6 +470,7 @@ const point = new T.Vector3(),
 function placeCamera(f) {
   const obj = jet.model;
   const aspect = camera.aspect;
+  const zoom = f.type.scale;
   const c = f.crash;
   const inside = !home && view === 1 && !c;
   obj.visible = !inside;
@@ -474,13 +484,26 @@ function placeCamera(f) {
     camera.lookAt(point);
     camera.fov = aspect < 1 ? 72 : 54;
   } else if (inside) {
-    camera.position.set(-0.51, 3.88, -16).applyQuaternion(obj.quaternion).add(obj.position);
+    camera.position
+      .set(
+        -0.51,
+        plane.series === '747-8' ? 8.3 : plane.clearance + 0.76 * plane.width,
+        -(plane.length / 2 - plane.nose * 0.87),
+      )
+      .applyQuaternion(obj.quaternion)
+      .add(obj.position);
     camera.quaternion.copy(obj.quaternion);
     camera.rotateX(-4 * D);
     camera.fov = 66;
   } else if (view === 2 && !home && !c) {
-    camera.position.set(2.24, 4.03, 6.4).applyQuaternion(obj.quaternion).add(obj.position);
-    point.set(10.8, 2.84, 1.62).applyQuaternion(obj.quaternion).add(obj.position);
+    camera.position
+      .set(plane.width * 0.575, plane.clearance + plane.width * 0.74, plane.length * 0.16)
+      .applyQuaternion(obj.quaternion)
+      .add(obj.position);
+    point
+      .set(plane.span * 0.3, plane.clearance + plane.width * 0.5, plane.length * 0.04)
+      .applyQuaternion(obj.quaternion)
+      .add(obj.position);
     camera.lookAt(point);
     camera.fov = 66;
   } else {
@@ -496,9 +519,9 @@ function placeCamera(f) {
         D -
       f.yaw * D;
     const angle = (c ? (c.catastrophic ? 19 : 12) : orbit ? elev : 11) * D;
-    const r = (c ? 55 : orbit ? distance : 62) * Math.max(1, (home ? 1.47 : 1.12) / aspect);
+    const r = zoom * (c ? 55 : orbit ? distance : 62) * Math.max(1, (home ? 1.47 : 1.12) / aspect);
     camera.fov = home ? 34 : view === 3 ? 39 : 50;
-    const height = home ? 4.98 : c ? 3.75 : 6;
+    const height = ((home ? 4.98 : c ? 3.75 : 6) * plane.height) / 12.55;
     point.set(f.x, f.h + height, -f.s);
     offset
       .set(Math.sin(bearing) * Math.cos(angle), Math.sin(angle), Math.cos(bearing) * Math.cos(angle))
@@ -531,7 +554,7 @@ function placeCamera(f) {
   camera.updateProjectionMatrix();
 }
 function hud(f) {
-  $('vehicle').textContent = 'B-5487 · ' + (f.auto ? 'AUTO' : 'RWY 05');
+  $('vehicle').textContent = reg + ' · ' + (f.auto ? 'AUTO' : 'RWY 05');
   $('phase').textContent = f.crash
     ? '事故模拟'
     : f.landing
@@ -590,6 +613,14 @@ function frame(now) {
 }
 async function start() {
   try {
+    const catalog = await fleet();
+    reg = selection(catalog);
+    plane = catalog[reg];
+    $('hangar').href = './hangar.html?aircraft=' + encodeURIComponent(reg);
+    $('registration').textContent = reg;
+    $('operator').textContent = plane.operator;
+    $('model').textContent = (plane.manufacturer === 'BOEING' ? 'Boeing ' : '') + plane.type;
+    $('loading').textContent = '正在装载 ' + reg + '…';
     renderer = new T.WebGLRenderer({
       canvas,
       antialias: true,
@@ -598,10 +629,14 @@ async function start() {
     });
     resize();
     world = airfield(scene, renderer);
-    jet = await aircraft(scene);
+    jet = await aircraft(scene, plane);
     ready = true;
     routes.connect(reset);
-    reset(true);
+    const startMode = new URLSearchParams(location.search).get('start');
+    if (['departure', 'approach'].includes(startMode)) {
+      history.replaceState(null, '', '?aircraft=' + encodeURIComponent(reg));
+      reset(false, startMode);
+    } else reset(true);
     $('loading').hidden = true;
     $('tour').disabled = $('takeoff').disabled = $('land').disabled = false;
     requestAnimationFrame(frame);

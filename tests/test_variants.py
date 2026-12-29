@@ -13,7 +13,9 @@ from src.fleet import AIRLINES, FLEET, repaint_key, resolve, selected
 from src.flight import Flight
 from src.hangar import Hangar, matches
 from src.loft import openings
+from src.max_tip import LOWER, UPPER
 from src.model_io import walk
+from src.ng import NG_DOORS, NG_EXITS, window_stations
 
 
 class VariantTests(TestCase):
@@ -53,6 +55,26 @@ class VariantTests(TestCase):
             self.assertNotIn("paint", jet.rig.spec)
         jet.repaint("china")
         self.assertEqual(jet.reg, "B-659K")
+
+    def test_max_tip_split_and_cabin_clearances(self):
+        self.assertAlmostEqual(UPPER[-1][0], LOWER[-1][0], delta=0.05)
+        self.assertGreater(UPPER[-1][3] - UPPER[0][3], 2)
+        self.assertGreater(LOWER[0][3] - LOWER[-1][3], 0.55)
+        self.assertGreater(LOWER[-1][2] - LOWER[-1][1], 0.2)
+        for side in (-1, 1):
+            stations = list(window_stations(side))
+            self.assertGreater(len(stations), 40)
+            # Check frame edges, not just window centres.
+            for y in stations:
+                for door in NG_DOORS:
+                    self.assertGreater(abs(y - door) - 0.148 - 0.40, 0.2)
+                for hatch in NG_EXITS:
+                    self.assertGreater(abs(y - hatch) - 0.148 - 0.32, 0.15)
+        for reg in ("B-1395", "B-5487"):
+            jet = Airframe(NodePath("hangar"), reg=reg)
+            jet.repaint("china")
+            for part in ("NG cabin glass", "NG window frames"):
+                self.assertEqual(jet.root.findAllMatches("**/" + part).getNumPaths(), 1)
 
     def test_actual_engine_centres_and_wingtip_extents(self):
         rigs = {}

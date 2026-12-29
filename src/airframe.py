@@ -4,7 +4,7 @@ from math import pi
 
 from .design import SHAPES
 from .fleet import DEFAULT, repaint_key, resolve
-from .ng import Narrowbody
+from .ng import Narrowbody, cabin_glazing
 from .ng import windscreen as windscreen
 from .paint import apply_finish
 from .transport import Transport
@@ -25,6 +25,7 @@ class Airframe:
 
                 if MODEL.exists():
                     apply_blender(self.root)
+            cabin_glazing(self.root)
         else:
             self.variant = self.rig = Transport(self.root, self.shape)
         self.paint(reg)

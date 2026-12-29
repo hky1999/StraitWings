@@ -3,7 +3,8 @@ import { clamp, D } from './flight.mjs';
 
 // The GLB carries the pressure shell, both window bands and fixed details in
 // the same local coordinates. A continuous displacement field keeps seams shut.
-export function crumple(model) {
+export function crumple(model, length = 39.47) {
+  const scale = length / 39.47;
   const skins = [],
     hidden = [];
   let applied = 0;
@@ -13,7 +14,7 @@ export function crumple(model) {
     if (!n.isMesh || !part || part === 'nose gear') return;
     const g = n.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
-    if (g.boundingBox.min.z < -8)
+    if (g.boundingBox.min.z < -8 * scale)
       skins.push({
         node: n,
         g,
@@ -32,7 +33,7 @@ export function crumple(model) {
         const x = base[i * 3],
           y = base[i * 3 + 1],
           z = base[i * 3 + 2];
-        const q = clamp((-z - 7.7) / 12, 0, 1),
+        const q = clamp((-z / scale - 7.7) / 12, 0, 1),
           a = q * amount;
         const fold = Math.sin(z * 5.8 + 0.48 * x) * 0.39 + Math.cos(z * 3.7 + y * 1.7) * 0.24;
         const offset = side * 2.5 * a * q;
@@ -40,7 +41,7 @@ export function crumple(model) {
           i,
           x * (1 + 0.17 * a + fold * a) + offset,
           y + (1.18 - y) * a * 0.9 + a * (0.85 * fold + 0.3 * Math.sin(z * 2.1)),
-          z + a * (7.9 + 0.79 * fold),
+          z + a * scale * (7.9 + 0.79 * fold),
         );
       }
       pos.needsUpdate = true;
