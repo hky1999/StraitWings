@@ -46,7 +46,7 @@
 - **勇士队苏-35S** 采用单座、无鸭翼的蓝色 52。[太原侧面](https://commons.wikimedia.org/wiki/File:Russian_Knights_52@TYN_(20241107120003).jpg)用于核对尾舵、白色顶端和内侧蓝色。[编队俯视照片](https://commons.wikimedia.org/wiki/File%3ARussian_Knights%2C_Sukhoi_Su-35S_%2851528501154%29.jpg)与[腹面照片](https://commons.wikimedia.org/wiki/File:Russian_Knights_at_LIMA_2017_-_07.jpg)分别参考上翼红白带和下翼窄边。
 - 游戏中的图案由代码绘制。机翼、翼根和活动面共享同一套平面坐标，上下表面与垂尾内外侧分别绘制。外部照片保留链接，预览图均来自游戏渲染。颜色会受照片曝光和游戏光照影响。
 
-[勇士队航模查看](previews/airshow-knights.png) · [苏-57 进近](previews/airshow-flight.png) · [座舱视角](previews/airshow-deck.png) · [厦门航线说明](Browser.md#跨海航线)
+[勇士队航模查看](previews/airshow-knights.png) · [苏-57 进近](previews/airshow-flight.png) · [座舱视角](previews/airshow-deck.png) · [苏-57 厦门起飞画面](previews/airshow-route.png) · [厦门航线说明](Browser.md#跨海航线)
 
 ## 模型精度与构建
 
