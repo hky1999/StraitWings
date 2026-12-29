@@ -7,12 +7,15 @@ export const STEP = 1 / 120,
   FLAPS = [0, 1, 2, 5, 10, 15, 25, 30, 40];
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const slew = (v, b, a) => v + clamp(b - v, -a, a);
+import { airstrip, leg } from './routes/network.mjs';
+import { nav } from './routes/autopilot.mjs';
 import { runway, onIsland, obstacle, SEA, END } from './terrain.mjs';
 const rad = (v) => v * D;
 export function newFlight(mode = 'departure') {
   let inbound = mode === 'approach';
   return {
     mode,
+    route: leg(mode),
     t: 0,
     x: 0,
     s: inbound ? -1890 : 95,
@@ -179,7 +182,8 @@ function aftermath(f, dt) {
 }
 function groundContact(f) {
   if (f.h > 16) return;
-  const water = !runway(f.x, f.s) && !onIsland(f.x, f.s);
+  const strip = airstrip(f.x, f.s);
+  const water = !strip && !runway(f.x, f.s) && !onIsland(f.x, f.s);
   const sink = Math.max(0, -f.w);
   const wing = Math.abs(Math.sin(f.bank * D)) * 17.9 - 3.4;
   const nose = Math.max(-Math.sin(f.pitch * D) * 18 - 1.55, Math.sin(f.pitch * D) * 16 - 3);
@@ -189,7 +193,7 @@ function groundContact(f) {
     impact(f, '触水', 'water', sink);
     return;
   }
-  const onRunway = f.s >= 0 && runway(f.x, f.s);
+  const onRunway = !!strip || (f.s >= 0 && runway(f.x, f.s));
   const surface = onRunway ? 'pavement' : 'soil';
   if (wing > 0 && wing >= nose) {
     impact(f, f.bank > 0 ? '右翼触地' : '左翼触地', surface, sink + 5, Math.sign(f.bank));
@@ -218,7 +222,7 @@ function groundContact(f) {
     f.h = 0.002;
     return;
   }
-  f.landing = { sink, s: f.s, x: f.x };
+  f.landing = { sink, s: strip?.s ?? f.s, x: strip?.x ?? f.x, strip: strip?.r.id ?? 'gaoqi', start: f.taxi };
   f.w = 0;
   f.airborne = false;
   f.groundTime = 0;
@@ -231,7 +235,10 @@ export function step(f, c = {}, dt = STEP) {
     aftermath(f, dt);
     return;
   }
-  if (f.auto) c = pilot(f);
+  if (f.route) {
+    const input = nav(f);
+    if (f.auto) c = input;
+  } else if (f.auto) c = pilot(f);
   f.lever = clamp(f.lever + (c.throttle || 0) * dt * 0.43, 0, 1);
   f.flaps = slew(f.flaps, FLAPS[f.flapIndex], dt * 2.3);
   f.trim = clamp(f.trim + (c.trim || 0) * dt, -4, 6);
@@ -295,22 +302,43 @@ export function step(f, c = {}, dt = STEP) {
     return;
   }
   if (f.airborne) groundContact(f);
-  else if (!runway(f.x, f.s)) {
+  else if (!runway(f.x, f.s) && !airstrip(f.x, f.s)) {
     if (f.v > 5) impact(f, f.s > END ? '冲出跑道末端' : '偏出跑道', 'soil', 0);
     else f.finished = '滑出跑道';
   }
   if (!f.crash && f.landing && !f.airborne && f.v < 0.35) {
-    f.success = true;
+    f.success = !f.route || f.route.dest.id === f.landing.strip;
     f.auto = false;
     f.v = 0;
-    f.finished = '着陆完成';
+    f.finished = f.route
+      ? f.success
+        ? f.route.dest.name + ' · 航程完成'
+        : '备降 · 未抵达指定跑道'
+      : '着陆完成';
   }
   if (f.mode === 'departure' && f.airborne && f.h * FT >= 500 && f.gear < 0.01) f.success = true;
-  if (Math.max(Math.abs(f.x), Math.abs(f.s)) > 8500 || f.h > 5500) f.finished = '已离开训练空域';
+  if (Math.max(Math.abs(f.x), Math.abs(f.s)) > 36800 || f.h > 5500) f.finished = '已离开训练空域';
 }
 export function guidance(f) {
   if (f.crash) return f.crash.cause;
   if (f.finished) return f.finished;
+  if (f.route && !f.landing) {
+    const r = f.route;
+    if (!f.airborne)
+      return f.v * KT >= (f.type?.rotation ?? 145)
+        ? '按 ↓ 拉杆 · 目标 11°'
+        : '按住 W 加油门 · ' + (f.type?.rotation ?? 145) + ' 节抬轮';
+    if (r.final && f.h < 10) return '拉平至 5° · 收油门';
+    return (
+      '距入口 ' +
+      (r.remaining / 1000).toFixed(1) +
+      ' km · 目标 ' +
+      Math.round((r.course + 52.037 + 360) % 360) +
+      '° · ' +
+      Math.round(r.target * FT) +
+      ' ft'
+    );
+  }
   if (f.landing) return '收至慢车 · 按住空格刹车';
   if (f.mode === 'departure' && !f.departed) {
     if (!f.airborne) return f.v * KT >= 145 ? '按 ↓ 拉杆，抬头至 11°' : '按住 W 加油门 · 145 节抬轮';

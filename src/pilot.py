@@ -15,7 +15,7 @@ ALLOWED = {"roll": "W", "rotate": "ArrowDown", "gear": "G", "climb": "WAIT"}
 TTL = 8.0
 
 
-def decide(hint):
+def decide(hint, *, route=False):
     # Only the exact instruction ribbon is encoded, never the desktop or GPU frame.
     from PIL import Image
 
@@ -38,6 +38,9 @@ def decide(hint):
 Only if the actual down arrow ↓ is shown as the first symbol, use ArrowDown. ↑ means ArrowUp.
 G means G. S means S. If no button is displayed (保持爬升 or 对正跑道), choose WAIT.
 Return one JSON object with the field key."""
+    if route:
+        schema["properties"]["key"]["enum"].append("F")
+        prompt += "\nF means F. Only output the first indicated key, including when the airplane is descending."
     body = {
         "model": "game2player-4b",
         "temperature": 0,
@@ -60,7 +63,7 @@ Return one JSON object with the field key."""
             },
         ],
     }
-    client = HTTPConnection("127.0.0.1", 18157, timeout=12)
+    client = HTTPConnection("127.0.0.1", 18157, timeout=20 if route else 12)
     try:
         client.request(
             "POST", "/v1/chat/completions", json.dumps(body), {"Content-Type": "application/json"}
@@ -70,7 +73,7 @@ Return one JSON object with the field key."""
             raise OSError(response.status)
         result = json.loads(response.read(65536))
         key = json.loads(result["choices"][0]["message"]["content"])["key"]
-        if key not in ALLOWED.values():
+        if key not in ALLOWED.values() and not (route and key in ("S", "F")):
             raise ValueError("unsupported control")
         return key
     finally:

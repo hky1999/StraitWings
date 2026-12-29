@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mapData as map } from './assets/gaoqi.mjs';
-import { SEA } from './terrain.mjs';
+import { region } from './assets/region.mjs';
+import { SEA, land, buildings, roads as routesMap } from './terrain.mjs';
 
 // Static batches share one index buffer per material. World station s maps to -Z.
 const tint = new T.Color();
@@ -91,14 +92,18 @@ export function city(parent, grass, box, random, texture) {
     walls = new Batch(),
     detail = new Batch(),
     roads = new Batch();
-  for (const [outline, ...lakes] of map.land) {
+  for (const [outline, ...lakes] of land) {
     coast.face(outline, -0.18, 0xffffff, lakes);
     for (const edge of [outline, ...lakes]) surfaces.side(edge, SEA - 0.4, -0.19, 0xc7bb99);
   }
   coast.draw(parent, { map: grass });
+  for (const [kind, p] of region.fields) {
+    const color = [0x436b4c, 0x99917c, 0x79945d, 0xdec691, 0xabb06d, 0x336d7c][kind];
+    surfaces.face(p, -0.135 + kind * 0.004, color);
+  }
   for (const [type, p] of map.districts) surfaces.face(p, -0.14, [0x4b704f, 0x939687, 0x848e77][type]);
-  for (const p of map.aprons) surfaces.face(p, -0.089, 0x969795);
-  for (const p of map.taxi)
+  for (const p of [...map.aprons, ...region.apron]) surfaces.face(p, -0.089, 0x969795);
+  for (const p of [...map.taxi, ...region.taxi])
     each(p, (x, s, a, b) => {
       const line = (w, y, col) => surfaces.strip(x, s, a, b, y, y, w, 0, col);
       line(30, -0.072, 0x797971);
@@ -107,7 +112,7 @@ export function city(parent, grass, box, random, texture) {
     });
   for (const p of map.stands)
     each(p, (x, s, a, b) => surfaces.strip(x, s, a, b, -0.048, -0.048, 0.31, 0, 0xf6cf73));
-  for (const p of map.jetways) {
+  for (const p of [...map.jetways, ...region.bridges]) {
     each(p, (x, s, a, b) => detail.strip(x, s, a, b, 7.2, 7.2, 4, 3.4, 0xdde3e4));
     box(p.at(-2), 3.7, p.at(-1), 4.4, 7.4, 4.4, 0x7e8588);
   }
@@ -124,7 +129,7 @@ export function city(parent, grass, box, random, texture) {
       }
   });
   const shades = [0xcbd0c8, 0xbfb7a7, 0xd1cec5, 0xb5c1c8, 0xccc8b9, 0xb4c3c4];
-  for (const [h, kind, p] of map.blocks) {
+  for (const [h, kind, p] of buildings) {
     const c = shades[Math.floor(random() * shades.length)];
     const shadow = p.map((x, i) => x - h * (i % 2 ? 0.5 : 0.62));
     surfaces.face(shadow, -0.105, 0x61685c);
@@ -168,13 +173,13 @@ export function city(parent, grass, box, random, texture) {
   const routes = [];
   const heights = new Map();
   const vertex = (x, s) => x * 100000 + s;
-  for (const [, h, , p] of map.roads)
+  for (const [, h, , p] of routesMap)
     if (h > 0)
       for (const i of [0, p.length - 2]) {
         const key = vertex(p[i], p[i + 1]);
         heights.set(key, Math.max(heights.get(key) || 0, h));
       }
-  for (const [w, h, kind, p] of map.roads) {
+  for (const [w, h, kind, p] of routesMap) {
     let len = 0;
     each(p, (x, s, a, b) => (len += Math.hypot(a - x, b - s)));
     const start = heights.get(vertex(p[0], p[1])) || 0,

@@ -1,3 +1,4 @@
+import { arrivalFields } from './routes/scenery.mjs';
 import * as T from 'three';
 import { city } from './city.mjs';
 import { BEGIN, END, THRESHOLD23, SEA } from './terrain.mjs';
@@ -123,9 +124,10 @@ export function airfield(scene, renderer) {
 
   const boxProto = new T.BoxGeometry(),
     matrix = new T.Matrix4(),
+    scale = new T.Vector3(),
     tone = new T.Color(),
     batch = [];
-  const box = (x, y, s, w, h, l, col) => batch.push([x, y, s, w, h, l, col]);
+  const box = (x, y, s, w, h, l, col, turn = 0) => batch.push([x, y, s, w, h, l, col, turn]);
   function flush(unlit = false) {
     if (!batch.length) return;
     const obj = new T.InstancedMesh(
@@ -133,8 +135,8 @@ export function airfield(scene, renderer) {
       unlit ? new T.MeshBasicMaterial() : material(0xffffff),
       batch.length,
     );
-    batch.forEach(([x, y, s, w, h, l, col], i) => {
-      matrix.makeScale(w, h, l);
+    batch.forEach(([x, y, s, w, h, l, col, turn], i) => {
+      matrix.makeRotationY(turn).scale(scale.set(w, h, l));
       matrix.setPosition(x, y, -s);
       obj.setMatrixAt(i, matrix);
       obj.setColorAt(i, tone.set(col));
@@ -179,7 +181,7 @@ export function airfield(scene, renderer) {
       #include <colorspace_fragment>
     }`,
   });
-  plane(0, 0, SEA, 54000, 54000, waterMat);
+  plane(0, 0, SEA, 115000, 115000, waterMat);
   const traffic = city(staticWorld, groundTexture(true), box, random, drawTexture);
   const pave = groundTexture(false);
   function pavement(x, s, w, l, col, y) {
@@ -187,6 +189,7 @@ export function airfield(scene, renderer) {
     map.repeat.set(w / 25, l / 25);
     plane(x, s, y, w, l, material(col, { map }));
   }
+  arrivalFields(staticWorld, box, plane, material, pave, drawTexture);
   const mid = (END + BEGIN) / 2;
   pavement(0, mid, 57, 3420, 0x9196a1, -0.027);
   pavement(0, mid, 45, 3400, 0xf4f3f5, 0);
@@ -281,7 +284,12 @@ export function airfield(scene, renderer) {
       color = [];
     for (let j = 0; j <= 210; j++) {
       let a = (j / 210) * Math.PI * 2,
-        dist = 9300 + ring * 1900 + 600 * Math.sin(8 * a) + 110 * random();
+        dist =
+          9800 +
+          26000 * Math.min(1, Math.max(0, 0.46 + Math.sin(a) - Math.cos(a) * 0.55) * 3) +
+          ring * 1900 +
+          600 * Math.sin(8 * a) +
+          110 * random();
       let peak =
         (435 + ring * 175 + 185 * Math.sin(a * 9 + ring) + 103 * Math.cos(a * 21) + random() * 121) *
         Math.min(1, Math.abs(Math.sin(a)) * 2.55);

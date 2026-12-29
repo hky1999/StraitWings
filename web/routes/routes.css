@@ -1,0 +1,183 @@
+#routePick {
+  min-width: auto;
+  color: #ffe5a8;
+}
+#routes {
+  width: min(520px, 94vw);
+  border-radius: 18px;
+  border: 1px solid #65899d;
+  color: #fff;
+  background: #0d2537;
+  padding: 24px;
+  touch-action: pan-y;
+  max-height: 90vh;
+  overflow: auto;
+}
+#routes::backdrop {
+  background: #08192a9e;
+  backdrop-filter: blur(5px);
+}
+.route-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.route-top small {
+  color: #ffcd64;
+  letter-spacing: 0.16em;
+}
+#closeRoute {
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  background: transparent;
+  font-size: 1.25rem;
+}
+#routes h2 {
+  margin: 8px 0 20px;
+  font-size: 28px;
+}
+#legs {
+  display: flex;
+  gap: 14px;
+}
+#legs button {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  padding: 8px 8px 16px;
+  align-items: flex-start;
+}
+#legs button:hover {
+  border-color: #ffce65;
+}
+#legs canvas,
+#movingMap {
+  width: 100%;
+  height: auto;
+  border-radius: 5px;
+}
+#legs strong,
+#legs small {
+  padding-left: 5px;
+}
+#legs small,
+#routeNote {
+  color: #b9d3e1;
+  font-size: 13px;
+  line-height: 1.7;
+}
+#routeNote {
+  margin: 20px 0 14px;
+}
+#routeAssist {
+  accent-color: #ffd068;
+}
+#tracker {
+  position: absolute;
+  top: calc(4vh + 72px);
+  right: 3vw;
+  width: min(18vw, 227px);
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  padding: 11px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+#tracker .route-top {
+  margin-bottom: 9px;
+}
+#pace {
+  font:
+    600 14px Consolas,
+    monospace;
+  color: #ffce65;
+  padding: 6px 9px;
+}
+#crew {
+  font-size: 12px;
+  margin-top: 6px;
+  color: #e3eef6;
+}
+@media (max-width: 1100px) {
+  #launch .actions button {
+    min-width: 0;
+    padding: 15px;
+  }
+  #launch kbd {
+    display: none;
+  }
+  #tracker {
+    width: 165px;
+  }
+}
+@media (max-width: 850px) {
+  #movingMap {
+    display: none;
+  }
+  #tracker {
+    top: calc(4vh + 123px);
+    width: auto;
+    min-width: 145px;
+    padding: 7px;
+  }
+  #tracker .route-top {
+    margin: 0;
+    gap: 8px;
+  }
+  #crew {
+    margin-top: 3px;
+  }
+  #pace {
+    padding: 3px 6px;
+  }
+  #guide {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  #launch .actions button {
+    padding: 16px 2px;
+    white-space: nowrap;
+  }
+  #launch .actions svg {
+    display: none;
+  }
+  #tracker {
+    top: calc(3.5vh + 104px);
+  }
+  #legs {
+    gap: 8px;
+  }
+  #legs button {
+    padding: 5px 5px 11px;
+  }
+  #legs small {
+    font-size: 10px;
+  }
+  #routes {
+    padding: 16px;
+  }
+  #legs strong {
+    font-size: 14px;
+  }
+}
+@media (max-height: 550px) {
+  #movingMap {
+    display: none;
+  }
+  #tracker {
+    top: 12vh;
+    right: 28vw;
+    transform: scale(0.84);
+    transform-origin: right top;
+    pointer-events: none;
+  }
+  #pace {
+    pointer-events: auto;
+  }
+  #legs canvas {
+    display: none;
+  }
+}

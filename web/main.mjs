@@ -3,6 +3,7 @@ import { aircraft } from './aircraft.mjs';
 import { airfield } from './airfield.mjs';
 import { newFlight, step, clamp, D, FLAPS, FT, KT, STEP, guidance } from './flight.mjs';
 import { heading, obstacle } from './terrain.mjs';
+import * as routes from './routes/ui.mjs';
 import { views } from './views.mjs';
 let tour = -1;
 function visit(index) {
@@ -15,8 +16,10 @@ function visit(index) {
     return;
   }
   const [name, x, s, bearing, pitch, range] = views[tour];
+  document.querySelector('#tourInfo .eyebrow').lastChild.textContent =
+    index === 1 || index === 2 ? '翔安 / 大嶝岛' : index === 3 || index === 4 ? '金门 / 尚义' : 'XMN / ZSAM';
   $('location').textContent = name;
-  $('count').textContent = '0' + (index + 1) + ' / 0' + views.length;
+  $('count').textContent = String(index + 1).padStart(2, '0') + ' / ' + views.length;
   az = bearing;
   elev = pitch;
   distance = range;
@@ -147,6 +150,7 @@ function reset(isHome, which = mode) {
   mode = which;
   simulation = newFlight(home ? 'departure' : mode);
   simulation.auto = !home && assist;
+  routes.begin(simulation);
   if (home) simulation.flaps = 0;
   jet.reset();
   view = 0;
@@ -168,6 +172,7 @@ function closeDialog() {
 }
 function showDialog(kind) {
   if (!ready) return;
+  routes.invalidate();
   modal = kind;
   keys.clear();
   drag = null;
@@ -205,13 +210,13 @@ function showDialog(kind) {
       ]
         .map((r) => row(...r))
         .join('') +
-      '<p>主菜单按 X 巡览高崎机场。左右键切换观景点，鼠标拖动环绕，滚轮缩放。</p><p>触屏左侧操纵杆向下拉起，右侧控制推力和刹车。操作飞行控制会接管示范。游戏数据仅供娱乐。</p><p>地图 © OpenStreetMap contributors。<a style="color:#bfe4ff" href="./assets/gaoqi.mjs" download>下载 ODbL 1.0 地图数据</a>。部分楼房、桥梁高度和地形为示意。</p>';
+      '<p>主菜单点「跨海航线」飞往翔安或金门，点航线图旁的倍速可加速巡航。按 X 巡览三个机场。左右键切换观景点，鼠标拖动环绕，滚轮缩放。</p><p>触屏左侧操纵杆向下拉起，右侧控制推力和刹车。操作飞行控制会接管示范。游戏数据仅供娱乐。</p><p>地图 © OpenStreetMap contributors。<a style="color:#bfe4ff" href="./assets/gaoqi.mjs" download>高崎地图</a> · <a style="color:#bfe4ff" href="./assets/region.mjs" download>翔安和金门地图</a>（ODbL 1.0）。部分楼房、桥梁高度和地形为示意。</p>';
     action(home ? '返回' : '继续飞行', closeDialog, true);
   } else if (kind === 'pause') {
     $('kicker').textContent = 'PAUSED   /   RWY 05';
     $('dialogTitle').textContent = '飞行暂停';
     info =
-      row('当前任务', mode === 'departure' ? '起飞训练' : '五边进近') +
+      row('当前任务', f.route ? f.route.dest.name : mode === 'departure' ? '起飞训练' : '五边进近') +
       row('飞行时间', Math.floor(f.t) + ' 秒');
     action('继续飞行', closeDialog, true);
     action('重新开始', () => reset(false));
@@ -240,7 +245,8 @@ function showDialog(kind) {
         row('接地率', Math.round(f.landing.sink * FT * 60) + ' FPM') +
         row('接地点', Math.round(f.landing.s) + ' 米') +
         row('距中线', Math.abs(f.landing.x).toFixed(1) + ' 米') +
-        row('滑跑距离', Math.round(f.s - f.landing.s) + ' 米');
+        row('滑跑距离', Math.round(f.taxi - f.landing.start) + ' 米');
+    info += routes.routeLog(f, row);
     action('再飞一次', () => reset(false), true);
     action('主菜单', () => reset(true));
   }
@@ -253,6 +259,7 @@ function pause() {
   else showDialog('pause');
 }
 function toggleAssist() {
+  routes.invalidate();
   if (home) {
     assist = !assist;
     $('assist').setAttribute('aria-pressed', String(assist));
@@ -289,6 +296,7 @@ const flyKeys = [
   'ArrowRight',
 ];
 function act(code) {
+  if ($('routes').open) return;
   if (!ready) return;
   if (modal) {
     if (code === 'Escape' || code === 'Enter' || code === 'KeyP' || code === 'KeyH') {
@@ -310,6 +318,7 @@ function act(code) {
   }
   const f = simulation;
   if (flyKeys.includes(code)) {
+    routes.invalidate();
     f.auto = false;
     keys.add(code);
   }
@@ -404,6 +413,7 @@ for (const btn of document.querySelectorAll('[data-key]')) {
 const stick = $('stick');
 stick.onpointerdown = (e) => {
   stick.setPointerCapture(e.pointerId);
+  routes.invalidate();
   simulation.auto = false;
   stick.onpointermove(e);
 };
@@ -536,7 +546,7 @@ function hud(f) {
   let hdg = (heading + f.yaw + 3600) % 360;
   $('hdg').textContent = String(Math.round(hdg) % 360).padStart(3, '0') + '°';
   $('rose').style.backgroundPositionX = 112 - hdg * 2.4 + 'px';
-  $('hint').textContent = (f.auto ? '自动示范　·　' : '') + guidance(f);
+  $('hint').textContent = (f.auto && !f.route ? '自动示范　·　' : '') + guidance(f);
   const val = [
     Math.round(f.v * KT),
     Math.round(Math.max(0, f.h) * FT),
@@ -547,6 +557,7 @@ function hud(f) {
     f.gear > 0.99 ? '放下' : f.gear < 0.01 ? '收起' : Math.round(f.gear * 100) + '%',
   ];
   indicators.forEach((el, i) => (el.textContent = val[i]));
+  routes.routeHud(f);
   $('auto').classList.toggle('active', f.auto);
   $('spoilers').classList.toggle('active', f.speedbrake);
 }
@@ -556,12 +567,13 @@ function frame(now) {
   last = now;
   clock += dt;
   if (!home && !modal) {
-    acc += dt;
+    acc += dt * routes.pace(simulation);
     const inputs = readInput();
     while (acc >= STEP) {
       step(simulation, inputs);
       acc -= STEP;
     }
+    routes.dispatch(simulation);
     if (simulation.finished) showDialog('end');
   }
   if (home && !drag) simulation.spin += dt * 0.31;
@@ -588,6 +600,7 @@ async function start() {
     world = airfield(scene, renderer);
     jet = await aircraft(scene);
     ready = true;
+    routes.connect(reset);
     reset(true);
     $('loading').hidden = true;
     $('tour').disabled = $('takeoff').disabled = $('land').disabled = false;

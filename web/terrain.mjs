@@ -1,5 +1,10 @@
 // Shared ground model for the renderer and fixed-step collision tests.
 import { mapData } from './assets/gaoqi.mjs';
+import { region } from './assets/region.mjs';
+import { terminals } from './routes/network.mjs';
+export const land = [...mapData.land, ...region.land];
+export const buildings = [...mapData.blocks, ...region.blocks, ...terminals];
+export const roads = [...mapData.roads, ...region.roads.map(([width, h, p]) => [width, h, h ? 3 : 1, p])];
 export const SEA = -6,
   BEGIN = -149,
   END = 3251,
@@ -18,7 +23,7 @@ export const inside = (x, s, line) => {
   return yes;
 };
 export const onIsland = (x, s) =>
-  mapData.land.some(([edge, ...holes]) => inside(x, s, edge) && !holes.some((p) => inside(x, s, p)));
+  land.some(([edge, ...holes]) => inside(x, s, edge) && !holes.some((p) => inside(x, s, p)));
 
 // Keep only nearby segments in the physics hot path, including above water.
 const cells = new Map();
@@ -30,7 +35,7 @@ function insert(item, x1, s1, x2, s2) {
       cells.get(key).push(item);
     }
 }
-for (const [h, kind, p] of mapData.blocks) {
+for (const [h, kind, p] of buildings) {
   let xmin = Infinity,
     xmax = -Infinity,
     smin = Infinity,
@@ -43,7 +48,7 @@ for (const [h, kind, p] of mapData.blocks) {
   }
   insert({ h, p, label: kind === 1 ? '撞击航站楼' : '撞击建筑' }, xmin, smin, xmax, smax);
 }
-for (const [width, h, kind, line] of mapData.roads) {
+for (const [width, h, kind, line] of roads) {
   if (h < 2) continue;
   for (let i = 2; i < line.length; i += 2) {
     let x = line[i - 2],
