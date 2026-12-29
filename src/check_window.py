@@ -24,7 +24,7 @@ def verify(g, fly_routes=False):
     g.hud.update(force=True)
     g.snapshot("ai-destinations")
     g.route_selected()
-    g.hangar()
+    assert g.activate(2570, 165)
     screen = g.studio
     screen.snapshot("unified-list")
     initial = screen.page
@@ -51,10 +51,19 @@ def verify(g, fly_routes=False):
     reg = screen.jet.key
     g.capture = True
     try:
-        screen.fly()
+        screen.snapshot("hangar-action")
+        screen.begin(580, 243)
     finally:
         g.capture = False
     assert not g.menu and g.studio is None and g.jet.key == reg and g.f.spec.model == "B77W"
+    g.refresh(0)
+    g.snapshot("flight-controls")
+    assert g.activate(720, 180) and g.pilot.enabled
+    assert g.activate(720, 180) and not g.pilot.enabled
+    assert g.activate(1180, 180) and g.pause
+    g.refresh(0)
+    g.snapshot("pause-controls")
+    assert g.activate(1820, (g.hud.height - 1052) // 2 + 953) and g.menu
     g.reset(True)
     g.f.step(Controls())
     f = g.f
@@ -64,6 +73,29 @@ def verify(g, fly_routes=False):
     assert g.f is f and g.pause and g.jet.key == reg
     print("In-window hangar, filters, selection and cancel OK", reg, flush=True)
     g.home()
+    g.change_aircraft("B-5487")
+    g.reset()
+    g.f.v = 58
+    g.f.power = g.f.lever = 1
+    for _ in range(1200):
+        g.f.step(Controls(stick=1))
+        if g.f.end:
+            break
+    assert "擦尾" in g.f.end
+    g.refresh(0.18)
+    g.snapshot("tail-strike")
+    assert abs(g.jet.root.getTightBounds(g.render)[0].z - 0.026) < 0.002
+    assert g.activate(700, 180) and not g.f.end and not g.scrape
+    g.reset(True)
+    g.f.z, g.f.y, g.f.bank, g.f.pitch = 11, 460, 74, -6
+    g.f.step(Controls())
+    assert "翼触地" in g.f.end, g.f.end
+    g.refresh(0.3)
+    g.snapshot("wing-contact")
+    assert abs(g.jet.root.getTightBounds(g.render)[0].z - 0.026) < 0.002
+    assert g.activate(159, 180) and g.menu
+    g.change_aircraft(reg)
+    print("Flight buttons, pause, take-over, tail and wing contact OK", flush=True)
     if fly_routes:
         g.change_aircraft("B-5487")
         reg = g.jet.key

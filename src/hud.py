@@ -51,6 +51,49 @@ DESTINATIONS = (
     (1224, 2301, "kinmen", "金门尚义", "06", "约 6 分半"),
 )
 ROUTE_BACK = (2340, 2772)
+SELECT_PLANE = (1690, 75, 2772, 262)
+
+
+def flight_buttons(g):
+    yield 60, 297, "主菜单  M", "home"
+    yield 314, 535, "选机  L", "hangar"
+    if g.f.end:
+        yield 552, 889, "重新飞行  R", "retry"
+    elif not (g.pause or g.help_open):
+        label = "AI 驾驶中   /   手动接管  I" if g.pilot.enabled else "手动飞行   /   AI 接管  I"
+        yield 552, 1078, label, "pilot"
+        yield 1095, 1350, "暂停  Esc", "pause"
+
+
+def pause_buttons(h):
+    top = (h - 1052) // 2 + 908
+    for index, (text, action) in enumerate(
+        (("继续飞行", "pause"), ("选择飞机", "hangar"), ("返回主菜单", "home"))
+    ):
+        left = 890 + index * 374
+        yield (left, top, left + 350, top + 90), text, action
+
+
+def hit(box, x, y):
+    a, b, c, d = box
+    return a <= x <= c and b <= y <= d
+
+
+def toolbar(g):
+    im = Image.new("RGBA", (1292, 90))
+    d = ImageDraw.Draw(im)
+    for x, end, text, action in flight_buttons(g):
+        primary = action in ("pilot", "retry")
+        color = ORANGE if action == "pilot" and g.pilot.enabled else ICE
+        d.rounded_rectangle(
+            (x - 60, 0, end - 60, 89),
+            13,
+            color if primary else DARK,
+            outline=color if primary else (147, 187, 200, 180),
+            width=2,
+        )
+        label(d, ((x + end) / 2 - 60, 43), text, 34, "#092a3b" if primary else WHITE, "mm")
+    return im
 
 
 def menu_image(h, device, reg, status="", choosing=False):
@@ -66,16 +109,15 @@ def menu_image(h, device, reg, status="", choosing=False):
     mono(d, (238, 116), "S T R A I T   W I N G S", 34)
     label(d, (99, 249), "海峡之翼", 112)
     label(d, (110, 364), "海岬湾国际机场     /     跑道 05     /     晴", 36)
-    mono(d, (2772, 113), reg, 62, WHITE, "rm")
-    mono(
-        d,
-        (2772, 190),
-        f"{spec['manufacturer']} {spec['type']}    /    {spec['label']}",
-        32,
-        WHITE,
-        "rm",
-    )
-    mono(d, (2772, 253), f"FLIGHT PREVIEW    {device} ", 29, ICE, "rm")
+    d.rounded_rectangle(SELECT_PLANE, 22, DARK, (162, 224, 233, 180), 2)
+    label(d, (1730, 135), "当前飞机", 32, ICE)
+    mono(d, (1910, 135), reg, 59)
+    caption = f"{spec['type']}   /   {spec['label']}"
+    mono(d, (1730, 213), caption, min(33, int(990 / len(caption))), WHITE)
+    if not choosing:
+        d.rounded_rectangle((2410, 112, 2736, 225), 13, ICE)
+        label(d, (2573, 169), "选择飞机  L", 42, "#092a3b", "mm")
+    mono(d, (2772, 312), f"FLIGHT PREVIEW    {device} ", 29, ICE, "rm")
     y = h - 214
     if choosing:
         d.rounded_rectangle((74, y - 206, 2806, y + 180), 27, (6, 24, 38, 229))
@@ -131,6 +173,14 @@ def guide(f):
         return f.end + "    ·    R  重试     M  主菜单"
     if f.airborne and f.aoa > 15:
         return "迎角过大    ↑  推杆减小迎角"
+    if (
+        not f.airborne
+        and f.pitch > 1
+        and f.tail_limit - f.pitch < 1.8
+        and f.rotation is not None
+        and f.rotation < f.spec.rotate - 5
+    ):
+        return "擦尾风险    ↑  推杆减小抬头角"
     if not f.approach:
         if f.success:
             return "起飞完成    自由飞行     ·     T  进近训练"
@@ -138,7 +188,7 @@ def guide(f):
             return "G  收起落架    ·    爬升至 500 FT" if f.gear_down else "保持爬升至 500 FT"
         if f.v * KT < f.spec.rotate:
             return f"按住 W 加油门至 100%    ·    {f.spec.rotate} KT 抬轮"
-        return "↓  拉杆抬轮    ·    机头抬至 10° 后松开"
+        return "↓  拉杆抬轮    ·    离地后抬至 10° 松杆"
     if not f.airborne:
         if f.lever >= 0.06:
             return "S  收油门    ·    按住空格刹车至停止"
@@ -173,14 +223,28 @@ def help_image(paused, reg):
         ("G   B   Z   SPACE", "起落架   扰流板   反推   机轮刹车"),
         ("C    1 – 6", "循环视角 / 直接选择     拖动环视"),
         ("R    T    M", "重新开始     进近     主菜单"),
-        ("I    L    F11", "AI 起飞     航模查看     全屏"),
+        ("I    L    F11", "切换 AI     机库选机     全屏"),
         ("H    ESC / P", "操作说明     暂停 / 继续"),
     ]
     for i, (key, desc) in enumerate(items):
-        y = 206 + 80 * i
+        y = 202 + (71 if paused else 80) * i
         d.line((77, y - 40, 1169, y - 40), (65, 91, 107), 2)
         label(d, (79, y), key, 32, ICE)
         label(d, (525, y), desc, 33)
+    if paused:
+        for (left, top, right, bottom), text, action in pause_buttons(1052):
+            primary = action == "pause"
+            d.rounded_rectangle(
+                (left - 815, top, right - 815, bottom), 12, ICE if primary else DARK, ICE, 2
+            )
+            label(
+                d,
+                ((left + right) / 2 - 815, (top + bottom) / 2),
+                text,
+                36,
+                "#092a3b" if primary else WHITE,
+                "mm",
+            )
     return im
 
 
@@ -191,6 +255,7 @@ class HUD:
         self.menu, self.top, self.bottom, self.note, self.help = [
             Strip(self.root, n) for n in ("menu", "top", "bottom", "note", "help")
         ]
+        self.buttons = Strip(self.root, "actions")
         self.cache = None
         self.last = -1
 
@@ -215,11 +280,13 @@ class HUD:
             g.jet.key,
             g.routes.status,
             g.choosing_route,
+            g.pilot.enabled,
+            g.f.end,
         )
         if self.cache != key or force:
             self.cache = key
             self.last = -1
-            for el in [self.menu, self.top, self.bottom, self.note, self.help]:
+            for el in [self.menu, self.top, self.bottom, self.note, self.help, self.buttons]:
                 el.node.hide()
             if g.menu:
                 self.menu.draw(
@@ -227,6 +294,8 @@ class HUD:
                     0,
                     0,
                 )
+            elif not g.help_open:
+                self.buttons.draw(toolbar(g), 60, 149)
             if g.pause or g.help_open:
                 self.help.draw(help_image(g.pause, g.jet.reg), 815, (h - 1052) // 2)
                 self.help.node.setBin("fixed", 90)
@@ -237,13 +306,15 @@ class HUD:
         im = Image.new("RGBA", (2760, 85))
         d = ImageDraw.Draw(im)
         d.rounded_rectangle((0, 0, 611, 84), 10, DARK)
-        mono(d, (32, 42), f"{g.jet.reg}   /   RWY 05", 32)
+        mono(d, (28, 42), f"{g.jet.reg}  /  {g.jet.shape['series']}", 31)
         label(d, (564, 42), NAMES[g.view], 30, ICE, "rm")
         d.rounded_rectangle((1144, 0, 1616, 84), 10, DARK)
         mono(d, (1380, 42), f"HDG {f.heading:03.0f}   {f.pitch:+.1f}°", 36, WHITE, "mm")
         d.rounded_rectangle((1895, 0, 2759, 84), 10, DARK)
         advice = g.coach.advice(f)
-        if advice:
+        if f.impact:
+            msg = f"碰撞瞬间   /   {f.end}     ·     拖动查看接触点"
+        elif advice:
             dz, stick, power = advice
             msg = f"{g.coach.status}    4s {dz * FT:+.0f} FT    杆 {stick:+.2f}    油门 {power:.0%}"
         else:
@@ -272,6 +343,8 @@ class HUD:
             mono(d, (x, 97), value, 51, ICE if i < 2 else WHITE)
         if g.view != 1:
             self.bottom.draw(im, 60, h - 191)
+        if g.pause or g.help_open:
+            return
         im = ribbon(guide(f), ORANGE if f.end and not f.success else WHITE)
         if g.pilot.status:
             overlay = Image.new("RGBA", (1330, 154))
@@ -281,5 +354,5 @@ class HUD:
             label(d, (665, 119), g.pilot.status, 29, ICE, "mm")
             im = overlay
         self.note.draw(
-            im, 775, 155 if g.view in (1, 5) else h - 298 - (74 if g.pilot.status else 0)
+            im, 775, 265 if g.view in (1, 5) else h - 298 - (74 if g.pilot.status else 0)
         )

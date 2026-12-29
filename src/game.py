@@ -2,6 +2,7 @@ import argparse
 import time
 from datetime import datetime
 from math import cos, radians, sin
+from random import Random
 
 from direct.showbase.DirectObject import DirectObject
 from direct.showbase.ShowBase import ShowBase
@@ -19,9 +20,10 @@ from .cockpit import Cockpit
 from .fleet import select as save_selection
 from .fleet import selected
 from .flight import STEP, Controls, Flight, flap_settings
-from .hud import DESTINATIONS, HUD, ROUTE_BACK
+from .hud import DESTINATIONS, HUD, ROUTE_BACK, SELECT_PLANE, flight_buttons, hit, pause_buttons
 from .launcher import Routes
 from .light import Daylight
+from .mesh import Mesh
 from .pilot import Pilot
 from .predict import Coach
 from .session import STATE
@@ -52,6 +54,7 @@ class Game(DesktopWindow, ShowBase):
         self.cockpit = Cockpit(self.world, self.jet.shape["mesh"])
         self.f = Flight(mesh=self.jet.shape["mesh"])
         self.t = 0
+        self.scrape = None
         self.view = 0
         self.menu = True
         self.pause = False
@@ -142,7 +145,7 @@ class Game(DesktopWindow, ShowBase):
 
     def paused(self):
         self.hud.root.show()
-        if not self.menu:
+        if not self.menu and not self.f.end:
             self.pilot.invalidate()
             self.pause = not self.pause
             self.help_open = False
@@ -159,6 +162,8 @@ class Game(DesktopWindow, ShowBase):
             self.help_open = False
         elif self.menu:
             self.userExit()
+        elif self.f.end:
+            self.home()
         else:
             self.paused()
 
@@ -171,6 +176,9 @@ class Game(DesktopWindow, ShowBase):
             self.routes.leave()
         self.hud.root.show()
         self.pilot.stop()
+        if self.scrape:
+            self.scrape.removeNode()
+            self.scrape = None
         mesh = self.jet.shape["mesh"]
         self.f = Flight.inbound(mesh) if approach else Flight(mesh=mesh)
         self.menu = self.pause = self.help_open = False
@@ -263,11 +271,7 @@ class Game(DesktopWindow, ShowBase):
         self.hud.cache = None
         self.change_aircraft(key)
         if fly:
-            self.help_open = False
-            if self.menu:
-                self.start()
-            elif self.pause:
-                self.paused()
+            self.reset(False)
         elif not self.menu and not self.pause:
             self.paused()
         self.refresh(0)
@@ -294,23 +298,52 @@ class Game(DesktopWindow, ShowBase):
         p = self.mouseWatcherNode.getMouse()
         h = self.hud.height
         x, y = 1440 + p.x * self.hud.width / 2, (1 - p.y) * h / 2
+        if not self.activate(x, y):
+            self.drag = (p.x, p.y)
+
+    def activate(self, x, y):
+        if self.hud.root.isHidden():
+            return False
+        h = self.hud.height
         if self.help_open:
             self.help_open = False
         elif self.choosing_route:
             if h - 279 <= y <= h - 149:
                 for left, right, destination, *_ in DESTINATIONS:
                     if left <= x <= right:
-                        return self.route_selected(destination)
+                        self.route_selected(destination)
+                        return True
                 if ROUTE_BACK[0] <= x <= ROUTE_BACK[1]:
                     self.route_selected()
+        elif self.menu and hit(SELECT_PLANE, x, y):
+            self.hangar()
         elif self.menu and h - 279 <= y <= h - 149 and (1584 <= x <= 2032 or 2071 <= x <= 2772):
             self.regional(x >= 2071)
         elif self.menu and h - 279 <= y <= h - 149 and 1097 <= x <= 1545:
             self.hangar()
         elif self.menu and h - 279 <= y <= h - 149 and (108 <= x <= 571 or 610 <= x <= 1058):
             self.reset(x >= 610)
+        elif not self.menu:
+            actions = dict(
+                home=self.home,
+                hangar=self.hangar,
+                pilot=self.toggle_pilot,
+                pause=self.paused,
+                retry=lambda: self.reset(self.f.approach),
+            )
+            if self.pause:
+                for box, _, action in pause_buttons(h):
+                    if hit(box, x, y):
+                        actions[action]()
+                        return True
+            for left, right, _, action in flight_buttons(self):
+                if hit((left, 149, right, 239), x, y):
+                    actions[action]()
+                    return True
+            return self.pause
         else:
-            self.drag = (p.x, p.y)
+            return False
+        return True
 
     def release(self):
         self.drag = None
@@ -387,18 +420,67 @@ class Game(DesktopWindow, ShowBase):
             while self.acc >= STEP:
                 self.f.step(self.pilot.control(self.f) if self.pilot.enabled else controls)
                 self.acc -= STEP
+                if self.f.end:
+                    self.hud.root.show()
+                    break
         self.refresh(dt)
         return task.cont
+
+    def contact_effect(self, dt):
+        f = self.f
+        if not self.scrape:
+            self.view = 4
+            self.orbit = [-130, 5, 58] if "擦尾" in f.end else [144, 14, 106]
+            point = self.jet.root.getMat(self.render).xformPoint(Vec3(*f.impact))
+            point.z = 0.055
+            self.scrape = self.world.attachNewNode("contact")
+            self.scrape.setPos(point)
+            self.scrape.setH(-f.yaw)
+            rng = Random(5487)
+            marks = Mesh()
+            for _ in range(9):
+                x = rng.uniform(-0.19, 0.19)
+                marks.box((x, 4, 0.005), (0.038, rng.uniform(7, 12), 0.008), (48, 42, 39))
+            marks.finish(self.scrape, "scratches", kind=6)
+            sparks = Mesh()
+            for _ in range(120):
+                distance = rng.uniform(0.5, 13)
+                x, y, z = (
+                    rng.uniform(-1, 1) * (1 + distance * 0.3),
+                    -distance,
+                    rng.uniform(0.07, 0.11 + distance * 0.077),
+                )
+                sparks.tube(
+                    (x * 0.81, y * 0.81, z * 0.92),
+                    (x, y, z),
+                    0.034,
+                    (255, rng.randrange(92, 230), 30),
+                    n=4,
+                    tip=0.005,
+                    caps=False,
+                )
+            self.sparks = sparks.finish(self.scrape, "sparks", kind=6)
+            self.age = 0
+        self.age = min(1, self.age + dt * 0.69)
+        self.sparks.setScale(0.95 + self.age, 0.85 + self.age, max(0.01, 1 - self.age**2))
+        if self.age >= 1:
+            self.sparks.hide()
 
     def refresh(self, dt):
         f = self.f
         self.t += dt
-        if not self.pause and not self.help_open:
+        if not self.pause and not self.help_open and not f.end:
             self.coach.update(f, self.t)
-        self.jet.update(f, 0 if self.pause or self.help_open else dt)
+        if f.end and self.pilot.enabled:
+            self.pilot.stop()
+        self.jet.update(f, 0 if self.pause or self.help_open or f.end else dt)
+        if not f.end and f.z < 2:
+            self.jet.root.setZ(self.jet.root.getZ() + 0.021 * (1 - max(f.z, 0) / 2))
+        if f.impact:
+            self.contact_effect(dt)
         self.jet.root.show(BitMask32.bit(1))
         self.cockpit.root.hide()
-        pos = Vec3(f.x, f.y, f.z)
+        pos = self.jet.root.getPos()
         cam = self.camera
         spec = self.jet.spec
         sz = max(spec["span"] / 35.79, spec["length"] / 39.47)
@@ -422,7 +504,7 @@ class Game(DesktopWindow, ShowBase):
             d = r * cos(radians(b))
             frame(
                 (sin(radians(a)) * d, cos(radians(a)) * d, 3.35 + sin(radians(b)) * r),
-                (0, 0, 5.15),
+                (0, 0, 0 if f.impact and abs(f.bank) > 30 else 5.15),
                 52,
             )
         elif self.view == 0:

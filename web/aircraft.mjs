@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { D, clamp } from './flight.mjs';
+import { displayHeight } from './contact.mjs';
 import { crumple, fireball } from './damage.mjs';
 import { drawTexture } from './airfield.mjs';
 
@@ -105,7 +106,7 @@ export async function aircraft(scene, spec) {
     a = new T.Vector3(),
     b = new T.Vector3();
   function animate(f) {
-    model.position.set(f.x, f.h + 0.018, -f.s);
+    model.position.set(f.x, displayHeight(f) + 0.018, -f.s);
     model.rotation.set(f.pitch * D, -f.yaw * D, -f.bank * D, 'YXZ');
     for (const node of controls) {
       const { drive, curve, part } = node.userData;

@@ -8,7 +8,7 @@ from queue import SimpleQueue
 from threading import Thread
 from time import monotonic
 
-from .flight import FT, KT, Controls, clamp
+from .flight import FT, KT, STEP, Controls, clamp
 from .hud import guide, ribbon
 
 ALLOWED = {"roll": "W", "rotate": "ArrowDown", "gear": "G", "climb": "WAIT"}
@@ -114,13 +114,21 @@ class Pilot:
     def toggle(self, f):
         if self.enabled:
             self.stop("已手动接管")
-        elif f.approach or f.end or f.success:
-            self.stop("AI 仅支持起飞至 500 FT    ·    当前为手动")
+        elif f.end:
+            return
         else:
             self.stop()
             self.enabled = True
             self.started = f.v > 1 or f.lever > 0.05 or f.airborne
-            self.status = "AI 起飞    ·    正在读取提示"
+            self.flare_time = 0
+            self.hold = f.z if f.success else None
+            self.status = (
+                "规则辅助进近"
+                if f.approach
+                else "规则辅助平飞"
+                if f.success
+                else "AI 起飞    ·    正在读取提示"
+            )
             self.observations.clear()
             self.actions.clear()
 
@@ -137,8 +145,21 @@ class Pilot:
             if now - self.stamp > 4:
                 self.status = ""
             return
-        if f.end or f.success:
-            self.stop("AI 起飞结束    ·    已交还操纵")
+        if f.end:
+            self.stop()
+            return
+        if f.approach or f.success:
+            if self.pending and not self.results.empty():
+                self.results.get_nowait()
+                self.pending = None
+            if f.success and self.hold is None:
+                self.hold = f.z
+                self.invalidate()
+            self.status = (
+                "规则辅助    ·    五边进近与刹停"
+                if f.approach
+                else f"规则辅助    ·    保持平飞   {self.hold * FT:.0f} FT"
+            )
             return
         current = phase(f)
         if not self.results.empty():
@@ -190,7 +211,50 @@ class Pilot:
         )
 
     def control(self, f):
-        if f.end or f.success or not self.started:
+        if f.end:
+            return Controls()
+        if f.approach:
+            if not f.airborne:
+                return Controls(throttle=-1, autobrake=True)
+            f.gear_down = True
+            if f.z < f.spec.flare or self.flare_time:
+                self.flare_time += STEP
+            return Controls(
+                stick=float(
+                    0 < self.flare_time <= 0.65 / f.spec.response
+                    and f.pitch < min(6.5, f.tail_limit - 0.65)
+                ),
+                throttle=-1
+                if self.flare_time
+                else clamp((f.spec.approach[1] - f.lever) * 4 + (f.spec.ref - f.v) * 0.05, -1, 1),
+                roll=clamp(-0.1 * f.bank, -0.6, 0.6),
+                rudder=clamp(-0.1 * ((f.yaw + 180) % 360 - 180) - 0.02 * f.x, -0.3, 0.3),
+            )
+        if f.success and f.airborne:
+            if self.hold is None:
+                self.hold = f.z
+            vertical = clamp((self.hold - f.z) * 0.14, -5, 5)
+            target = clamp(
+                (
+                    f.spec.mass * 9.81 / (0.6125 * f.spec.area * max(f.v, 45) ** 2)
+                    - f.spec.lift(0, f.flaps, 0)
+                )
+                / f.spec.alpha_slope,
+                1,
+                10,
+            )
+            return Controls(
+                stick=clamp(
+                    0.10 * (target - f.pitch)
+                    + 0.054 * (vertical - f.w)
+                    + (0.40 * (target - 5) - 0.43 * f.trim) / (6.5 * f.spec.response),
+                    -1,
+                    1,
+                ),
+                throttle=clamp(2 * (0.38 - f.lever) + 0.06 * (f.spec.ref * 1.4 - f.v), -1, 1),
+                roll=clamp(-0.08 * f.bank, -0.6, 0.6),
+            )
+        if not self.started:
             return Controls()
         if not f.airborne:
             return Controls(throttle=1, stick=float(f.v * KT >= f.spec.rotate and f.pitch < 10))

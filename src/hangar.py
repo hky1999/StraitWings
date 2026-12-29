@@ -345,9 +345,22 @@ class Inspection:
 
     def begin(self, x, y, pan=0):
         self.drag = None
-        if self.host and 60 <= x <= 400 and 202 <= y <= 277:
-            self.host.leave_hangar(False)
-            return
+        if self.host and not pan and not self.picker:
+            if 62 <= x <= 380 and 207 <= y <= 279:
+                self.host.leave_hangar(False)
+                return
+            if not self.browse:
+                if 400 <= x <= 844 and 207 <= y <= 279:
+                    self.fly()
+                    return
+                if 62 <= x <= 380 and 297 <= y <= 369:
+                    self.apply()
+                    self.host.leave_hangar(False)
+                    self.host.home()
+                    return
+                if 400 <= x <= 844 and 297 <= y <= 369:
+                    self.toggle_list()
+                    return
         if self.picker:
             u = x - self.x0
             if 46 <= u <= 584 and DROP_TOP <= y < DROP_TOP + ROW * VISIBLE:
@@ -431,16 +444,23 @@ class Inspection:
             label(d, (x + width / 2, y + height / 2), text, 28, INK if on else WHITE, "mm")
             self.buttons.append((x, y, x + width, y + height, action))
 
-        im = Image.new("RGBA", (825, 242))
+        im = Image.new("RGBA", (825, 324))
         d = ImageDraw.Draw(im)
         mono(d, (0, 25), "S T R A I T    W I N G S     /     STUDIO", 24, ICE)
         label(d, (0, 98), "机库选机" if self.browse else "航模查看", 62)
         mono(d, (305, 104), self.jet.reg, 44, MUTED)
         if self.host:
-            d.rounded_rectangle((0, 156, 318, 223), 11, fill=PANEL, outline=RULE, width=2)
+            d.rounded_rectangle((0, 156, 318, 228), 11, fill=PANEL, outline=RULE, width=2)
             label(
                 d, (159, 189), "‹   返回主菜单" if self.host.menu else "‹   返回飞行", 30, ICE, "mm"
             )
+            if not self.browse:
+                d.rounded_rectangle((338, 156, 782, 228), 11, fill=ICE)
+                label(d, (560, 191), f"驾驶 {self.jet.reg} 起飞", 32, INK, "mm")
+                d.rounded_rectangle((0, 246, 318, 318), 11, fill=PANEL, outline=RULE, width=2)
+                label(d, (159, 282), "选用并回主菜单", 30, WHITE, "mm")
+                d.rounded_rectangle((338, 246, 782, 318), 11, fill=PANEL, outline=RULE, width=2)
+                label(d, (560, 282), "重新选机   F2", 30, WHITE, "mm")
         self.title.draw(im, 62, 51)
         im = Image.new("RGBA", (1320, 80))
         d = ImageDraw.Draw(im)
@@ -448,7 +468,7 @@ class Inspection:
             d,
             (0, 35),
             (
-                "点击机号查看模型    ·    Esc 返回模型    ·    F3 换涂装"
+                "在右侧筛选机型和航司，点击机号，再点「驾驶」即可起飞"
                 if self.browse
                 else (
                     "已保存这架飞机   ·   F5 进入游戏   ·   1–9 视角"
@@ -634,7 +654,7 @@ class Inspection:
             self.f.spoilers = t
             self.f.reverse = t
             self.f.aileron = 0.6 * sin(self.elapsed * 1.72)
-        self.f.airborne = self.f.gear < .99
+        self.f.airborne = self.f.gear < 0.99
         self.jet.update(self.f, dt if self.f.power > 0.001 else 0)
         a, b = radians(self.az), radians(self.el)
         radius = self.dist * max(w / (w - W * self.scale), w / (2 * h))

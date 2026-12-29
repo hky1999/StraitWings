@@ -4,6 +4,7 @@ import json
 import math
 from dataclasses import dataclass, field
 
+from .contact import cause, geometry, pivot, support, wheel_plane
 from .fdm import Dynamics
 from .mesh import ROOT
 from .performance import performance
@@ -57,6 +58,7 @@ class Controls:
     throttle: float = 0
     trim: float = 0
     brake: bool = False
+    autobrake: bool = False
 
 
 @dataclass
@@ -92,6 +94,8 @@ class Flight:
     airborne: bool = False
     touchdown: float | None = None
     end: str = ""
+    impact: tuple | None = None
+    rotation: float | None = None
     success: bool = False
     dynamics: Dynamics | None = field(default=None, repr=False, compare=False)
 
@@ -148,6 +152,19 @@ class Flight:
             max(48 * self.spoilers, 32 * clamp((up - 0.13) / 0.87, 0, 1)),
         )
 
+    @property
+    def tail_limit(self):
+        return geometry(self.mesh)["limit"]
+
+    def strike(self, reason, point):
+        self.end = reason
+        self.success = self.airborne = False
+        self.dynamics = None
+        self.impact = tuple(point)
+        self.touchdown = -self.w
+        self.w = 0
+        self.z = max(0, self.z)
+
     def step(self, c, dt=STEP):
         if self.end:
             return
@@ -156,7 +173,7 @@ class Flight:
         p = self.spec
         self.flaps = slew(self.flaps, self.flap_target, dt * 1.6 * math.sqrt(p.response))
         self.gear = slew(self.gear, float(self.gear_down), dt / p.gear_time)
-        _, spoiler_time, sleeve_time, strength, idle_kt, _ = ROLLOUT[p.series]
+        target, spoiler_time, sleeve_time, strength, idle_kt, delay = ROLLOUT[p.series]
         landed = self.touchdown is not None and not self.airborne and self.gear > 0.99
         idle = landed and self.lever < 0.06
         if landed:
@@ -184,20 +201,38 @@ class Flight:
         self.rudder = slew(self.rudder, c.rudder, 2.3 * dt)
         if not self.airborne:
             v, w = advance(self, dt)
+            if self.elevator > 0.1 and v * KT > p.rotate - 30 and self.rotation is None:
+                self.rotation = v * KT
+            if self.pitch < 0.1 and self.elevator <= 0:
+                self.rotation = None
+            # A normal rotation eases as the tail approaches the runway. Early
+            # rotation still has full authority and can run out of clearance.
+            early = self.rotation is not None and self.rotation < p.rotate - 5
+            gain = (
+                6.5 if early else 3.6 * clamp((self.tail_limit - self.pitch - 1.05) / 2.5, 0.035, 1)
+            )
             self.pitch = clamp(
                 self.pitch
                 + dt
                 * (
-                    7 * p.response * self.elevator * clamp((v - p.rotate / KT + 26) / 22, 0, 1)
+                    gain * p.response * self.elevator * clamp((v - p.rotate / KT + 18) / 16, 0, 1)
                     - 1.5 * self.pitch * (1 - abs(self.elevator))
                 ),
                 0,
-                11,
+                self.tail_limit,
             )
+            if self.pitch >= self.tail_limit:
+                self.strike("起飞擦尾" if not landed else "滑跑擦尾", geometry(self.mesh)["tail"])
+                return
             load = clamp(-w / (dt * 9.80665), 0.08, 1)
-            self.wheel_brake = slew(self.wheel_brake, float(c.brake), dt * 1.8)
             drag = strength * self.reverse_power * self.reverse * clamp(v / 48, 0, 1) if idle else 0
-            self.v = max(0, v - dt * (0.14 + 4.16 * load * self.wheel_brake + drag))
+            capacity = 4.16 * load
+            brake = float(c.brake)
+            if not brake and c.autobrake and idle and self.ground_time > delay:
+                demand = target * clamp((self.ground_time - delay) / 1.15, 0, 1)
+                brake = clamp((demand + (v - self.v) / dt - 0.14 - drag) / capacity, 0, 1)
+            self.wheel_brake = slew(self.wheel_brake, brake, dt * 1.8)
+            self.v = max(0, v - dt * (0.14 + capacity * self.wheel_brake + drag))
             self.bank = 0.0
             self.yaw += self.rudder * clamp(v * 0.55 * p.response, 0, 8) * dt
             if w > 0 and self.v > 50:
@@ -231,20 +266,40 @@ class Flight:
             dyn = self.dynamics
             dyn.flaps, dyn.gear, dyn.brake = self.flaps, self.gear, self.spoilers
             dyn.stick, dyn.lever, dyn.trim = self.elevator, self.lever, self.trim
+            if self.rotation is not None and self.z < 2 and dyn.stick > 0:
+                dyn.stick *= clamp(0.22 + self.z * 0.45, 0.22, 1)
+            else:
+                self.rotation = None
             dyn.tick(self.aileron, self.rudder)
             self.power = dyn.power
             self.v, self.w, self.z, self.pitch, self.bank, self.yaw, east, north = dyn.read()
             self.x += east * dt
             self.y += north * dt
+        if self.airborne and self.z < max(p.span, p.length) * 0.65:
+            origin = self.z + pivot(self)
+            floor, point = support(self.mesh, self.pitch, self.bank)
+            if origin <= floor:
+                self.strike(cause(self, point), point)
+                return
+            if (
+                self.gear >= 0.995
+                and (abs(self.bank) > 8 or self.pitch < -3)
+                and origin <= wheel_plane(self.mesh, self.pitch, self.bank)
+            ):
+                self.strike(
+                    "接地姿态超限", wheel_plane(self.mesh, self.pitch, self.bank, point=True)
+                )
+                return
         if self.airborne and self.z <= 0:
             self.dynamics = None
             self.touchdown = -self.w
             self.rollout = self.ground_time = 0
             self.z = self.w = 0.0
-            self.airborne = False
+            self.airborne = self.success = False
+            self.rotation = None
             if self.gear < 0.995:
                 self.end = "起落架未放到位"
-            elif self.touchdown > 4.5 or abs(self.bank) > 8 or abs(self.pitch) > 12:
+            elif self.touchdown > 4.5 or abs(self.bank) > 8 or self.pitch < -3 or self.pitch > 12:
                 self.end = "接地过重或姿态超限"
             elif not (0 <= self.y <= RUNWAY and abs(self.x) < 22.5):
                 self.end = "未在跑道上接地"

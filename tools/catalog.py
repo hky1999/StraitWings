@@ -6,6 +6,7 @@ import json
 import re
 from pathlib import Path
 
+from src.contact import geometry
 from src.design import ASSETS, SHAPES, TYPES, read
 from src.fleet import AIRLINES, FLEET
 from src.mesh import ROOT
@@ -95,7 +96,7 @@ def render(refs):
         "",
         f"共 **{len(FLEET)} 个注册号**，覆盖 **{len(AIRLINES)} 家航司、{len(TYPES)} 个机型系列、{len(SHAPES)} 种构型**。按机号整理了 {total} 张参考照片，同一机号多张照片合并为一项。航司按参考时期记录，每个机号选用一种代表涂装。外部资料用来核对注册号和型号，可能拍摄于不同年份。",
         "",
-        "在主菜单按 **L** 打开机库，通过下拉框同时筛选机型和航司，支持机号搜索。点一架飞机后按 **F3** 换涂装，按 **F5** 直接进跑道，**Enter** 仅保存。没有对应实机记录的组合以 SW 开头，仅作试涂。点击下表机号看游戏渲染，具体型号链接到外部资料。",
+        "首页右上角点 **选择飞机** 或按 **L** 进入机库。下拉筛选机型、航司或输入机号，点击机号后，点[驾驶这架飞机](previews/hangar-action.png)或按 **F5** 从跑道开始。点 **选用并回主菜单** 可以继续选进近或航线。**F3** 更换涂装，**Enter** 保存选择，SW 开头为试涂。点击下表机号看游戏渲染，具体型号链接到外部资料。",
         "",
         "所有条目都能查看、操纵可动部件和用于飞行。737-800 共享可编辑的 Blender 机体，其余机型按尺寸生成参数化外形。桌面版按构型加载 JSBSim，按系列选择驾驶舱。换涂装保留构型和动力学。网页版按系列使用独立的简化飞行算法。子型号、个别彩绘、改装及拍摄日期的差异并未逐一复原。",
         "",
@@ -105,10 +106,10 @@ def render(refs):
         "",
         "## 按构型查找",
         "",
-        "点机型看驾驶舱，点 JSBSim 代号查看桌面版动力学文件。构型列使用机体数据中的标识，机库按系列合并筛选。",
+        "点机型看驾驶舱，点 JSBSim 代号查看桌面版动力学文件。机库按系列合并筛选。[游戏擦尾角](Dynamics.md#机体接地)是当前网格主轮在地、无侧倾时的几何接触角，仅供检查建模，不能用于实际飞行。",
         "",
-        "| 机型与驾驶舱 | 构型 | 翼尖 | JSBSim | 数量 | 注册号及预览 |",
-        "|---|---|---|---|---:|---|",
+        "| 机型与驾驶舱 | 构型 | 翼尖 | 游戏擦尾角 | JSBSim | 数量 | 注册号及预览 |",
+        "|---|---|---|---:|---|---:|---|",
     ]
     for series in TYPES:
         for mesh, shape in SHAPES.items():
@@ -118,7 +119,7 @@ def render(refs):
             links = "、".join(f"[{r}](fleet/{r}.png)" for r in regs)
             lines.append(
                 f"| [{series}]({cockpit(series)}) | `{mesh}` | {TIPS[shape['tip']]} "
-                f"| {dynamics(mesh)} | {len(regs)} | {links} |"
+                f"| {geometry(mesh)['limit']:.1f}° | {dynamics(mesh)} | {len(regs)} | {links} |"
             )
     lines += ["", "## 分航司索引", ""]
     lines.append(" · ".join(f"[{a['operator']}](#{a['operator']})" for a in AIRLINES.values()))

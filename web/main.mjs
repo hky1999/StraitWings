@@ -164,6 +164,13 @@ function reset(isHome, which = mode) {
   app.dataset.mode = home ? 'home' : 'flight';
   $('cam').textContent = '视角 C';
 }
+function goHome() {
+  if (window.frameElement?.id === 'game') {
+    parent.document.getElementById('home').click();
+    return;
+  }
+  reset(true);
+}
 function closeDialog() {
   modal = '';
   $('overlay').hidden = true;
@@ -228,7 +235,7 @@ function showDialog(kind) {
       row('飞行时间', Math.floor(f.t) + ' 秒');
     action('继续飞行', closeDialog, true);
     action('重新开始', () => reset(false));
-    action('主菜单', () => reset(true));
+    action('主菜单', goHome);
   } else {
     $('kicker').textContent = (c ? 'INCIDENT   /   ' : 'FLIGHT LOG   /   ') + reg;
     $('dialogTitle').textContent = c ? c.cause : f.finished;
@@ -246,6 +253,7 @@ function showDialog(kind) {
             ? '飞机在海面迫降。'
             : c.broken
               ? '机体受损，发动机与翼尖部件分离。'
+              : c.cause.includes('擦尾') ? '机尾接触跑道。请等到提示速度再开始抬轮。'
               : '起落架受损，机腹与地面摩擦。') +
         '</p>';
     else if (f.landing)
@@ -258,7 +266,7 @@ function showDialog(kind) {
         row('扰流板 / 反推行程', [f.landing.peakSpoilers, f.landing.peakReverse].map(v => Math.round(100*v)+'%').join(' / '));
     info += routes.routeLog(f, row);
     action('再飞一次', () => reset(false), true);
-    action('主菜单', () => reset(true));
+    action('主菜单', goHome);
   }
   $('info').innerHTML = info;
 }
@@ -308,13 +316,13 @@ const flyKeys = [
 ];
 function act(code) {
   if ($('routes').open) return;
-  if (home && !modal && code === 'KeyL') return $('hangar').click();
+  if (!modal && code === 'KeyL') return $('hangar').click();
   if (!ready) return;
   if (modal) {
     if (code === 'Escape' || code === 'Enter' || code === 'KeyP' || code === 'KeyH') {
       if (modal === 'end') reset(false);
       else closeDialog();
-    } else if (!home && code === 'KeyM') reset(true);
+    } else if (!home && code === 'KeyM') goHome();
     else if (!home && code === 'KeyR') reset(false);
     return;
   }
@@ -335,7 +343,7 @@ function act(code) {
     keys.add(code);
   }
   if (code === 'Escape' || code === 'KeyP') pause();
-  if (code === 'KeyM') reset(true);
+  if (code === 'KeyM') goHome();
   if (code === 'KeyR') reset(false);
   if (code === 'KeyC') nextCam();
   if (f.crash) return;
@@ -390,6 +398,8 @@ for (const [id, code] of Object.entries({
   land: 'KeyT',
   guide: 'KeyH',
   help: 'KeyH',
+  menuButton: 'KeyM',
+  selectButton: 'KeyL',
   pause: 'KeyP',
   assist: 'KeyI',
   auto: 'KeyI',
@@ -587,6 +597,9 @@ function hud(f) {
   indicators.forEach((el, i) => (el.textContent = val[i]));
   routes.routeHud(f);
   $('auto').classList.toggle('active', f.auto);
+  $('auto').textContent = f.auto ? '手动接管 I' : 'AI 接管 I';
+  $('auto').setAttribute('aria-pressed',String(f.auto));
+  $('auto').disabled = !!f.crash;
   $('spoilers').classList.toggle('active', f.speedbrake);
   $('reverse').hidden = !f.landing;
   $('reverse').classList.toggle('active', f.reverse > .01);

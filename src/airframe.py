@@ -3,6 +3,7 @@
 from math import pi
 
 from . import reverser
+from .contact import pivot, wheel_plane
 from .design import SHAPES
 from .fleet import DEFAULT, repaint_key, resolve
 from .ng import Narrowbody, cabin_glazing
@@ -17,6 +18,7 @@ class Airframe:
         self.root = parent.attachNewNode(self.shape["mesh"])
         self.use_blender = use_blender
         self.rotation = 0
+        self.settled = None
         self.key = None
         if self.shape["series"] in ("737-800", "737 MAX 8"):
             self.rig = Narrowbody(self.root, self.shape)
@@ -61,7 +63,10 @@ class Airframe:
         self.root.setName(self.reg)
 
     def update(self, f, dt):
-        self.root.setPos(f.x, f.y, f.z + 0.005)
+        z = f.z + pivot(f)
+        if f.gear >= 0.995 and f.airborne and f.z < 7 and (f.pitch or f.bank):
+            z = max(z, wheel_plane(f.mesh, f.pitch, f.bank))
+        self.root.setPos(f.x, f.y, z + 0.005)
         self.root.setHpr(-f.yaw, f.pitch, f.bank)
         if not f.airborne and f.gear > 0.99:
             for axle, r in self.axles:
@@ -71,3 +76,13 @@ class Airframe:
             fan.setR(self.rotation)
         self.rig.update(f)
         reverser.deploy(self, f)
+        # The actual gear, flaps and flexed parts can extend beyond the sampled
+        # rigid hull. Resolve the final frame against every transformed vertex once.
+        if f.end and not f.airborne:
+            key = (id(f), f.pitch, f.bank, f.gear, f.flaps, f.spoilers)
+            if not self.settled or key != self.settled[0]:
+                bottom = self.root.getTightBounds(self.root.getParent())[0].z
+                self.settled = key, self.root.getZ() + 0.026 - bottom
+            self.root.setZ(self.settled[1])
+        else:
+            self.settled = None

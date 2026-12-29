@@ -31,7 +31,7 @@ def trial(mesh):
             Controls(
                 stick=int(flare is not None and flare <= 0.65 / p.response),
                 throttle=-int(flare is not None),
-                brake=not f.airborne,
+                autobrake=not f.airborne,
             )
         )
         if f.touchdown is not None and touchdown is None:

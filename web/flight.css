@@ -778,6 +778,33 @@ main[data-mode='flight'] #shade {
     display: none;
   }
 }
+.tools button.nav {
+  width: auto;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  background: var(--glass);
+  border: 1px solid #ffffff40;
+}
+.tools button.nav:hover, #auto:hover { background: #244c62; }
+#quick #auto { opacity: 1; color: #10253b; background: #93f1e2; font-weight: 700; }
+#quick #auto.active { background: var(--sun); }
+@media (max-width: 1040px) {
+  #heading { left: 34%; }
+  .tools button.nav { padding: 0 8px; font-size: 12px; }
+}
+@media (max-width: 810px) {
+  #heading { display: none; }
+  #quick { flex-wrap: wrap; }
+}
+@media (max-width: 560px) {
+  main[data-mode='flight'] :is(#sound, #full) { display: none; }
+}
+@media (max-width: 420px) {
+  main[data-mode='flight'] #help { display: none; }
+  .tools button.nav { padding: 0 6px; font-size: 11px; }
+  #flightTag { max-width: 40vw; }
+}
 #hangar {
   background: #ffce62;
   color: #10253b;

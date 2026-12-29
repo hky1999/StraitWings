@@ -107,6 +107,8 @@ $env:OPENBLAS_NUM_THREADS='1'
 ```powershell
 # 已激活游戏虚拟环境。扫描只写文件名、摘要和 Markdown，原片留在本地。
 python -m tools.catalog --scan D:\photos\planes
+# 修改机体几何后重建 22 套地面接触点，随后更新机队表格中的游戏擦尾角
+python -m tools.contact_bake
 # 从已提交索引更新表格，无需原片
 python -m tools.catalog
 # 单独渲染一架或省略机号批量渲染全部飞机
