@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b2438" />
+    <title>海峡之翼 · Strait Wings</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23f4cf61' d='M3 5h35L5 34l8-17H3z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="./flight.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js" } }
+    </script>
+  </head>
+  <body>
+    <main id="app" data-mode="home">
+      <canvas id="view" aria-label="厦门高崎 05 跑道三维飞行场景"></canvas>
+      <div id="shade"></div>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 54 37" width="50" aria-hidden="true">
+            <path fill="#ffce62" d="M0 4h53L40 14H8ZM10 17h26L25 26h-8Z" />
+            <path fill="#fff" d="m19 29 6 0-3 5Z" />
+          </svg>
+          STRAIT WINGS
+        </div>
+        <div class="tools">
+          <button id="tour" class="home" disabled title="机场巡览 X">
+            <svg viewBox="0 0 24 24"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15" /></svg
+            ><span>机场巡览</span>
+          </button>
+          <button id="sound" aria-label="音效" title="声音 N">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 9h4l5-4v14l-5-4H3z" />
+              <path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14" />
+              <path id="muted" d="m16 9 6 6m0-6-6 6" />
+            </svg>
+          </button>
+          <button id="full" aria-label="切换全屏" title="切换全屏">
+            <svg viewBox="0 0 24 24"><path d="M3 9V4h6M15 4h6v5M3 15v5h6m6 0h6v-5" /></svg>
+          </button>
+          <button id="help" aria-label="操作指南" title="操作指南 H">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.5 9a2.5 2.5 0 1 1 4 2q-1.5 1-1.5 2.6M12 16.8v.1" />
+            </svg>
+          </button>
+          <button id="pause" class="in-flight" aria-label="暂停" title="暂停 Esc">
+            <svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14" /></svg>
+          </button>
+        </div>
+      </header>
+      <section class="home" id="title">
+        <div class="eyebrow"><span></span> 厦门高崎国际机场　/　ZSAM</div>
+        <h1>海峡之翼</h1>
+        <div class="identity"><b>B-5487</b>厦门航空<span></span>Boeing 737-85C</div>
+      </section>
+      <section id="tourInfo" hidden>
+        <div class="eyebrow"><span></span> XMN　/　ZSAM</div>
+        <h2 id="location"></h2>
+        <div>
+          <button id="prev" aria-label="上一个观景点">←</button><span id="count"></span
+          ><button id="next" aria-label="下一个观景点">→</button>
+        </div>
+      </section>
+      <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+        >© OpenStreetMap contributors</a
+      >
+      <section id="launch" class="home">
+        <div class="actions">
+          <button id="takeoff" class="primary" disabled>
+            <svg viewBox="0 0 28 26">
+              <path d="m1 12 2-.7 5 2 6-2-7-6 2.7-.8 9 4.8 4.5-1.5q5-1 3 2L7 17H5z" />
+              <path fill="none" stroke="currentColor" stroke-width="1.7" d="M2 22h24" /></svg
+            >起飞训练<kbd>Enter</kbd>
+          </button>
+          <button id="land" disabled>
+            <svg viewBox="0 0 28 26">
+              <path d="m4 4 2 .6 2.7 4 6.3 1.8-1-8 2.5.9 3.2 8.6 5 1.6q4 2 1 3.2L6 11.5l-2-2z" />
+              <path stroke="currentColor" stroke-width="1.7" d="M2 22h24" /></svg
+            >五边进近<kbd>T</kbd>
+          </button>
+        </div>
+        <div class="launch-right">
+          <button class="ghost" id="assist" aria-pressed="false"><i></i>自动示范</button>
+          <button class="ghost" id="guide">操作指南 <kbd>H</kbd></button>
+        </div>
+      </section>
+      <div id="loading" role="status">正在装载 B-5487…</div>
+      <section class="in-flight" id="hud">
+        <div id="flightTag"><strong id="phase"></strong><small id="vehicle">B-5487 · RWY 05</small></div>
+        <div id="heading">
+          <div id="rose"></div>
+          <b id="hdg">050°</b>
+        </div>
+        <div id="hint"></div>
+        <div id="deck"></div>
+        <div id="quick">
+          <button id="auto">辅助 I</button><button id="cam">视角 C</button><button id="gear">起落架 G</button
+          ><button id="flaps">襟翼 F</button><button id="spoilers">扰流板 B</button>
+        </div>
+        <div class="touch" id="touch">
+          <div id="stick" aria-label="虚拟操纵杆"><i></i></div>
+          <div id="gas">
+            <button data-key="KeyW">推力＋</button><button data-key="KeyS">推力－</button
+            ><button data-key="Space">刹车</button>
+          </div>
+        </div>
+      </section>
+      <section id="overlay" hidden>
+        <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+          <div class="eyebrow" id="kicker"></div>
+          <h2 id="dialogTitle"></h2>
+          <div id="info"></div>
+          <div id="dialogButtons"></div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./main.mjs"></script>
+  </body>
+</html>
