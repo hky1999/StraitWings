@@ -211,7 +211,7 @@ function showDialog(kind) {
         ['A / D 或 ← / →', '左 / 右滚转'],
         ['Q / E', '方向舵 · 地面转向'],
         ['F / V · G', '放 / 收襟翼 · 收放起落架'],
-        ['J / K · B', '配平 · 扰流板'],
+        ['J / K · B · Z', '配平 · 扰流板 · 地面反推'],
         ['空格 · I', '刹车 · 示范 / 接管'],
         ['C · 鼠标拖动 · 滚轮', '换视角 · 环绕 · 缩放'],
         ['Esc · R · M', '暂停 · 重试 · 主菜单'],
@@ -253,7 +253,9 @@ function showDialog(kind) {
         row('接地率', Math.round(f.landing.sink * FT * 60) + ' FPM') +
         row('接地点', Math.round(f.landing.s) + ' 米') +
         row('距中线', Math.abs(f.landing.x).toFixed(1) + ' 米') +
-        row('滑跑距离', Math.round(f.taxi - f.landing.start) + ' 米');
+        row('接地速度', Math.round(f.landing.speed * KT) + ' KT') +
+        row('接地至停稳', Math.round(f.taxi - f.landing.start) + ' 米') +
+        row('扰流板 / 反推行程', [f.landing.peakSpoilers, f.landing.peakReverse].map(v => Math.round(100*v)+'%').join(' / '));
     info += routes.routeLog(f, row);
     action('再飞一次', () => reset(false), true);
     action('主菜单', () => reset(true));
@@ -295,6 +297,7 @@ const flyKeys = [
   'KeyK',
   'KeyG',
   'KeyB',
+  'KeyZ',
   'KeyF',
   'KeyV',
   'Space',
@@ -338,6 +341,7 @@ function act(code) {
   if (f.crash) return;
   if (code === 'KeyG' && f.airborne) f.gearDown = !f.gearDown;
   if (code === 'KeyB') f.speedbrake = !f.speedbrake;
+  if (code === 'KeyZ' && f.landing && !f.airborne) f.reverseArmed = !f.reverseArmed;
   if (code === 'KeyF' || code === 'KeyV')
     f.flapIndex = clamp(f.flapIndex + (code === 'KeyF' ? 1 : -1), 0, f.detents.length - 1);
 }
@@ -392,7 +396,8 @@ for (const [id, code] of Object.entries({
   cam: 'KeyC',
   gear: 'KeyG',
   flaps: 'KeyF',
-  spoilers: 'KeyB',
+    spoilers: 'KeyB',
+    reverse: 'KeyZ',
   sound: 'KeyN',
 })) {
   $(id).onclick = () => {
@@ -583,6 +588,9 @@ function hud(f) {
   routes.routeHud(f);
   $('auto').classList.toggle('active', f.auto);
   $('spoilers').classList.toggle('active', f.speedbrake);
+  $('reverse').hidden = !f.landing;
+  $('reverse').classList.toggle('active', f.reverse > .01);
+  $('reverse').textContent = f.reverseArmed ? '反推 Z' : '反推关 Z';
 }
 let lastHUD = 0;
 function frame(now) {
@@ -639,7 +647,13 @@ async function start() {
     } else reset(true);
     $('loading').hidden = true;
     $('tour').disabled = $('takeoff').disabled = $('land').disabled = false;
-    if (startMode === 'routes') $('routePick').click();
+    if (startMode === 'routes') {
+      const dest = new URLSearchParams(location.search).get('destination');
+      if (dest === 'xiang' || dest === 'kinmen') {
+        $('routeAssist').checked = true;
+        reset(false, dest);
+      } else $('routePick').click();
+    }
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);

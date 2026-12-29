@@ -86,7 +86,7 @@ function setup() {
   }
   $('routeNote').textContent = local
     ? '本机 Game2Player 读取提示，实时控制器负责转向和着陆。推理超时会切换到规则控制。'
-    : '网页使用规则自动驾驶。本机模型联飞请双击 browser-pilot.cmd。航线为游戏设计。';
+    : '当前使用规则自动驾驶。使用本机模型请在桌面版主菜单选择「AI 全程飞行」。';
   $('closeRoute').onclick = () => $('routes').close();
   $('pace').onclick = () => {
     const r = current?.route;

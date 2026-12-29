@@ -17,7 +17,7 @@ test('Serialized GLB includes the cockpit glass, animated controls, and detachab
   for (const tag of ['CFM56-7B', 'winglet'])
     assert.equal(glb.nodes.filter((n) => n.extras.part === tag).length, 2);
   assert(glb.nodes.some((n) => n.extras.part === 'windscreen'));
-  for (const drive of ['gear', 'flaps', 'aileron', 'rudder', 'elevator', 'spoilers', 'trim']) {
+  for (const drive of ['gear', 'flaps', 'aileron', 'rudder', 'elevator', 'spoilers', 'reverse', 'trim']) {
     assert(
       glb.nodes.some((n) => n.extras.drive === drive && n.extras.curve.length > 1),
       drive,
@@ -45,7 +45,7 @@ for (const mode of ['departure', 'approach'])
   test('Instructor ' + mode, () => {
     const f = newFlight(mode);
     f.auto = true;
-    run(f, (f) => f.success);
+    run(f, (f) => f.success, () => ({}), mode === 'approach' ? 90 : 64);
     if (mode === 'departure') {
       assert(f.h * FT >= 500);
       assert(f.gear < 0.01);
@@ -55,6 +55,37 @@ for (const mode of ['departure', 'approach'])
       assert.equal(f.v, 0);
     }
   });
+test('Rollout is phased, with no in-flight reverse and no reverse at rest', () => {
+  const f = newFlight('approach');
+  f.auto = true;
+  run(f, f => !!f.landing);
+  assert.equal(f.reverse, 0);
+  assert.equal(f.spoilers, 0);
+  run(f, f => f.groundTime > .32);
+  assert(f.spoilers > 0 && f.spoilers < 1);
+  assert.equal(f.reverse, 0);
+  run(f, f => f.groundTime > 1.25);
+  assert.equal(f.spoilers, 1);
+  assert(f.reverse > 0 && f.reverse < 1);
+  assert.equal(f.reversePower, 0);
+  run(f, f => f.groundTime > 5);
+  assert.equal(f.reversePower, 1);
+  run(f, f => f.v * KT <= 26);
+  assert(f.reverse < 1 && f.reversePower === 0);
+  run(f, f => f.success, () => ({}), 90);
+  assert.equal(f.reverse, 0);
+  assert(f.taxi - f.landing.start > 850 && f.taxi - f.landing.start < 1800);
+});
+test('Idle and ground locks prevent reverse on go-around and taxi', () => {
+  const f = newFlight();
+  f.v = 25;
+  step(f);
+  assert.equal(f.reverse, 0);
+  Object.assign(f, { landing: {deployed: true}, groundTime: 4, lever: .5, speedbrake: true });
+  step(f);
+  assert.equal(f.reverse, 0);
+  assert(!f.speedbrake);
+});
 test('Manual throttle, rotation and retraction', () => {
   const f = newFlight();
   run(

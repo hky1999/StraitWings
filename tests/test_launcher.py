@@ -49,6 +49,23 @@ class LauncherTest(unittest.TestCase):
             game.bind_flight.assert_called_once()
             view.return_value.hide.assert_called_once()
 
+    def test_direct_destination_survives_fallback(self):
+        game = Mock()
+        game.jet.key = "B-1728"
+        routes = Routes(game)
+        self.addCleanup(routes.close)
+        with patch("src.embedded.RouteView") as view, patch("src.launcher.Thread"):
+            view.return_value.back = False
+            routes.start(True, "kinmen")
+            routes.results.put((routes.serial, False))
+            routes.sessions.url = Mock(return_value="http://127.0.0.1:1/?aircraft=B-1728")
+            self.assertTrue(routes.tick())
+            args = parse_qs(urlsplit(view.return_value.navigate.call_args.args[0]).query)
+            self.assertEqual(args["destination"], ["kinmen"])
+            self.assertEqual(args["offline"], ["1"])
+            routes.leave()
+            self.assertIsNone(routes.destination)
+
     def test_offline_model_and_cancelled_request(self):
         routes = Routes(Mock())
         routes.open = Mock()

@@ -14,11 +14,6 @@ def launch():
             "w", encoding="utf8", buffering=1
         )
     try:
-        if getattr(sys, "frozen", False):
-            import pyi_splash
-
-            if pyi_splash.is_alive():
-                pyi_splash.close()
         from src.embedded import init_apartment
 
         init_apartment()
@@ -41,9 +36,11 @@ def launch():
         main()
     except Exception:
         traceback.print_exc()
-        if getattr(sys, "frozen", False) and not {"--capture", "--check-launcher"}.intersection(
-            sys.argv
-        ):
+        if getattr(sys, "frozen", False) and not {
+            "--capture",
+            "--check-launcher",
+            "--check-routes",
+        }.intersection(sys.argv):
             import ctypes
 
             ctypes.windll.user32.MessageBoxW(

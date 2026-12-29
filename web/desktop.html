@@ -18,6 +18,7 @@ const frame=document.getElementById('game');
 const options=new URLSearchParams(location.search);
 document.getElementById('mode').textContent=options.has('offline') ? '本机 AI 未连接　·　使用规则驾驶' : options.get('pilot')==='local'
   ? '跨海航线　·　本机 AI 辅助' : '厦门高崎　·　手动与示范';
+if(options.get('start')==='routes') document.getElementById('mode').textContent+='　 /　 I 接管或恢复';
 frame.onload=()=>frame.contentWindow.focus();
 frame.src='./index.html'+location.search;
 document.getElementById('home').onclick=()=>{

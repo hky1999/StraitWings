@@ -27,6 +27,7 @@ VIEWS = [
     ("尾翼", (0, -15.3, 6.6), 127, 9, 28),
     ("前轮", (0, 15.74, 1.0), 50, -18, 5.1),
 ]
+SLIDER_STEP = 79
 SLIDERS = [
     ("襟翼", "flaps", 0, 40),
     ("起落架", "gear", 0, 1),
@@ -36,6 +37,7 @@ SLIDERS = [
     ("方向舵", "rudder", -1, 1),
     ("平尾配平", "trim", -4, 6),
     ("风扇转速", "power", 0, 1),
+    ("反推装置", "reverse", 0, 1),
 ]
 INK = "#0b2031"
 PANEL = "#163447"
@@ -372,7 +374,7 @@ class Inspection:
             if self.browse:
                 return
             for i in range(len(SLIDERS)):
-                if abs(y - (772 + i * 89)) <= 43:
+                if abs(y - (772 + i * SLIDER_STEP)) <= SLIDER_STEP // 2:
                     self.anim = False
                     self.drag = ("slider", i, None)
                     self.slide(i, x)
@@ -542,7 +544,7 @@ class Inspection:
             )
         mono(d, (46, 713), "03    /    RIG", 26, ICE)
         for i, (name, key, lo, hi) in enumerate(SLIDERS):
-            y = 757 + i * 89
+            y = 757 + i * SLIDER_STEP
             if key == "flaps":
                 hi = flap_settings(self.f.mesh)[-1]
             value = getattr(self.f, key)
@@ -630,7 +632,9 @@ class Inspection:
             self.f.gear = 1 - t
             self.f.flaps = flap_settings(self.f.mesh)[-1] * t
             self.f.spoilers = t
+            self.f.reverse = t
             self.f.aileron = 0.6 * sin(self.elapsed * 1.72)
+        self.f.airborne = self.f.gear < .99
         self.jet.update(self.f, dt if self.f.power > 0.001 else 0)
         a, b = radians(self.az), radians(self.el)
         radius = self.dist * max(w / (w - W * self.scale), w / (2 * h))

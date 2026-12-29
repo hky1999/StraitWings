@@ -64,8 +64,7 @@ export function nav(f) {
   if (!f.auto || f.crash) return {};
   if (f.landing) {
     f.lever = 0;
-    f.speedbrake = true;
-    return { brake: true, rudder: clamp(-turn(f.yaw - d.yaw) * 0.35 - p.x * 0.09, -1, 1) };
+    return { autobrake: true, rudder: clamp(-turn(f.yaw - d.yaw) * 0.35 - p.x * 0.09, -1, 1) };
   }
   if (!f.airborne) {
     f.lever = f.v > 14 || clearance(f, 'roll', 'W', 23) ? 1 : 0;

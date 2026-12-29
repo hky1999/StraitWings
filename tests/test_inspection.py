@@ -13,7 +13,7 @@ from src.airframe import Airframe, windscreen
 from src.cockpit import Cockpit
 from src.flight import FT, Flight
 from src.game import Game
-from src.hangar import SLIDERS, Hangar
+from src.hangar import SLIDER_STEP, SLIDERS, Hangar
 from src.mesh import Mesh
 from src.pilot import Pilot
 
@@ -80,7 +80,7 @@ class InspectionTests(unittest.TestCase):
         g.buttons = []
         g.f = Flight()
         for i, (_, key, lo, hi) in enumerate(SLIDERS):
-            y = 791 + i * 89
+            y = 791 + i * SLIDER_STEP
             g.begin(g.x0 + 52, y)
             self.assertEqual(getattr(g.f, key), lo)
             g.move(g.x0 + 578, y)

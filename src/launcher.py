@@ -115,10 +115,14 @@ class Routes:
         self.results = SimpleQueue()
         self.status = ""
         self.serial = 0
+        self.destination = None
 
-    def start(self, assisted=False):
+    def start(self, assisted=False, destination=None):
+        if destination is not None and (not assisted or destination not in ("xiang", "kinmen")):
+            raise ValueError("Unknown assisted destination")
         if self.active or self.pending:
             return
+        self.destination = destination
         if assisted:
             self.pending = True
             self.status = "正在连接本机 AI，按 Esc 取消"
@@ -135,6 +139,8 @@ class Routes:
                 self.panel = RouteView(self.game.win.getWindowHandle().getIntHandle())
             plane = self.game.jet.key.split("@")[0]
             url = self.sessions.url(assisted, routes, plane).replace("/?", "/desktop.html?")
+            if routes and self.destination:
+                url += "&destination=" + self.destination
             if routes and not assisted:
                 url += "&offline=1"
             self.panel.navigate(url)
@@ -178,6 +184,7 @@ class Routes:
 
     def leave(self):
         self.serial += 1
+        self.destination = None
         self.status = ""
         self.pending = False
         if self.active:

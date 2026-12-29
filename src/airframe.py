@@ -2,6 +2,7 @@
 
 from math import pi
 
+from . import reverser
 from .design import SHAPES
 from .fleet import DEFAULT, repaint_key, resolve
 from .ng import Narrowbody, cabin_glazing
@@ -28,6 +29,7 @@ class Airframe:
             cabin_glazing(self.root)
         else:
             self.variant = self.rig = Transport(self.root, self.shape)
+        reverser.install(self)
         self.paint(reg)
 
     def __getattr__(self, attr):
@@ -68,3 +70,4 @@ class Airframe:
         for fan in self.fans:
             fan.setR(self.rotation)
         self.rig.update(f)
+        reverser.deploy(self, f)

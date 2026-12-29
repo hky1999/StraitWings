@@ -34,12 +34,26 @@ test('All shared geometry files have usable control curves and matching paint fo
       const doc = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
       assert.equal(doc.images, undefined);
       const parts = doc.nodes.map((n) => n.extras?.part);
-      assert.equal(parts.filter((p) => p === 'cowling' || p === 'CFM56-7B').length, plane.engines, reg);
+      // A moving sleeve or pivoting door shares the cowling paint slot.
+      // Count each fan and each complete cowling/fan/pylon triplet separately.
+      const fans = parts.filter((p) => p === 'fan' || p === 'CFM56 fan');
+      assert.equal(fans.length, plane.engines, reg);
+      const pods = doc.nodes.flatMap((n) => {
+        const children = (n.children ?? []).map((i) => parts[i]);
+        return children.filter((p, i) => p === 'CFM56-7B' ||
+          (p === 'cowling' && children[i+1] === 'fan' && children[i+2] === 'nacelle'));
+      });
+      assert.equal(pods.length, plane.engines, reg);
+      const reversers = plane.series === 'A380-800' ? 2 : plane.engines;
+      assert.equal(parts.filter(p => p === 'reverser assembly').length, reversers, reg);
+      const hinged = ['A319', 'A320'].includes(plane.series);
+      assert.equal(parts.filter(p => p === 'reverse door').length, hinged ? reversers * 4 : 0, reg);
+      assert.equal(parts.filter(p => p === 'reverse sleeve').length, hinged ? 0 : reversers, reg);
       if (['737-800', '737 MAX 8'].includes(plane.series)) {
         assert.ok(parts.includes('NG cabin glass') && parts.includes('NG window frames'));
       }
       const controls = doc.nodes.filter((n) => n.extras?.drive).map((n) => n.extras);
-      for (const key of ['gear', 'elevator', 'rudder', 'flaps', 'aileron', 'spoilers', 'trim']) {
+      for (const key of ['gear', 'elevator', 'rudder', 'flaps', 'aileron', 'spoilers', 'reverse', 'trim']) {
         assert.ok(
           controls.some((n) => n.drive === key && n.curve?.length >= 2),
           plane.rig + ' ' + key,

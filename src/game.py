@@ -19,7 +19,7 @@ from .cockpit import Cockpit
 from .fleet import select as save_selection
 from .fleet import selected
 from .flight import STEP, Controls, Flight, flap_settings
-from .hud import HUD
+from .hud import DESTINATIONS, HUD, ROUTE_BACK
 from .launcher import Routes
 from .light import Daylight
 from .pilot import Pilot
@@ -37,6 +37,7 @@ class Game(DesktopWindow, ShowBase):
         self.studio = None
         self.inputs = DirectObject()
         self.routes = Routes(self)
+        self.choosing_route = False
         self.capture = capture
         STATE.mkdir(exist_ok=True)
         super().__init__()
@@ -83,6 +84,7 @@ class Game(DesktopWindow, ShowBase):
         self.inputs.accept("c", self.cycle)
         self.inputs.accept("g", self.gear)
         self.inputs.accept("b", self.speedbrake)
+        self.inputs.accept("z", self.reverser)
         self.inputs.accept("f", self.flap, [1])
         self.inputs.accept("v", self.flap, [-1])
         for i in range(6):
@@ -104,7 +106,29 @@ class Game(DesktopWindow, ShowBase):
     def regional(self, assisted):
         if self.menu and not self.help_open:
             self.drag = None
-            self.routes.start(assisted)
+            if self.routes.pending:
+                return
+            if not assisted:
+                self.routes.start()
+                return
+            self.choosing_route = True
+            self.hud.root.show()
+            self.inputs.ignoreAll()
+            self.inputs.accept("escape", self.route_selected)
+            self.inputs.accept("mouse1", self.click)
+            self.inputs.accept("f11", self.resize)
+            self.inputs.accept("f12", self.screen)
+            for n, (_, _, destination, *_) in enumerate(DESTINATIONS, 1):
+                self.inputs.accept(str(n), self.route_selected, [destination])
+
+    def route_selected(self, destination=None):
+        if not self.choosing_route:
+            return
+        self.choosing_route = False
+        self.inputs.ignoreAll()
+        self.bind_flight()
+        if destination:
+            self.routes.start(True, destination)
 
     def mute(self):
         self.sound.muted = not self.sound.muted
@@ -161,6 +185,8 @@ class Game(DesktopWindow, ShowBase):
         self.orbit = [61.0, 5.0, 51.0]
 
     def select(self, i):
+        if self.routes.pending:
+            self.routes.leave()
         if self.menu:
             self.menu = False
         self.view = i
@@ -172,6 +198,14 @@ class Game(DesktopWindow, ShowBase):
         self.takeover()
         if self.f.airborne and not self.f.end and not self.pause and not self.help_open:
             self.f.gear_down = not self.f.gear_down
+
+    def reverser(self):
+        if (
+            not (self.menu or self.help_open or self.pause or self.f.airborne or self.f.end)
+            and self.f.touchdown is not None
+        ):
+            self.takeover()
+            self.f.reverse_armed = not self.f.reverse_armed
 
     def speedbrake(self):
         self.takeover()
@@ -262,7 +296,14 @@ class Game(DesktopWindow, ShowBase):
         x, y = 1440 + p.x * self.hud.width / 2, (1 - p.y) * h / 2
         if self.help_open:
             self.help_open = False
-        elif self.menu and h - 279 <= y <= h - 149 and (1584 <= x <= 2032 or 2071 <= x <= 2627):
+        elif self.choosing_route:
+            if h - 279 <= y <= h - 149:
+                for left, right, destination, *_ in DESTINATIONS:
+                    if left <= x <= right:
+                        return self.route_selected(destination)
+                if ROUTE_BACK[0] <= x <= ROUTE_BACK[1]:
+                    self.route_selected()
+        elif self.menu and h - 279 <= y <= h - 149 and (1584 <= x <= 2032 or 2071 <= x <= 2772):
             self.regional(x >= 2071)
         elif self.menu and h - 279 <= y <= h - 149 and 1097 <= x <= 1545:
             self.hangar()
@@ -446,6 +487,7 @@ def main():
     p.add_argument("--size", help="width x height, e.g. 1920x1080")
     p.add_argument("--hangar", action="store_true")
     p.add_argument("--check-launcher", action="store_true")
+    p.add_argument("--check-routes", action="store_true")
     p.add_argument("--depart", action="store_true")
     p.add_argument("--cpu", action="store_true")
     args = p.parse_args()
@@ -467,11 +509,11 @@ def main():
         flush=True,
     )
     try:
-        if args.check_launcher:
+        if args.check_launcher or args.check_routes:
             from .check_window import verify
 
             try:
-                verify(game)
+                verify(game, args.check_routes)
             finally:
                 game.destroy()
         elif args.capture:

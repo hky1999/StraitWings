@@ -163,11 +163,12 @@ def main(airframe=None, target=None):
         "elevator": [-1, 0, 1],
         "rudder": [-1, 0, 1],
         "spoilers": [0, 1],
+        "reverse": [0, 1],
         "trim": [-4, 0, 6],
     }.items():
         frames = []
         for value in samples:
-            f = Flight(y=0, flaps=0, airborne=True)
+            f = Flight(y=0, flaps=0, airborne=key != "spoilers")
             setattr(f, key, value)
             jet.update(f, 0)
             frames.append([pose(p) for p, _ in nodes])

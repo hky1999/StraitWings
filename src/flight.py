@@ -1,10 +1,14 @@
 """Local runway axes: x right, y along 05, z height above wheel contact. SI, degrees."""
 
+import json
 import math
 from dataclasses import dataclass, field
 
 from .fdm import Dynamics
+from .mesh import ROOT
 from .performance import performance
+
+ROLLOUT = json.loads((ROOT / "web/assets/rollout.json").read_text("utf8"))
 
 FLAPS = (0, 1, 2, 5, 10, 15, 25, 30, 40)
 
@@ -73,6 +77,13 @@ class Flight:
     gear_down: bool = True
     spoilers: float = 0
     speedbrake: bool = False
+    reverse: float = 0
+    reverse_power: float = 0
+    reverse_armed: bool = True
+    deployed: bool = False
+    ground_time: float = 0
+    rollout: float = 0
+    wheel_brake: float = 0
     elevator: float = 0
     aileron: float = 0
     rudder: float = 0
@@ -145,7 +156,29 @@ class Flight:
         p = self.spec
         self.flaps = slew(self.flaps, self.flap_target, dt * 1.6 * math.sqrt(p.response))
         self.gear = slew(self.gear, float(self.gear_down), dt / p.gear_time)
-        self.spoilers = slew(self.spoilers, float(self.speedbrake), dt * 0.9)
+        _, spoiler_time, sleeve_time, strength, idle_kt, _ = ROLLOUT[p.series]
+        landed = self.touchdown is not None and not self.airborne and self.gear > 0.99
+        idle = landed and self.lever < 0.06
+        if landed:
+            self.ground_time += dt
+            self.rollout += self.v * dt
+            if idle and not self.deployed and self.v > 12 and self.ground_time >= 0.12:
+                self.deployed = self.speedbrake = True
+            elif self.lever > 0.16:
+                self.deployed = self.speedbrake = False
+        self.spoilers = slew(
+            self.spoilers, float(self.speedbrake), dt / (spoiler_time if landed else 0.9)
+        )
+        release = idle and self.reverse_armed and self.ground_time > 0.38 and self.v * KT > 32
+        self.reverse = slew(self.reverse, float(release), dt / sleeve_time)
+        demand = (
+            clamp((self.v * KT - idle_kt + 14) / 14, 0.08, 1)
+            if release and self.reverse >= 0.96
+            else 0
+        )
+        self.reverse_power = slew(
+            self.reverse_power, demand, dt / (1.65 if demand > self.reverse_power else 0.88)
+        )
         self.elevator = slew(self.elevator, c.stick, 3.2 * dt)
         self.aileron = slew(self.aileron, c.roll, 3 * dt)
         self.rudder = slew(self.rudder, c.rudder, 2.3 * dt)
@@ -161,14 +194,18 @@ class Flight:
                 0,
                 11,
             )
-            self.v = max(
-                0.0, v - dt * (0.14 + 2.28 * p.response**0.6 * c.brake + 0.8 * self.spoilers)
-            )
+            load = clamp(-w / (dt * 9.80665), 0.08, 1)
+            self.wheel_brake = slew(self.wheel_brake, float(c.brake), dt * 1.8)
+            drag = strength * self.reverse_power * self.reverse * clamp(v / 48, 0, 1) if idle else 0
+            self.v = max(0, v - dt * (0.14 + 4.16 * load * self.wheel_brake + drag))
             self.bank = 0.0
             self.yaw += self.rudder * clamp(v * 0.55 * p.response, 0, 8) * dt
             if w > 0 and self.v > 50:
                 self.airborne = True
                 self.touchdown = None
+                self.reverse = self.reverse_power = self.wheel_brake = 0
+                self.reverse_armed = True
+                self.deployed = False
                 self.w = w
             self.x += self.v * math.sin(math.radians(self.yaw)) * dt
             self.y += self.v * math.cos(math.radians(self.yaw)) * dt
@@ -202,6 +239,7 @@ class Flight:
         if self.airborne and self.z <= 0:
             self.dynamics = None
             self.touchdown = -self.w
+            self.rollout = self.ground_time = 0
             self.z = self.w = 0.0
             self.airborne = False
             if self.gear < 0.995:
@@ -214,7 +252,7 @@ class Flight:
             if abs(self.x) > 22.5 or not 0 <= self.y <= RUNWAY:
                 self.end = "偏出跑道"
             elif self.approach and self.touchdown is not None and self.v < 0.5:
-                self.end = f"着陆完成   /   接地率 {self.touchdown * 197:.0f} FT/MIN"
+                self.end = f"着陆完成   /   接地率 {self.touchdown * 197:.0f} FT/MIN   /   滑跑 {self.rollout:.0f} m"
                 self.success = True
         if max(abs(self.x), abs(self.y)) > 26000 or self.z > 6000:
             self.end = "已离开训练空域"

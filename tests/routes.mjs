@@ -43,6 +43,11 @@ function simulate(mode, model, spec) {
   assert(Math.abs(f.landing.x) < 6);
   assert(f.landing.s > 80 && f.landing.s < 1100);
   assert(f.gear > 0.99);
+  assert.equal(f.landing.peakReverse, 1);
+  assert.equal(f.landing.peakSpoilers, 1);
+  assert(f.landing.peakBrake > .15 && f.landing.peakBrake < .95);
+  assert.equal(f.reverse, 0);
+  assert(f.taxi - f.landing.start > 750 && f.taxi - f.landing.start < 2000);
   for (const phase of ['起飞滑跑', '爬升', '巡航', '下降', '最后进近', '拉平', '着陆滑跑'])
     assert(stages.has(phase), phase);
   if (model === 'accept') {

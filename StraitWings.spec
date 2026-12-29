@@ -1,9 +1,7 @@
 # ruff: noqa: F821 -- PyInstaller supplies the spec context.
 # Build on Windows with tools\dev\build-desktop.cmd
-import os
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
 from PyInstaller.utils.hooks import (
     collect_all,
     collect_data_files,
@@ -11,36 +9,13 @@ from PyInstaller.utils.hooks import (
     copy_metadata,
 )
 
-from src.launcher import CYAN, NAVY, WHITE, emblem
+from src.launcher import emblem
 from tools.webview_runtime import prepare
 
 root = Path(SPECPATH)
 icon = Path(workpath) / "StraitWings.ico"
 icon.parent.mkdir(parents=True, exist_ok=True)
 emblem().save(icon, sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
-# Display immediately while the single-file package unpacks its native runtime.
-splash_file = icon.with_suffix(".png")
-card = Image.new("RGB", (480, 146), NAVY)
-card.paste(emblem().resize((104, 104)), (27, 21))
-pen = ImageDraw.Draw(card)
-fonts = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
-zh = (fonts / "msyh.ttc").is_file()
-face = str(fonts / ("msyh.ttc" if zh else "segoeui.ttf"))
-pen.text(
-    (148, 48),
-    "海峡之翼" if zh else "Strait Wings",
-    font=ImageFont.truetype(face, 32),
-    fill=WHITE,
-    anchor="lm",
-)
-pen.text(
-    (150, 100),
-    "正在加载飞行环境…" if zh else "Loading flight simulator...",
-    font=ImageFont.truetype(face, 19),
-    fill=CYAN,
-    anchor="lm",
-)
-card.save(splash_file)
 data = [
     ("web", "web"),
     (str(prepare()), "WebView2"),
@@ -84,12 +59,9 @@ a = Analysis(
     excludes=["torch", "matplotlib", "scipy", "pytest", "IPython", "onnx", "jupyter", "tkinter"],
 )
 pyz = PYZ(a.pure)
-splash = Splash(str(splash_file), binaries=a.binaries, datas=a.datas, always_on_top=False)
 exe = EXE(
     pyz,
     a.scripts,
-    splash,
-    splash.binaries,
     a.binaries,
     a.datas,
     [],

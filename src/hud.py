@@ -45,7 +45,15 @@ class Strip:
             self.tex.setRamImage(pic.tobytes("raw", "BGRA", 0, -1))
 
 
-def menu_image(h, device, reg, status=""):
+# Menu artwork and hit tests use the same bounds in the 2880-wide HUD.
+DESTINATIONS = (
+    (108, 1185, "xiang", "厦门翔安", "07", "约 5 分钟"),
+    (1224, 2301, "kinmen", "金门尚义", "06", "约 6 分半"),
+)
+ROUTE_BACK = (2340, 2772)
+
+
+def menu_image(h, device, reg, status="", choosing=False):
     spec = resolve(reg)
     reg = spec["registration"]
     im = Image.new("RGBA", (2880, h))
@@ -69,6 +77,26 @@ def menu_image(h, device, reg, status=""):
     )
     mono(d, (2772, 253), f"FLIGHT PREVIEW    {device} ", 29, ICE, "rm")
     y = h - 214
+    if choosing:
+        d.rounded_rectangle((74, y - 206, 2806, y + 180), 27, (6, 24, 38, 229))
+        label(d, (132, y - 140), "AI 全程飞行    /    厦门高崎 05 起飞", 46)
+        label(d, (2732, y - 140), "选择目的地后自动起飞、进近和着陆", 36, ICE, "rm")
+        for n, (x, end, _, name, runway, eta) in enumerate(DESTINATIONS, 1):
+            d.rounded_rectangle((x, y - 65, end, y + 65), 13, ICE)
+            label(d, (x + 46, y), f"{n}    {name}", 48, "#092a3b")
+            label(d, (end - 46, y), f"跑道 {runway}    /    {eta}", 36, "#133c49", "rm")
+        x, end = ROUTE_BACK
+        d.rounded_rectangle((x, y - 65, end, y + 65), 13, DARK, MUTED, 2)
+        label(d, (x + 48, y), "返回", 45)
+        mono(d, (end - 50, y), "ESC", 38, ICE, "rm")
+        label(
+            d,
+            (130, y + 125),
+            "本机模型辅助决策，失联时由规则驾驶接手。飞行中按 I 可随时接管。",
+            34,
+            MUTED,
+        )
+        return im
     d.rounded_rectangle((108, y - 65, 571, y + 65), 13, ICE)
     label(d, (167, y), "开始飞行", 46, "#092a3b")
     mono(d, (519, y), "ENTER", 34, "#092a3b", "rm")
@@ -78,10 +106,13 @@ def menu_image(h, device, reg, status=""):
     d.rounded_rectangle((1097, y - 65, 1545, y + 65), 13, (9, 27, 45, 175), MUTED, 2)
     label(d, (1149, y), "机库选机", 46)
     mono(d, (1483, y), "L", 36, ICE, "rm")
-    for x, right, title, key in [(1584, 2032, "厦门航线", "X"), (2071, 2627, "本机 AI 航线", "U")]:
-        d.rounded_rectangle((x, y - 65, right, y + 65), 13, (9, 27, 45, 183), MUTED, 2)
-        label(d, (x + 48, y), title, 46)
-        mono(d, (right - 50, y), key, 36, ICE, "rm")
+    d.rounded_rectangle((1584, y - 65, 2032, y + 65), 13, (9, 27, 45, 183), MUTED, 2)
+    label(d, (1632, y), "厦门自由飞", 46)
+    mono(d, (1982, y), "X", 36, ICE, "rm")
+    d.rounded_rectangle((2071, y - 65, 2772, y + 65), 13, "#113e50", ICE, 3)
+    label(d, (2119, y - 22), "AI 全程飞行", 45, ICE)
+    label(d, (2119, y + 30), "高崎  →  翔安 / 金门", 31)
+    mono(d, (2722, y), "U", 38, ICE, "rm")
     if status:
         label(d, (109, y - 139), status, 38, ICE)
     label(
@@ -109,7 +140,9 @@ def guide(f):
             return f"按住 W 加油门至 100%    ·    {f.spec.rotate} KT 抬轮"
         return "↓  拉杆抬轮    ·    机头抬至 10° 后松开"
     if not f.airborne:
-        return "S  收油门    ·    按住空格刹车至停止"
+        if f.lever >= 0.06:
+            return "S  收油门    ·    按住空格刹车至停止"
+        return f"扰流板 {f.spoilers:.0%}   反推行程 {f.reverse:.0%}   轮刹 {f.wheel_brake:.0%}   {f.rollout:.0f} m   空格刹车"
     if f.z < f.spec.flare:
         return "轻点 ↓ 拉平    ·    S 收油门"
     return (
@@ -137,7 +170,7 @@ def help_image(paused, reg):
         ("A / D    Q / E", "左右滚转     左右方向舵"),
         ("J / K", "水平安定面配平     低头 / 抬头"),
         ("F / V", "放下一档襟翼 / 收上一档襟翼"),
-        ("G    B    SPACE", "起落架     扰流板     机轮刹车"),
+        ("G   B   Z   SPACE", "起落架   扰流板   反推   机轮刹车"),
         ("C    1 – 6", "循环视角 / 直接选择     拖动环视"),
         ("R    T    M", "重新开始     进近     主菜单"),
         ("I    L    F11", "AI 起飞     航模查看     全屏"),
@@ -181,6 +214,7 @@ class HUD:
             g.view,
             g.jet.key,
             g.routes.status,
+            g.choosing_route,
         )
         if self.cache != key or force:
             self.cache = key
@@ -188,7 +222,11 @@ class HUD:
             for el in [self.menu, self.top, self.bottom, self.note, self.help]:
                 el.node.hide()
             if g.menu:
-                self.menu.draw(menu_image(h, g.coach.status, g.jet.key, g.routes.status), 0, 0)
+                self.menu.draw(
+                    menu_image(h, g.coach.status, g.jet.key, g.routes.status, g.choosing_route),
+                    0,
+                    0,
+                )
             if g.pause or g.help_open:
                 self.help.draw(help_image(g.pause, g.jet.reg), 815, (h - 1052) // 2)
                 self.help.node.setBin("fixed", 90)

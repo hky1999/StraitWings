@@ -12,6 +12,7 @@ import { nav } from './routes/autopilot.mjs';
 import { runway, onIsland, obstacle, SEA, END } from './terrain.mjs';
 const rad = (v) => v * D;
 import { handling } from './handling.mjs';
+import rollout from './assets/rollout.json' with {type: 'json'};
 export function newFlight(mode = 'departure', spec) {
   const type = handling(spec);
   const detents = type.series === '747-8' ? [0, 1, 5, 10, 20, 25, 30]
@@ -39,6 +40,10 @@ export function newFlight(mode = 'departure', spec) {
     flaps: inbound ? 30 : 5,
     spoilers: 0,
     speedbrake: false,
+    reverse: 0,
+    reversePower: 0,
+    reverseArmed: true,
+    wheelBrake: 0,
     trim: 0,
     rudder: 0,
     elevator: 0,
@@ -73,8 +78,7 @@ export function pilot(f) {
     c.stick = clamp((aim - f.pitch) * 0.48 - f.pitchRate * 0.11, -1, 1);
   } else {
     f.lever = 0;
-    f.speedbrake = true;
-    c.brake = true;
+    c.autobrake = true;
   }
   return c;
 }
@@ -232,7 +236,8 @@ function groundContact(f) {
     f.h = 0.002;
     return;
   }
-  f.landing = { sink, s: strip?.s ?? f.s, x: strip?.x ?? f.x, strip: strip?.r.id ?? 'gaoqi', start: f.taxi };
+  f.landing = { sink, s: strip?.s ?? f.s, x: strip?.x ?? f.x, strip: strip?.r.id ?? 'gaoqi',
+    start: f.taxi, speed: f.v, deployed: false, peakReverse: 0, peakSpoilers: 0, peakBrake: 0 };
   f.w = 0;
   f.airborne = false;
   f.groundTime = 0;
@@ -253,7 +258,18 @@ export function step(f, c = {}, dt = STEP) {
   f.flaps = slew(f.flaps, f.detents[f.flapIndex], dt * 2.3 * Math.sqrt(f.type.response));
   f.trim = clamp(f.trim + (c.trim || 0) * dt, -4, 6);
   f.gear = slew(f.gear, +f.gearDown, dt / f.type.gearTime);
-  f.spoilers = slew(f.spoilers, +f.speedbrake, dt * 1.3);
+  const [target, spoilerTime, sleeveTime, strength, idleKt, delay] = rollout[f.type.series];
+  const landed = !f.airborne && f.landing && f.gear > .99;
+  const idle = landed && f.lever < .06;
+  if (idle && !f.landing.deployed && f.v > 12 && f.groundTime >= .12) {
+    f.speedbrake = f.landing.deployed = true;
+  }
+  if (landed && f.lever > .16) f.speedbrake = f.landing.deployed = false;
+  f.spoilers = slew(f.spoilers, +f.speedbrake, dt / (landed ? spoilerTime : .90));
+  const reverse = idle && f.reverseArmed && f.groundTime > .38 && f.v * KT > 32;
+  f.reverse = slew(f.reverse, +!!reverse, dt / sleeveTime);
+  const demand = reverse && f.reverse >= .96 ? clamp((f.v * KT - idleKt + 14) / 14, .08, 1) : 0;
+  f.reversePower = slew(f.reversePower, demand, dt / (demand > f.reversePower ? 1.65 : .88));
   for (const [name, value] of [
     ['aileron', c.roll],
     ['elevator', c.stick],
@@ -262,7 +278,7 @@ export function step(f, c = {}, dt = STEP) {
     f[name] = slew(f[name], value || 0, dt * 3.8);
   }
   f.power += (f.lever - f.power) * (1 - Math.exp(-dt * f.type.spool));
-  f.spin += dt * (4 + f.power * 49);
+  f.spin += dt * (4 + (f.power + .65 * f.reversePower) * 49);
   f.taxi += dt * f.v;
   const spd = f.v,
     v2 = (spd / f.type.ref) ** 2;
@@ -281,12 +297,28 @@ export function step(f, c = {}, dt = STEP) {
     f.pitch = clamp(f.pitch + dt * f.pitchRate, 0, 11);
     f.bank = slew(f.bank, 0, dt * 6);
     f.yaw += f.rudder * clamp(spd * 0.46 * f.type.response, 0, 8) * dt;
-    drive -= 0.155 + (c.brake ? 4.1 * Math.sqrt(f.type.response) : 0) + f.spoilers * 0.72;
+    // Autobrake modulates wheel pressure to reach a total deceleration.
+    // Spoilers already change lift and drag above. Do not add their drag twice.
+    const load = clamp(-accel / 9.81, .08, 1);
+    const capacity = 4.16 * load;
+    drive -= .155 + (idle ? strength * f.reversePower * f.reverse * clamp(spd / 48, 0, 1) : 0);
+    const setpoint = target * clamp((f.groundTime - delay) / 1.15, 0, 1);
+    const braking = c.brake ? 1 : c.autobrake && idle && f.groundTime > delay
+      ? clamp((setpoint + drive) / capacity, 0, 1) : 0;
+    f.wheelBrake = slew(f.wheelBrake, braking, dt * 1.8);
+    drive -= capacity * f.wheelBrake;
+    if (landed) {
+      f.landing.peakReverse = Math.max(f.landing.peakReverse, f.reverse);
+      f.landing.peakSpoilers = Math.max(f.landing.peakSpoilers, f.spoilers);
+      f.landing.peakBrake = Math.max(f.landing.peakBrake, f.wheelBrake);
+    }
     if (f.pitch > 4 && accel > 0 && spd > 50 && f.groundTime > 0.2) {
       f.airborne = true;
       f.h = 0.01;
       f.w = 0.1;
       f.landing = null;
+      f.reverse = f.reversePower = f.wheelBrake = 0;
+      f.reverseArmed = true;
     }
   } else {
     f.rollRate += (22 * f.type.response * f.aileron - 2.7 * f.rollRate) * dt * 1.95;
@@ -331,6 +363,15 @@ export function step(f, c = {}, dt = STEP) {
   if (Math.max(Math.abs(f.x), Math.abs(f.s)) > 36800 || f.h > 5500) f.finished = '已离开训练空域';
 }
 export function guidance(f) {
+  if (f.landing && !f.airborne && !f.crash && !f.finished) {
+    if (f.lever >= .06) return 'S 收至慢车　·　空格刹车';
+    const percent = x => Math.round(100*x)+'%';
+    const rev = f.reverse < .01 ? (f.reverseArmed && f.v * KT > 32 ? '待命' : '收起')
+      : f.reverse < .96 ? (f.reverseArmed && f.v * KT > 32 ? '展开 ' : '收回 ')+percent(f.reverse)
+      : f.reversePower < .1 ? '慢车' : percent(f.reversePower);
+    return '扰流板 '+percent(f.spoilers)+'　反推 '+rev+'　轮刹 '+percent(f.wheelBrake)
+      + '　'+Math.round(f.taxi - f.landing.start)+' m'+(f.auto?'':'　空格刹车');
+  }
   if (f.crash) return f.crash.cause;
   if (f.finished) return f.finished;
   if (f.route && !f.landing) {
@@ -350,7 +391,6 @@ export function guidance(f) {
       ' ft'
     );
   }
-  if (f.landing) return '收至慢车 · 按住空格刹车';
   if (f.mode === 'departure' && !f.departed) {
     if (!f.airborne)
       return f.v * KT >= f.type.rotation

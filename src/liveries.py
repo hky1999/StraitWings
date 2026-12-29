@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 
 from .cabin import cabin_marks, marking_bays, place_mark
 from .fleet import resolve
+from .insignia import SUN, fin_chart, flag, hna, outline, slope_text
 from .mesh import font, texture
 from .ng import ng_chart, window_height
 from .paint import BLUE, BODY, CZ, INK, egret, kapok
@@ -102,79 +103,157 @@ def emblem(d, paint, x, y, w, h, s):
             (0.268, 0.349, 0.212, 0.339, 0.176, 0.335),
             (0.152, 0.335, 0.129, 0.333, 0.087, 0.347),
         )
-    elif paint in ("hainan", "suparna"):
-        oval(0.522, 0.54, 0.158, GOLD)
-        oval(0.535, 0.535, 0.096, RED)
-        for j in range(4):
-            curve(
-                [
-                    (0.16 + j * 0.048, 0.18 + j * 0.062),
-                    (0.42, 0.23 + j * 0.065),
-                    (0.88, 0.04 + j * 0.091),
-                    (0.966, 0.32 + j * 0.036),
-                ],
-                GOLD,
-                0.04,
-            )
-            curve(
-                [
-                    (0.18 + j * 0.044, 0.167 + j * 0.058),
-                    (0.14, 0.79),
-                    (0.92, 0.99 - j * 0.07),
-                    (0.74, 0.43 + j * 0.03),
-                ],
-                GOLD,
-                0.043,
-            )
     elif paint == "eastern":
-        poly(
-            [(0.12, 0.12), (0.46, 0.12), (0.98, 0.5), (0.46, 0.88), (0.12, 0.88), (0.62, 0.50)], RED
+        # The red wing and the blue swallow meet at the beak.
+        outline(
+            d,
+            pt,
+            "#e51a3e",
+            (1, 0.46),
+            (0.58, 0.43, 0.38, 0.12, 0.08, 0.02),
+            (0.23, 0.25, 0.50, 0.43, 0.76, 0.49),
+            (0.39, 0.55, 0.42, 0.86, 0.12, 0.92),
+            (0.66, 0.99, 0.79, 0.52, 1, 0.46),
         )
-        poly([(0.16, 0.29), (0.81, 0.52), (0.15, 0.69), (0.42, 0.51)], NAVY)
+        outline(
+            d,
+            pt,
+            "#1b3069",
+            (0.06, 0.31),
+            (0.37, 0.41, 0.46, 0.44, 0.58, 0.51),
+            (0.40, 0.55, 0.18, 0.69, 0, 0.79),
+            (0.23, 0.48, 0.29, 0.57, 0.06, 0.31),
+        )
     elif paint == "shandong":
-        oval(0.5, 0.49, 0.4, BODY)
-        for k in range(3):
-            curve(
-                [
-                    (0.21 + k * 0.12, 0),
-                    (0.02 + k * 0.13, 0.55),
-                    (0.75 + k * 0.11, 0.4),
-                    (0.54 + k * 0.12, 0.86),
-                ],
-                NAVY,
-                0.079,
-            )
-    elif paint in ("shenzhen", "kunming"):
+        oval(0.5, 0.5, 0.44, BODY)
         for j in range(3):
-            curve(
-                [
-                    (1, 0.09 + 0.08 * j),
-                    (0.66, 0.28 + 0.12 * j),
-                    (0.01, 0.26),
-                    (0.13, 0.92),
-                    (0.61, 0.73),
-                    (0.35, 0.43),
-                ],
-                "#ffd993",
-                0.055,
+            u = 0.59 - 0.16 * j
+            outline(
+                d,
+                pt,
+                NAVY,
+                (u, 0.025 + j * 0.065),
+                (u + 0.21, 0.34, u - 0.11, 0.36, u + 0.05, 0.64),
+                (u + 0.12, 0.74, u + 0.09, 0.8, u - 0.028, 0.865),
+                (u + 0.08, 0.64, u - 0.12, 0.56, u - 0.057, 0.32),
+                (u, 0.20, u - 0.01, 0.17, u, 0.025 + j * 0.065),
             )
-        oval(0.344, 0.50, 0.061, "#ffd993")
+    elif paint == "shenzhen":
+        c = "#ffda94"
+        outline(
+            d,
+            pt,
+            c,
+            (0.38, 0.06),
+            (0.56, 0.20, 0.71, 0.03, 0.80, 0.17),
+            (0.90, 0.22),
+            (0.66, 0.23),
+            (0.55, 0.19, 0.53, 0.26, 0.73, 0.34),
+            (0.35, 0.48, 0.49, 0.96, 0.70, 0.75),
+            (0.89, 0.59, 0.68, 0.41, 0.50, 0.62),
+            (0.66, 0.56, 0.78, 0.66, 0.65, 0.67),
+            (0.49, 0.68, 0.52, 0.47, 0.84, 0.43),
+            (0.34, 0.22, 0.39, 0.32, 0.27, 0.34),
+            (0.28, 0.13, 0.60, 0.21, 0.38, 0.06),
+        )
+        for j in range(3):
+            outline(
+                d,
+                pt,
+                c,
+                (0.49 - j * 0.09, 0.42 + j * 0.10),
+                (0.26 - j * 0.07, 0.47 + j * 0.10, 0.19, 0.70, 0.01 + j * 0.07, 1),
+                (0.15 + j * 0.06, 0.88, 0.30, 0.61, 0.49 - j * 0.09, 0.42 + j * 0.10),
+            )
+    elif paint == "kunming":
+        for j in range(3):
+            y0 = 0.18 + j * 0.112
+            outline(
+                d,
+                pt,
+                "#ffd77e",
+                (0.03, y0),
+                (0.37, y0 + 0.18, 0.86, y0 - 0.05, 0.83, 0.71),
+                (0.82, 0.40, 0.20, y0 + 0.35, 0.03, y0),
+            )
+        outline(
+            d,
+            pt,
+            "#ffd77e",
+            (0.92, 0.19),
+            (0.54, 0.49, 1, 0.63, 0.60, 0.85),
+            (0.36, 0.96, 0.16, 0.77, 0.33, 0.65),
+            (0.51, 0.52, 0.70, 0.75, 0.43, 0.74),
+            (0.57, 0.92, 0.83, 0.62, 0.72, 0.44),
+            (0.68, 0.34, 0.76, 0.21, 0.92, 0.19),
+        )
     elif paint == "united":
         d.text((x, y), "CUA", BODY, font=font(max(8, int(w * 0.46)), "arialbi.ttf"), anchor="mm")
     elif paint == "fuzhou":
         oval(0.5, 0.5, 0.47, BODY)
-        d.text((x, y), "福", RED, font=font(max(8, int(h * 0.61)), "msyhbd.ttc"), anchor="mm")
+
+        def seal(u, v):
+            return x + (u - 0.5) * w, y + (v - 0.5) * h
+
+        outline(
+            d,
+            seal,
+            RED,
+            (0.21, 0.50),
+            (0.18, 0.12, 0.83, 0.13, 0.73, 0.46),
+            (0.69, 0.22, 0.31, 0.2, 0.29, 0.45),
+            (0.25, 0.65, 0.53, 0.62, 0.44, 0.43),
+            (0.55, 0.46, 0.43, 0.8, 0.26, 0.59),
+        )
+        for j in range(2):
+            d.arc(
+                [seal(0.31 + j * 0.10, 0.30 + j * 0.07), seal(0.81 - j * 0.03, 0.80 - j * 0.07)],
+                -50,
+                250,
+                RED,
+                max(1, int(w * 0.048)),
+            )
+        d.line(
+            [seal(0.55, 0.5), seal(0.72, 0.52), seal(0.65, 0.59), seal(0.57, 0.55)],
+            RED,
+            max(1, int(w * 0.04)),
+        )
     elif paint == "ruili":
-        for i in range(4):
-            poly([(0.07, 0.15 + i * 0.15), (0.92, 0.60), (0.47, 0.43 + i * 0.13)], RED)
+        for j in range(3):
+            outline(
+                d,
+                pt,
+                "#e5372c",
+                (0.02 + j * 0.06, 0.02 + j * 0.18),
+                (0.35, 0.32 + j * 0.10, 0.61, 0.60, 0.94 - j * 0.12, 0.58 + j * 0.063),
+                (0.73 - j * 0.14, 0.64 + j * 0.064),
+                (0.42, 0.46 + j * 0.10),
+            )
+        poly([(0.13, 0.97), (0.64, 0.79), (0.43, 0.98)], "#e5372c")
     elif paint == "hebei":
-        oval(0.5, 0.5, 0.405, "#12409e")
-        oval(0.42, 0.416, 0.285, RED)
+        oval(0.5, 0.5, 0.45, "#0751a3")
+        outline(
+            d,
+            pt,
+            RED,
+            (0.12, 0.74),
+            (-0.16, 0.24, 0.49, -0.20, 0.9, 0.21),
+            (0.7, 0.59, 0.12, 0.29, 0.12, 0.74),
+        )
+        outline(
+            d,
+            pt,
+            BODY,
+            (0.82, 0.24),
+            (0.73, 0.51, 0.2, 0.36, 0.19, 0.67),
+            (0.2, 0.99, 0.67, 0.89, 0.44, 0.7),
+            (0.46, 0.59, 0.67, 0.66, 0.82, 0.24),
+        )
         for j in range(3):
             curve(
-                [(0.29, 0.54 + 0.06 * j), (0.59, 0.66 + 0.1 * j), (0.87, 0.35 + 0.075 * j)],
+                [(0.36, 0.58 + j * 0.055), (0.63, 0.54 + j * 0.074), (0.77, 0.39 + j * 0.045)],
                 BODY,
-                0.062,
+                0.032,
             )
     elif paint == "airasia":
         d.text(
@@ -219,8 +298,11 @@ def tail(side, reg):
     )
     im = Image.new("RGB", (1024, 1024), bg)
     d = ImageDraw.Draw(im)
-    if p == "china":
-        ng = a["series"] in ("737-800", "737 MAX 8")
+    ng = a["series"] in ("737-800", "737 MAX 8")
+    project = fin_chart(side, ng)
+    if p in ("hainan", "suparna"):
+        hna(d, project)
+    elif p == "china":
         emblem(
             d,
             p,
@@ -231,23 +313,24 @@ def tail(side, reg):
             side,
         )
     elif p in ("emirates", "british"):
-        for i, c in enumerate(
-            (["#007944", BODY, "#111a21", RED] if p == "emirates" else [RED, BODY, NAVY, BODY, RED])
-        ):
-            for x in range(1024):
-                u = (x - 512) * side / 1024
-                t = round(96 + 195 * i - 580 * u - 87 * sin(u * 8))
-                d.line((x, t, x, t + 198), c)
+        flag(d, project, p == "emirates")
+    elif p == "airasia":
+        slope_text(im, project, "AirAsia", "arialbi.ttf", -side * 51, (702, 209))
+    elif p == "united":
+        slope_text(im, project, "CUA", "arialbd.ttf", -side * 46, (610, 245))
     else:
-        emblem(
-            d,
-            p,
-            512 - 53 * side if a["series"] not in ("737-800", "737 MAX 8") else 502,
-            520,
-            375 if a["series"] not in ("737-800", "737 MAX 8") else 435,
-            421,
-            side,
-        )
+        x, y = project(0.55 if p in ("shenzhen", "kunming", "fuzhou", "shandong") else 0.50, 0.575)
+        w, h = {
+            "shenzhen": (338, 443),
+            "kunming": (371, 419),
+            "shandong": (359, 432),
+            "hebei": (337, 413),
+            "fuzhou": (429, 507),
+            "ruili": (337, 462),
+            "eastern": (328, 441),
+            "malaysia": (367, 467),
+        }.get(p, (350, 413))
+        emblem(d, p, x, y, w, h, side)
     t = texture(im)
     t.setWrapU(t.WMClamp)
     t.setWrapV(t.WMClamp)
@@ -259,14 +342,16 @@ def tip(reg):
     p = a["paint"]
     bg = BODY if p in ("china", "eastern", "ruili", "malaysia", "emirates", "xiamen") else a["base"]
     im = Image.new("RGB", (256, 512), bg)
-    if p != "xiamen":
+    if p in ("hainan", "suparna"):
+        hna(ImageDraw.Draw(im), lambda u, v: (248 * u, 406 * v + 39))
+    elif p != "xiamen":
         emblem(ImageDraw.Draw(im), p, 126, 245, 152, 148, -1)
     return texture(im)
 
 
 def cowling_texture(reg):
     a = resolve(reg)
-    color = a["base"] if a["paint"] in ("airasia", "british", "ruili", "fuzhou") else BODY
+    color = a["base"] if a["paint"] in ("airasia", "british") else BODY
     return texture(Image.new("RGB", (4, 4), color))
 
 
@@ -359,21 +444,45 @@ def fuselage(s, reg):
     # UV u runs from nose to tail in aircraft coordinates, irrespective of side.
     for x in range(4096):
         t = 0.5 - s * (x - 2048) / 4095
-        if p in ("hainan", "suparna", "shenzhen", "kunming", "fuzhou"):
-            y = 454 - 39 * sin((t - 0.22) * 10)
-            thick = max(0, min(1, (t - 0.245) / 0.16))
-            if t > 0.245:
-                line(x, y, 35 * thick, root)
-                line(x, y + 35 * thick, 11 * thick, a["accent"])
-                line(x, y + 46 * thick, 13 * thick, root)
-            if t > 0.56:
-                q = (t - 0.56) / 0.44
-                y1 = y - 290 * q * q
-                line(x, y1, 770, root)
-                line(x, y1, 14, a["accent"])
-                line(x, y + 35, 13, a["accent"])
-                if q < 0.77:
-                    line(x, y + 61, 80 * q + 40, BODY)
+        if p in ("hainan", "suparna"):
+            # The gold lower ribbon meets the red belly. Its upper edge then
+            # sweeps into the cloud at the base of the fin, below the aft exit.
+            if t > 0.163:
+                q = max(0, min(1, (t - 0.163) / 0.24))
+                y = 385 + 221 * (1 - q) ** 3 + 9 * sin(t * 15)
+                ng = series in ("737-800", "737 MAX 8")
+                bend = 0.805 if ng else 0.839
+                aft = max(0, min(1, (t - 0.545) / (bend - 0.545)))
+                roof = y - 430 * aft**2.6
+                bottom = 413 + 970 * max(0, t - 0.36) ** 1.55
+                line(x, roof, (bottom - roof) * q + 3, root)
+                if t < 0.844:
+                    line(
+                        x, y + 32 * q + 1390 * max(0, t - 0.413) ** 1.95, (46 + 104 * aft) * q, SUN
+                    )
+                if 0.57 < t < bend + 0.036:
+                    line(x, y - 370 * aft**3, 45 * aft + 8, SUN)
+        elif p == "fuzhou":
+            if t > 0.17:
+                y = 405 + 45 * cos((t - 0.17) * 12)
+                line(x, y, 24, root)
+                if t > 0.42:
+                    for j in range(3):
+                        line(x, y + 35 + j * 23 + 335 * max(0, t - 0.48), 14, root)
+                if t > 0.66:
+                    line(x, y - 12300 * (t - 0.66) ** 2, 19600 * (t - 0.66) ** 2, root)
+        elif p in ("shenzhen", "kunming"):
+            if t > 0.42:
+                # Gold ribbons slope from the crown toward the aft belly.
+                edge = 205 + (t - 0.51) * 1750
+                if p == "kunming":
+                    edge = 305 + (t - 0.56) * 1180
+                if edge > 0:
+                    line(x, 0, edge, root)
+                    line(x, edge, 10, a["accent"])
+                    line(x, edge + 11, 22, root)
+                    line(x, edge + 34, 9, a["accent"])
+                    line(x, edge + 44, 19, root)
         elif p == "china":
             top = 331 if jumbo else 380 if series == "C919" else 375
             if series in ("737-800", "737 MAX 8"):
@@ -413,8 +522,11 @@ def fuselage(s, reg):
             if t > 0.694:
                 line(x, 0, 180 + 900 * (t - 0.69), RED)
         elif p == "hebei" and t > 0.49:
-            line(x, 227 + (t - 0.49) * 209, 37, root)
-            line(x, 258 + (t - 0.49) * 257, 97, NAVY)
+            y = 179 + 468 * (t - 0.49)
+            line(x, y, 18 + 86 * (t - 0.49), root)
+            line(x, y + 18 + 86 * (t - 0.49), max(0, 2600 * (t - 0.66)), NAVY)
+            if t > 0.70:
+                line(x, 0, max(0, 1600 * (t - 0.70)), root)
         elif p == "malaysia" and t > 0.35:
             y = 465 + 76 * cos(t * 13)
             for i in range(4):
@@ -483,6 +595,10 @@ def fuselage(s, reg):
         if series.startswith("787") and p == "xiamen":
             divider = 18.98 / length
             first, second = (divider + 0.070, 0.237) if s < 0 else (0.237, divider + 0.070)
+        if p in ("hainan", "suparna", "shenzhen", "kunming", "fuzhou", "ruili", "hebei"):
+            first, second = (0.338, 0.207) if s < 0 else (0.207, 0.338)
+            if wide:
+                first, second = (0.39, 0.221) if s < 0 else (0.221, 0.39)
         if p == "china" and series in ("A320neo", "A320", "C919"):
             first, second = (0.277, 0.475) if s < 0 else (0.475, 0.277)
         title(
@@ -508,7 +624,9 @@ def fuselage(s, reg):
             0.169,
         )
     title(
-        0.713
+        0.659
+        if p in ("hainan", "suparna")
+        else 0.713
         if double
         else 0.675
         if series == "737-700"
@@ -518,7 +636,7 @@ def fuselage(s, reg):
         315 if double else 256,
         a["registration"],
         32 if wide else 43,
-        BODY if p in ("airasia", "kunming", "shenzhen", "united", "hainan", "suparna") else INK,
+        BODY if p in ("airasia", "united", "shenzhen", "kunming", "fuzhou", "hebei") else INK,
         "arialbd.ttf",
         0.085,
     )

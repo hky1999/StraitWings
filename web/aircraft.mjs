@@ -48,9 +48,10 @@ export async function aircraft(scene, spec) {
   scene.add(model);
   // Parametric nacelles have separate fan and paint nodes. Keep the whole
   // assembly together during detachment, including the outboards of a quad.
-  const mounts = [];
+  const mounts = [], cases = [];
   model.traverse((n) => {
     if (n.userData.part === 'cowling') mounts.push(n);
+    if (n.userData.part === 'reverser assembly' && n.parent.userData.part !== 'CFM56-7B') cases.push(n);
   });
   for (const cowling of mounts) {
     const siblings = cowling.parent.children;
@@ -93,6 +94,12 @@ export async function aircraft(scene, spec) {
     for (const n of group) n.userData.station = new T.Box3().setFromObject(n).getCenter(new T.Vector3()).x;
     group.sort((a, b) => a.userData.station - b.userData.station);
   }
+  // The translating cases were fitted after the original Blender hierarchy.
+  for (const node of cases) {
+    const engine = engines.reduce((a,b) =>
+      Math.abs(a.userData.station-node.position.x) < Math.abs(b.userData.station-node.position.x) ? a : b);
+    engine.attach(node);
+  }
   const droop = new T.Quaternion();
   const temp = new T.Quaternion(),
     a = new T.Vector3(),
@@ -105,7 +112,7 @@ export async function aircraft(scene, spec) {
       const val =
         part === 'flight spoiler' || part === 'spoiler'
           ? Math.max(f.spoilers, clamp((f.aileron * Math.sign(node.position.x) - 0.13) * 0.77, 0, 1))
-          : f[drive];
+          : part === 'ground spoiler' && f.airborne ? 0 : (f[drive] ?? 0);
       let j = 1;
       while (j < curve.length - 1 && curve[j][0] < val) j++;
       const [x, l] = curve[j - 1],

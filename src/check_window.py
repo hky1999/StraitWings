@@ -1,12 +1,13 @@
 """Smoke test the real game window and its embedded routes without saving a selection."""
 
+import json
 import time
 
 from .flight import Controls
 from .hangar import DROP_TOP, ROW
 
 
-def verify(g):
+def verify(g, fly_routes=False):
     handle = g.win.getWindowHandle().getIntHandle()
 
     def until(check, what, limit=30):
@@ -18,6 +19,11 @@ def verify(g):
 
     print("Game window", handle, flush=True)
     g.snapshot("home-unified")
+    g.regional(True)
+    assert g.choosing_route and not g.routes.pending
+    g.hud.update(force=True)
+    g.snapshot("ai-destinations")
+    g.route_selected()
     g.hangar()
     screen = g.studio
     screen.snapshot("unified-list")
@@ -58,20 +64,35 @@ def verify(g):
     assert g.f is f and g.pause and g.jet.key == reg
     print("In-window hangar, filters, selection and cancel OK", reg, flush=True)
     g.home()
-    for pilot in (False, True):
-        g.routes.open(pilot, pilot)
+    if fly_routes:
+        g.change_aircraft("B-5487")
+        reg = g.jet.key
+    for destination in (None, "xiang", "kinmen"):
+        pilot = destination is not None
+        if pilot:
+            g.regional(True)
+            assert g.choosing_route
+            if fly_routes:
+                g.route_selected(destination)
+            else:
+                g.route_selected()
+                g.routes.destination = destination
+                g.routes.open(False, True)
+        else:
+            g.regional(False)
         until(
             lambda: (
                 g.routes.panel and g.routes.panel.view is not None and not g.routes.panel.pending
             ),
             "WebView2 initialization",
+            105 if fly_routes else 30,
         )
         view = g.routes.panel.view
 
         def evaluate(code, view=view):
             task = view.ExecuteScriptAsync(code)
             until(lambda: task.IsCompleted, "script")
-            return task.Result
+            return json.loads(task.Result) if task.Result.startswith('"') else task.Result
 
         until(
             lambda: (
@@ -87,14 +108,57 @@ def verify(g):
             evaluate(
                 'document.querySelector("iframe").contentDocument.getElementById("registration").textContent'
             )
-            == '"' + reg + '"'
+            == reg
         )
+        assert g.win.getWindowHandle().getIntHandle() == handle
+        if pilot:
+
+            def page(code, evaluate=evaluate):
+                return evaluate("document.querySelector('iframe').contentDocument." + code)
+
+            name = "厦门翔安" if destination == "xiang" else "金门尚义"
+            route = "翔安" if destination == "xiang" else "金门"
+            assert route in page("getElementById('routeTitle').textContent")
+            assert page("getElementById('tracker').hidden") == "false"
+            if fly_routes:
+                for _ in range(3):
+                    page("getElementById('pace').click()")
+
+                def ended(page=page):
+                    if page("getElementById('overlay').hidden") == "true":
+                        return False
+                    if page("getElementById('dialogTitle').textContent") == "飞行暂停":
+                        # A background test can lose focus. Use the actual resume
+                        # button, keeping the normal game's pause-on-blur policy.
+                        page("querySelector('#dialogButtons button').click()")
+                        return False
+                    return True
+
+                until(ended, name, 330)
+                result = page("getElementById('sheet').innerText")
+                print("Completed:", result, flush=True)
+                assert name + " · 航程完成" in result
+            else:
+                page("getElementById('auto').click()")
+                until(
+                    lambda page=page: "手动" in page("getElementById('crew').textContent"),
+                    "manual control",
+                )
+                page("getElementById('auto').click()")
+                until(
+                    lambda page=page: "规则" in page("getElementById('crew').textContent"), "resume"
+                )
         from Microsoft.Web.WebView2.Core import CoreWebView2CapturePreviewImageFormat
         from System.IO import File
 
         from .session import STATE
 
-        stream = File.Create(str(STATE / ("embedded-ai.png" if pilot else "embedded.png")))
+        shot_name = (
+            f"trial-{destination}.png"
+            if pilot and fly_routes
+            else ("embedded-ai.png" if pilot else "embedded.png")
+        )
+        stream = File.Create(str(STATE / shot_name))
         try:
             shot = view.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream)
             until(lambda shot=shot: shot.IsCompleted, "capture")
