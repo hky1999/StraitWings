@@ -3,6 +3,7 @@
 from panda3d.core import CardMaker, TransparencyAttrib
 from PIL import Image, ImageDraw
 
+from .fleet import FLEET
 from .flight import FLAPS, FT, KT
 from .mesh import font, texture
 
@@ -44,7 +45,8 @@ class Strip:
             self.tex.setRamImage(pic.tobytes("raw", "BGRA", 0, -1))
 
 
-def menu_image(h, device):
+def menu_image(h, device, reg):
+    spec = FLEET[reg]
     im = Image.new("RGBA", (2880, h))
     d = ImageDraw.Draw(im)
     for y in range(h):
@@ -55,8 +57,8 @@ def menu_image(h, device):
     mono(d, (238, 116), "S T R A I T   W I N G S", 34)
     label(d, (99, 249), "海峡之翼", 112)
     label(d, (110, 364), "海岬湾国际机场     /     跑道 05     /     晴", 36)
-    mono(d, (2772, 113), "B-5487", 62, WHITE, "rm")
-    mono(d, (2772, 190), "BOEING 737-85C    /    XIAMENAIR", 32, WHITE, "rm")
+    mono(d, (2772, 113), reg, 62, WHITE, "rm")
+    mono(d, (2772, 190), f"BOEING {spec['type']}    /    {spec['label']}", 32, WHITE, "rm")
     mono(d, (2772, 253), f"FLIGHT PREVIEW    {device} ", 29, ICE, "rm")
     y = h - 214
     d.rounded_rectangle((108, y - 65, 571, y + 65), 13, ICE)
@@ -65,7 +67,10 @@ def menu_image(h, device):
     d.rounded_rectangle((610, y - 65, 1058, y + 65), 13, (9, 27, 45, 152), MUTED, 2)
     label(d, (662, y), "五边进近", 46)
     mono(d, (996, y), "T", 36, ICE, "rm")
-    label(d, (2770, y), "拖动鼠标环视   ·   滚轮缩放   ·   C 检视机鼻", 34, WHITE, "rm")
+    d.rounded_rectangle((1097, y - 65, 1545, y + 65), 13, (9, 27, 45, 175), MUTED, 2)
+    label(d, (1149, y), "航模查看", 46)
+    mono(d, (1483, y), "L", 36, ICE, "rm")
+    label(d, (2770, y), "I   AI 起飞    ·    拖动环视    ·    滚轮缩放", 34, WHITE, "rm")
     label(d, (109, h - 71), "H   操作说明       F11   窗口切换       ESC   退出", 29, MUTED)
     mono(d, (2770, h - 71), "01    /    COASTAL TRAINING", 28, MUTED, "rm")
     return im
@@ -91,12 +96,20 @@ def guide(f):
     return "对正跑道 05    ·    保持 140 KT    ·    30 FT 拉平"
 
 
-def help_image(paused):
+def ribbon(text, color=WHITE):
+    im = Image.new("RGBA", (1330, 80))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((0, 0, 1329, 79), 18, DARK)
+    label(d, (665, 39), text, 32, color, "mm")
+    return im
+
+
+def help_image(paused, reg):
     im = Image.new("RGBA", (1250, 1052))
     d = ImageDraw.Draw(im)
     d.rounded_rectangle((0, 0, 1249, 1051), 26, (5, 21, 37, 244), outline=(103, 142, 157), width=2)
     label(d, (76, 96), "飞行暂停" if paused else "飞行操作", 55)
-    mono(d, (1172, 96), "B-5487   /   05", 31, ICE, "rm")
+    mono(d, (1172, 96), f"{reg}   /   05", 31, ICE, "rm")
     items = [
         ("W / S", "加油门 / 收油门"),
         ("↓ / ↑", "拉杆抬头 / 推杆低头"),
@@ -106,8 +119,8 @@ def help_image(paused):
         ("G    B    SPACE", "起落架     扰流板     机轮刹车"),
         ("C    1 – 6", "循环视角 / 直接选择     拖动环视"),
         ("R    T    M", "重新开始     进近     主菜单"),
-        ("P    F11    F12", "暂停     窗口模式     截图"),
-        ("H    ESC", "操作说明     返回 / 退出"),
+        ("I    L    F11", "AI 起飞     航模查看     全屏"),
+        ("H    ESC / P", "操作说明     暂停 / 继续"),
     ]
     for i, (key, desc) in enumerate(items):
         y = 206 + 80 * i
@@ -132,18 +145,21 @@ class HUD:
         w, h = g.win.getXSize(), g.win.getYSize()
         if not w or not h:
             return
-        self.root.setScale(w / 2880)
-        h = round(h * 2880 / w)
-        key = (g.menu, g.pause, g.help_open, g.coach.status, w, h, g.view)
+        scale = min(w / 2880, h / 1390)
+        self.width = w / scale
+        h = self.height = min(round(h / scale), 4800)
+        self.root.setScale(scale)
+        self.root.setX((w - 2880 * scale) / 2)
+        key = (g.menu, g.pause, g.help_open, g.coach.status, w, h, g.view, g.jet.reg)
         if self.cache != key or force:
             self.cache = key
             self.last = -1
             for el in [self.menu, self.top, self.bottom, self.note, self.help]:
                 el.node.hide()
             if g.menu:
-                self.menu.draw(menu_image(h, g.coach.status), 0, 0)
+                self.menu.draw(menu_image(h, g.coach.status, g.jet.reg), 0, 0)
             if g.pause or g.help_open:
-                self.help.draw(help_image(g.pause), 815, (h - 1052) // 2)
+                self.help.draw(help_image(g.pause, g.jet.reg), 815, (h - 1052) // 2)
                 self.help.node.setBin("fixed", 90)
         if g.menu or g.t - self.last < 1 / 15:
             return
@@ -152,7 +168,7 @@ class HUD:
         im = Image.new("RGBA", (2760, 85))
         d = ImageDraw.Draw(im)
         d.rounded_rectangle((0, 0, 611, 84), 10, DARK)
-        mono(d, (32, 42), "B-5487   /   RWY 05", 32)
+        mono(d, (32, 42), f"{g.jet.reg}   /   RWY 05", 32)
         label(d, (564, 42), NAMES[g.view], 30, ICE, "rm")
         d.rounded_rectangle((1144, 0, 1616, 84), 10, DARK)
         mono(d, (1380, 42), f"HDG {f.heading:03.0f}   {f.pitch:+.1f}°", 36, WHITE, "mm")
@@ -187,8 +203,14 @@ class HUD:
             mono(d, (x, 97), value, 51, ICE if i < 2 else WHITE)
         if g.view != 1:
             self.bottom.draw(im, 60, h - 191)
-        im = Image.new("RGBA", (1330, 80))
-        d = ImageDraw.Draw(im)
-        d.rounded_rectangle((0, 0, 1329, 79), 18, DARK)
-        label(d, (665, 39), guide(f), 32, ORANGE if f.end and not f.success else WHITE, "mm")
-        self.note.draw(im, 775, 155 if g.view in (1, 5) else h - 298)
+        im = ribbon(guide(f), ORANGE if f.end and not f.success else WHITE)
+        if g.pilot.status:
+            overlay = Image.new("RGBA", (1330, 154))
+            overlay.paste(im, (0, 0))
+            d = ImageDraw.Draw(overlay)
+            d.rounded_rectangle((0, 85, 1329, 153), 14, DARK)
+            label(d, (665, 119), g.pilot.status, 29, ICE, "mm")
+            im = overlay
+        self.note.draw(
+            im, 775, 155 if g.view in (1, 5) else h - 298 - (74 if g.pilot.status else 0)
+        )

@@ -1,0 +1,204 @@
+"""Optional Game2Player takeoff partner. Never call the local model on the game thread."""
+
+import base64
+import io
+import json
+from http.client import HTTPConnection
+from queue import SimpleQueue
+from threading import Thread
+from time import monotonic
+
+from .flight import FT, KT, Controls, clamp
+from .hud import guide, ribbon
+
+ALLOWED = {"roll": "W", "rotate": "ArrowDown", "gear": "G", "climb": "WAIT"}
+TTL = 8.0
+
+
+def decide(hint):
+    # Only the exact instruction ribbon is encoded, never the desktop or GPU frame.
+    from PIL import Image
+
+    im = Image.new("RGB", (720, 96), (85, 99, 111))
+    bar = ribbon(hint).resize((665, 40))
+    im.paste(bar, (27, 29), bar)
+    data = io.BytesIO()
+    im.save(data, "PNG")
+    uri = "data:image/png;base64," + base64.b64encode(data.getvalue()).decode("ascii")
+    schema = {
+        "type": "object",
+        "properties": {
+            "key": {"type": "string", "enum": ["W", "S", "ArrowDown", "ArrowUp", "G", "WAIT"]}
+        },
+        "required": ["key"],
+        "additionalProperties": False,
+    }
+    prompt = """Read the first keyboard symbol in the game's center instruction banner, BEFORE the bullet · . Output that key as a JSON object. This is a button matching task.
+按住 W means keep pressing W even at full throttle. Ignore the future reminder after the bullet (145 KT 抬轮).
+Only if the actual down arrow ↓ is shown as the first symbol, use ArrowDown. ↑ means ArrowUp.
+G means G. S means S. If no button is displayed (保持爬升 or 对正跑道), choose WAIT.
+Return one JSON object with the field key."""
+    body = {
+        "model": "game2player-4b",
+        "temperature": 0,
+        "seed": 5487,
+        "max_tokens": 32,
+        "stream": False,
+        "chat_template_kwargs": {"enable_thinking": False},
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "button", "strict": True, "schema": schema},
+        },
+        "messages": [
+            {"role": "system", "content": prompt},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": uri}},
+                    {"type": "text", "text": "Choose the next key for the frame."},
+                ],
+            },
+        ],
+    }
+    client = HTTPConnection("127.0.0.1", 18157, timeout=12)
+    try:
+        client.request(
+            "POST", "/v1/chat/completions", json.dumps(body), {"Content-Type": "application/json"}
+        )
+        response = client.getresponse()
+        if response.status != 200:
+            raise OSError(response.status)
+        result = json.loads(response.read(65536))
+        key = json.loads(result["choices"][0]["message"]["content"])["key"]
+        if key not in ALLOWED.values():
+            raise ValueError("unsupported control")
+        return key
+    finally:
+        client.close()
+
+
+def phase(f):
+    if f.airborne:
+        return "gear" if f.gear_down else "climb"
+    return "roll" if f.v * KT < 145 else "rotate"
+
+
+class Pilot:
+    def __init__(self, infer=decide, clock=monotonic):
+        self.infer = infer
+        self.clock = clock
+        self.generation = 0
+        self.pending = None
+        self.results = SimpleQueue()
+        self.observations = []
+        self.actions = []
+        self.stop()
+
+    def invalidate(self):
+        self.generation += 1
+        self.agreed = None
+        self.next = 0
+        self.stamp = self.clock()
+
+    def stop(self, message=""):
+        self.invalidate()
+        self.enabled = False
+        self.status = message
+        self.started = False
+        self.offline = False
+        self.last = ""
+
+    def toggle(self, f):
+        if self.enabled:
+            self.stop("已手动接管")
+        elif f.approach or f.end or f.success:
+            self.stop("AI 仅支持起飞至 500 FT    ·    当前为手动")
+        else:
+            self.stop()
+            self.enabled = True
+            self.started = f.v > 1 or f.lever > 0.05 or f.airborne
+            self.status = "AI 起飞    ·    正在读取提示"
+            self.observations.clear()
+            self.actions.clear()
+
+    def request(self, token, hint):
+        try:
+            key = self.infer(hint)
+        except Exception:
+            key = None
+        self.results.put((token, key))
+
+    def poll(self, f):
+        now = self.clock()
+        if not self.enabled:
+            if now - self.stamp > 4:
+                self.status = ""
+            return
+        if f.end or f.success:
+            self.stop("AI 起飞结束    ·    已交还操纵")
+            return
+        current = phase(f)
+        if not self.results.empty():
+            (gen, t0, part), key = self.results.get_nowait()
+            self.pending = None
+            age = now - t0
+            valid = gen == self.generation and age <= TTL and part == current
+            used = valid and key == ALLOWED[current] and (current != "roll" or not self.started)
+            self.observations.append((part, key, round(age, 2), used))
+            if valid:
+                self.offline = key is None
+                self.next = now + (8 if key is None else 1.3)
+                if used:
+                    self.agreed = current
+                    self.last = f"{key}  {age:.1f}s"
+                elif key:
+                    self.last = "指令不匹配"
+        if self.pending and now - self.pending[1] > TTL:
+            self.offline = True
+        if (
+            current in ("roll", "gear")
+            and (current != "roll" or not self.started)
+            and self.pending is None
+            and now >= self.next
+            and self.agreed != current
+        ):
+            self.pending = (self.generation, now, current)
+            Thread(target=self.request, args=(self.pending, guide(f)), daemon=True).start()
+        # Rotation takes less time than a model request. Use live telemetry for it.
+        if self.agreed == "roll" or now - self.stamp >= TTL or self.offline:
+            if not self.started:
+                self.actions.append(
+                    ("W", "model" if self.agreed == "roll" else "assist", round(f.v * KT, 1))
+                )
+            self.started = True
+        label = (
+            "模型离线或超时"
+            if self.offline
+            else (
+                f"模型读取中 {now - self.pending[1]:.1f}s"
+                if self.pending
+                else "模型 " + self.last
+                if self.last
+                else "实时控制"
+            )
+        )
+        self.status = (
+            f"AI 起飞   ·   {label}   ·   {'实时辅助' if self.started else '等待放行'}   ·   I 接管"
+        )
+
+    def control(self, f):
+        if f.end or f.success or not self.started:
+            return Controls()
+        if not f.airborne:
+            return Controls(throttle=1, stick=float(f.v * KT >= 145 and f.pitch < 10))
+        if f.gear_down and f.w > 0 and f.z > 1 and (self.agreed == "gear" or f.z * FT >= 145):
+            self.actions.append(
+                ("G", "model" if self.agreed == "gear" else "assist", round(f.z * FT, 1))
+            )
+            f.gear_down = False
+        target = clamp(10.5 + (8 - f.w) * 0.35, 6.5, 13)
+        return Controls(
+            throttle=1,
+            stick=clamp((target - f.pitch) * 0.105, -0.55, 0.75),
+            roll=clamp(-0.06 * f.bank, -0.35, 0.35),
+        )

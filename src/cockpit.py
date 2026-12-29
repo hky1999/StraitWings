@@ -98,7 +98,24 @@ class Cockpit:
         self.root = world.attachNewNode("flight deck")
         m = Mesh()
         # Local coordinate system relative to the pilot's eye.
-        m.box((0.24, 1.1, -0.52), (3.34, 0.36, 0.72), PANEL)
+        m.box((0.24, 1.1, -0.86), (3.34, 0.36, 1.4), PANEL)
+        m.box((0, 0.51, -0.99), (3.1, 0.96, 0.21), CHARCOAL)
+        m.box((0.1, 0.81, -0.72), (2.86, 0.12, 0.245), CHARCOAL)
+        for x in (-0.625, 0.791):
+            m.box((x, 0.81, -0.448), (0.145, 0.095, 0.31), CHARCOAL)
+            for j in range(6):
+                for i in (-1, 1):
+                    m.box((x + i * 0.03, 0.756, -0.31 - j * 0.046), (0.042, 0.016, 0.031), INK)
+                    m.box(
+                        (x + i * 0.03, 0.746, -0.307 - j * 0.046),
+                        (0.023, 0.002, 0.004),
+                        GREEN if j in [1, 3, 5] else GOLD,
+                    )
+        for x in (-0.94, -0.8):
+            for j in range(5):
+                m.box((x, 0.79, -0.32 - j * 0.055), (0.118, 0.045, 0.041), CHARCOAL)
+                m.box((x, 0.765, -0.32 - j * 0.055), (0.091, 0.014, 0.022), EDGE)
+                m.box((x, 0.755, -0.32 - j * 0.055), (0.065, 0.004, 0.005), WHITE)
         m.box((0.24, 0.94, -0.16), (3.48, 0.42, 0.07), CHARCOAL)
         m.box((0.24, 0.875, -0.213), (3.38, 0.095, 0.124), EDGE)
         m.box((0.14, 0.66, 0.56), (3.42, 1.02, 0.20), PANEL)
@@ -167,12 +184,95 @@ class Cockpit:
             m.box((0.14 * s, -0.02, 0.067), (0.019, 0.005, 0.008), (191, 67, 45))
         m.box((0, 0, 0), (0.085, 0.055, 0.075), INK)
         m.box((0, -0.029, 0), (0.063, 0.009, 0.053), EDGE)
+        for s in (-1, 1):
+            m.tube((s * 0.129, -0.003, 0.024), (s * 0.141, -0.013, 0.07), 0.018, CHARCOAL)
+            m.box((s * 0.141, -0.017, 0.082), (0.032, 0.029, 0.014), INK)
+        m.tube((0, 0, 0), (0, 0.077, 0), 0.037, CHARCOAL)
+        m.box((0, -0.036, 0), (0.058, 0.008, 0.051), CHARCOAL)
+        for k in range(5):
+            m.box((0, -0.041, 0.014 - k * 0.007), (0.045, 0.002, 0.002), WHITE if k else GOLD)
         m.finish(self.wheel, "control wheel")
+        self.column = self.root.attachNewNode("column")
+        self.column.setPos(-0.158, 0.628, -0.88)
+        m = Mesh()
+        m.tube((0, 0, 0), (0, 0, 0.391), 0.033, CHARCOAL, 24)
+        m.tube((0, 0, 0.265), (0, 0, 0.35), 0.035, EDGE, 24)
+        m.tube((0, 0, 0.345), (0, 0, 0.399), 0.042, INK, 24)
+        m.finish(self.column, "control column")
+        self.wheel.reparentTo(self.column)
+        self.wheel.setPos(0, -0.057, 0.393)
+        self.quadrant()
+
+    def quadrant(self):
+        # Curved pedestal with two numbered thrust handles, speed brake and flaps.
+        m = Mesh()
+        m.box((0.412, 0.563, -0.744), (0.371, 0.49, 0.334), PANEL)
+        m.box((0.412, 0.55, -0.591), (0.36, 0.398, 0.052), CHARCOAL)
+        for x in (0.288, 0.378, 0.445, 0.538):
+            m.box((x, 0.55, -0.562), (0.019, 0.332, 0.01), INK)
+            for i in range(9):
+                m.box(
+                    (x + 0.018, 0.41 + 0.035 * i, -0.559),
+                    (0.014 if i % 2 == 0 else 0.008, 0.004, 0.003),
+                    WHITE,
+                )
+        for s in (-1, 1):
+            x = 0.412 + s * 0.174
+            m.tube((x - 0.011, 0.563, -0.589), (x + 0.011, 0.563, -0.589), 0.122, INK, 40)
+            for j in range(26):
+                a = j * pi / 13
+                m.box(
+                    (x, 0.563 + 0.12 * cos(a), -0.589 + 0.12 * sin(a)),
+                    (0.025, 0.012, 0.012),
+                    WHITE if j in (4, 12) else CHARCOAL,
+                )
+        m.finish(self.root, "throttle pedestal")
+        self.handles = []
+        for j, x in enumerate((0.288, 0.378, 0.445, 0.538)):
+            pivot = self.root.attachNewNode(("speed brake", "thrust 1", "thrust 2", "flaps")[j])
+            self.handles.append(pivot)
+            pivot.setPos(x, 0.571, -0.628)
+            m = Mesh()
+            big = j in (1, 2)
+            h = 0.224 if big else 0.178
+            col = (232, 226, 205) if big or j == 3 else EDGE
+            m.box((0, 0, h * 0.5), (0.019, 0.024, h), (166, 174, 180))
+            m.box((0, -0.012, h * 0.56), (0.012, 0.005, h * 0.63), CHARCOAL)
+            if big:
+                m.box((0, 0.034, h - 0.032), (0.041, 0.07, 0.016), INK)
+                m.tube((-0.027, 0.064, h - 0.032), (0.027, 0.064, h - 0.032), 0.014, INK)
+                m.tube((-0.031, 0, h), (0.031, 0, h), 0.028, col, 22)
+                m.tube((-0.033, 0, h), (-0.031, 0, h), 0.018, CHARCOAL)
+                im = Image.new("RGB", (96, 74), col)
+                ImageDraw.Draw(im).text(
+                    (48, 36), str(j), INK, font=font(62, "arialbd.ttf"), anchor="mm"
+                )
+                tag = Mesh()
+                tag.face(
+                    [
+                        (-0.021, -0.029, h - 0.014),
+                        (0.021, -0.029, h - 0.014),
+                        (0.021, -0.029, h + 0.016),
+                        (-0.021, -0.029, h + 0.016),
+                    ],
+                    WHITE,
+                )
+                tag.finish(pivot, "lever number", texture(im))
+            else:
+                m.box((0, 0, h), (0.053, 0.034, 0.038), col)
+                m.box((0, -0.018, h), (0.029, 0.005, 0.006), INK)
+            m.finish(pivot, "grip and shaft")
 
     def update(self, f, t):
         self.root.setPos(*self.position(f))
         self.root.setHpr(-f.yaw, f.pitch, f.bank)
-        self.wheel.setPos(-0.085, 0.57 - 0.063 * f.elevator, -0.46)
+        self.column.setP(8 * f.elevator)
+        for node, angle in zip(
+            self.handles,
+            (-17 + 43 * f.spoilers, 18 - 44 * f.lever, 18 - 44 * f.lever, -18 + 43 * f.flaps / 40),
+            strict=True,
+        ):
+            node.setP(angle)
         self.wheel.setR(f.aileron * 72)
         if t - self.last > 1 / 16:
             self.display.setTexture(texture(readouts(f), False))

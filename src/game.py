@@ -1,4 +1,6 @@
 import argparse
+import subprocess
+import sys
 import time
 from datetime import datetime
 from math import cos, radians, sin
@@ -10,55 +12,31 @@ from panda3d.core import (
     Filename,
     KeyboardButton,
     Vec3,
-    WindowProperties,
-    loadPrcFileData,
 )
 
 from .airframe import Airframe
 from .airport import airport
 from .cockpit import Cockpit
+from .fleet import FLEET, selected
 from .flight import STEP, Controls, Flight
 from .hud import HUD
 from .light import Daylight
 from .mesh import ROOT
+from .pilot import Pilot
 from .predict import Coach
 from .sound import Sounds
+from .window import DesktopWindow
 
 
-class Game(ShowBase):
+class Game(DesktopWindow, ShowBase):
     def __init__(self, capture=False, device="NPU", size=None):
-        import ctypes
-
-        ctypes.windll.user32.SetProcessDPIAware()
-        sw, sh = (ctypes.windll.user32.GetSystemMetrics(i) for i in [0, 1])
-        self.native = (sw, sh)
-        if size:
-            sw, sh = map(int, size.split("x"))
-        self.fullscreen = size is None
+        self.configure("Strait Wings", size, capture)
         self.coach = Coach(device)
+        self.pilot = Pilot()
+        self.viewer = None
+        self.poll_plane = 0
+        self.capture = capture
         (ROOT / ".local").mkdir(exist_ok=True)
-        loadPrcFileData(
-            "",
-            f"""
-            window-title Strait Wings  |  B-5487
-            win-size {sw} {sh}
-            win-origin 0 0
-            undecorated {int(self.fullscreen)}
-            framebuffer-multisample false
-            multisamples 0
-            gl-version 3 3
-            textures-power-2 none
-            depth-bits 24
-            show-frame-rate-meter false
-            sync-video true
-            notify-level warning
-        """,
-        )
-        if capture:
-            loadPrcFileData(
-                "",
-                "window-type offscreen\naudio-library-name null\nsync-video false\nmultisamples 0\nframebuffer-multisample false",
-            )
         super().__init__()
         self.disableMouse()
         self.camLens.setNearFar(0.12, 74000)
@@ -66,7 +44,7 @@ class Game(ShowBase):
         self.world.hide(BitMask32.bit(2))
         self.lighting = Daylight(self)
         self.enable_samples()
-        self.jet = Airframe(self.render)
+        self.jet = Airframe(self.render, reg="B-5487" if capture else selected())
         airport(self.world)
         self.cockpit = Cockpit(self.world)
         self.f = Flight()
@@ -89,6 +67,10 @@ class Game(ShowBase):
         self.accept("m", self.home)
         self.accept("p", self.paused)
         self.accept("h", self.help_toggle)
+        self.accept("l", self.hangar)
+        self.accept("i", self.toggle_pilot)
+        for key in ("w", "s", "a", "d", "q", "e", "j", "k", "space", "arrow_up", "arrow_down"):
+            self.accept(key, self.takeover)
         self.accept("c", self.cycle)
         self.accept("g", self.gear)
         self.accept("b", self.speedbrake)
@@ -105,22 +87,6 @@ class Game(ShowBase):
         self.refresh(0)
         self.taskMgr.add(self.update, "simulation")
 
-    def enable_samples(self):
-        from direct.filter.FilterManager import FilterManager
-        from panda3d.core import AntialiasAttrib, FrameBufferProperties
-
-        self.filters = FilterManager(self.win, self.cam)
-        fb = FrameBufferProperties()
-        fb.setMultisamples(4)
-        fb.setDepthBits(24)
-        quad = self.filters.renderSceneInto(fbprops=fb)
-        self.samples = 0
-        if quad is not None:
-            quad.setColor(1, 1, 1, 1)
-            self.samples = self.filters.buffers[0].getFbProperties().getMultisamples()
-            self.render.setAntialias(AntialiasAttrib.MMultisample)
-            self.lighting.buffer.setSort(-2000)
-
     def mute(self):
         self.sound.muted = not self.sound.muted
 
@@ -134,11 +100,13 @@ class Game(ShowBase):
     def paused(self):
         self.hud.root.show()
         if not self.menu:
+            self.pilot.invalidate()
             self.pause = not self.pause
             self.help_open = False
 
     def help_toggle(self):
         self.hud.root.show()
+        self.pilot.invalidate()
         self.help_open = not self.help_open
 
     def escape(self):
@@ -146,8 +114,6 @@ class Game(ShowBase):
             self.help_open = False
         elif self.menu:
             self.userExit()
-        elif self.pause:
-            self.home()
         else:
             self.paused()
 
@@ -157,6 +123,7 @@ class Game(ShowBase):
 
     def reset(self, approach=False):
         self.hud.root.show()
+        self.pilot.stop()
         self.f = Flight.inbound() if approach else Flight()
         self.menu = self.pause = self.help_open = False
         self.view = 0
@@ -178,29 +145,40 @@ class Game(ShowBase):
         self.select(5 if self.menu else (self.view + 1) % 6)
 
     def gear(self):
+        self.takeover()
         if self.f.airborne and not self.f.end and not self.pause and not self.help_open:
             self.f.gear_down = not self.f.gear_down
 
     def speedbrake(self):
+        self.takeover()
         if not self.pause and not self.help_open and not self.f.end:
             self.f.speedbrake = not self.f.speedbrake
 
     def flap(self, inc):
+        self.takeover()
         if not self.pause and not self.help_open and not self.f.end:
             self.f.select_flap(inc)
 
-    def resize(self):
-        self.fullscreen = not self.fullscreen
-        props = WindowProperties()
-        w, h = self.native
-        if self.fullscreen:
-            props.setOrigin(0, 0)
-            props.setSize(w, h)
-        else:
-            props.setSize(int(w * 0.8), int(h * 0.8))
-            props.setOrigin(int(w * 0.1), int(h * 0.075))
-        props.setUndecorated(self.fullscreen)
-        self.win.requestProperties(props)
+    def hangar(self):
+        if self.viewer is None or self.viewer.poll() is not None:
+            self.viewer = subprocess.Popen(
+                [sys.executable, "-m", "src.hangar"],
+                cwd=ROOT,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+        if not self.menu and not self.pause:
+            self.paused()
+
+    def toggle_pilot(self):
+        if self.menu:
+            self.start()
+        if not (self.pause or self.help_open or self.f.end):
+            self.hud.root.show()
+            self.pilot.toggle(self.f)
+
+    def takeover(self):
+        if self.pilot.enabled and not (self.pause or self.help_open):
+            self.pilot.stop("已手动接管")
 
     def screen(self):
         self.win.saveScreenshot(
@@ -213,10 +191,12 @@ class Game(ShowBase):
         if not self.mouseWatcherNode.hasMouse():
             return
         p = self.mouseWatcherNode.getMouse()
-        h = self.win.getYSize() * 2880 / self.win.getXSize()
-        x, y = (p.x + 1) * 1440, (1 - p.y) * h / 2
+        h = self.hud.height
+        x, y = 1440 + p.x * self.hud.width / 2, (1 - p.y) * h / 2
         if self.help_open:
             self.help_open = False
+        elif self.menu and h - 279 <= y <= h - 149 and 1097 <= x <= 1545:
+            self.hangar()
         elif self.menu and h - 279 <= y <= h - 149 and (108 <= x <= 571 or 610 <= x <= 1058):
             self.reset(x >= 610)
         else:
@@ -230,10 +210,29 @@ class Game(ShowBase):
             self.view = 4
         self.orbit[2] = min(150, max(23, self.orbit[2] * k))
 
+    def destroy(self):
+        self.taskMgr.remove("simulation")
+        super().destroy()
+
     def update(self, task):
         dt = min(ClockObject.getGlobalClock().getDt(), 0.10)
+        if not self.capture and self.win.getProperties().getMinimized():
+            if not self.menu and not self.pause:
+                self.paused()
+                self.sound.update(self.f, self.view == 1, True)
+            time.sleep(0.04)
+            return task.cont
+        if not self.capture and self.t >= self.poll_plane:
+            self.poll_plane = self.t + 0.5
+            reg = selected()
+            if reg != self.jet.reg:
+                if FLEET[reg]["mesh"] != FLEET[self.jet.reg]["mesh"]:
+                    self.jet.root.removeNode()
+                    self.jet = Airframe(self.render, reg=reg)
+                else:
+                    self.jet.paint(reg)
         mw = self.mouseWatcherNode
-        if self.drag and mw.hasMouse():
+        if self.drag and mw and mw.hasMouse():
             p = mw.getMouse()
             dx, dy = p.x - self.drag[0], p.y - self.drag[1]
             if not self.menu:
@@ -244,20 +243,27 @@ class Game(ShowBase):
         if not (self.menu or self.pause or self.help_open or self.f.end):
 
             def down(k):
-                return int(mw.isButtonDown(KeyboardButton.asciiKey(k)))
+                return int(bool(mw) and mw.isButtonDown(KeyboardButton.asciiKey(k)))
 
             kb = KeyboardButton
-            controls = Controls(
-                int(mw.isButtonDown(kb.down())) - int(mw.isButtonDown(kb.up())),
-                down("d") - down("a"),
-                down("e") - down("q"),
-                down("w") - down("s"),
-                down("k") - down("j"),
-                mw.isButtonDown(kb.space()),
+            controls = (
+                Controls(
+                    int(mw.isButtonDown(kb.down())) - int(mw.isButtonDown(kb.up())),
+                    down("d") - down("a"),
+                    down("e") - down("q"),
+                    down("w") - down("s"),
+                    down("k") - down("j"),
+                    mw.isButtonDown(kb.space()),
+                )
+                if mw
+                else Controls()
             )
+            if any(vars(controls).values()):
+                self.takeover()
+            self.pilot.poll(self.f)
             self.acc += dt
             while self.acc >= STEP:
-                self.f.step(controls)
+                self.f.step(self.pilot.control(self.f) if self.pilot.enabled else controls)
                 self.acc -= STEP
         self.refresh(dt)
         return task.cont
@@ -267,7 +273,7 @@ class Game(ShowBase):
         self.t += dt
         if not self.pause and not self.help_open:
             self.coach.update(f, self.t)
-        self.jet.update(f, 0 if self.pause else dt)
+        self.jet.update(f, 0 if self.pause or self.help_open else dt)
         self.jet.root.show(BitMask32.bit(1))
         self.cockpit.root.hide()
         pos = Vec3(f.x, f.y, f.z)
@@ -283,7 +289,7 @@ class Game(ShowBase):
             p.z = max(1.1, p.z)
             cam.setPos(p)
             cam.lookAt(point(*target))
-            self.camLens.setFov(fov)
+            self.field(fov)
 
         if self.menu or self.view == 4:
             a, b, r = self.orbit
@@ -301,19 +307,19 @@ class Game(ShowBase):
             self.cockpit.update(f, self.t)
             cam.setPos(*self.cockpit.position(f))
             cam.setQuat(self.cockpit.root.getQuat())
-            cam.setP(cam, -8)
-            self.camLens.setFov(87)
+            cam.setP(cam, -15)
+            self.field(96)
         elif self.view == 2:
             cam.setPos(self.jet.root, 2.05, -6.1, 3.95)
             cam.lookAt(self.jet.root, 10.5, -1.6, 2.45)
-            self.camLens.setFov(78)
+            self.field(78)
         elif self.view == 3:
             frame((-33, -41, 15), (0, -2, 5), 54)
         elif self.view == 5:
             p = self.jet.root.getMat(self.render)
             cam.setPos(p.xformPoint(Vec3(12, 26, 4.43)))
             cam.lookAt(p.xformPoint(Vec3(0, 14, 2.2)))
-            self.camLens.setFov(43)
+            self.field(43)
         self.lighting.update(self.jet.root.getPos() + Vec3(0, 0, 4), cam.getPos(), self.t)
         self.sound.update(
             f, self.view == 1, self.pause or self.menu or self.help_open or bool(f.end)
@@ -330,8 +336,13 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--capture", action="store_true")
     p.add_argument("--size", help="width x height, e.g. 1920x1080")
+    p.add_argument("--hangar", action="store_true")
     p.add_argument("--cpu", action="store_true")
     args = p.parse_args()
+    if args.hangar:
+        from .hangar import main as show
+
+        return show(args.capture, args.size)
     game = Game(args.capture, "CPU" if args.cpu else "NPU", args.size)
     print(
         game.win.getGsg().getDriverRenderer(),
@@ -366,6 +377,28 @@ def main():
                 game.view = i
                 game.refresh(0.1)
                 game.snapshot(name)
+            game.f.y = 605
+            game.f.z = 240
+            game.f.v = 101
+            game.f.w = 9.4
+            game.f.pitch = 8.9
+            game.f.lever = game.f.power = 0.82
+            game.f.gear = 0
+            game.f.gear_down = False
+            game.f.flaps = 5
+            game.f.flap_index = 3
+            game.f.approach = False
+            game.f.success = True
+            game.view = 4
+            game.orbit = [75, 24, 57]
+            game.coach.reset()
+            for _ in range(30):
+                game.refresh(0.05)
+                if game.coach.result is not None:
+                    break
+                time.sleep(0.004)
+            game.hud.update(force=True)
+            game.snapshot("apron")
             game.destroy()
         else:
             game.run()

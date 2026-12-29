@@ -1,6 +1,7 @@
 #version 330
 uniform sampler2D p3d_Texture0;
 uniform sampler2D shade;
+uniform sampler2D siteShade;
 uniform sampler2D randomMap;
 uniform vec3 eye;
 uniform vec3 plane;
@@ -45,18 +46,43 @@ float shadow(vec3 n){
     }
     return (s/9.)*(1.-smoothstep(32.,66.,length(d)));
 }
+float stripe(float x, float period, float width) {
+    float fw=max(fwidth(x),.0001);
+    float d=abs(mod(x+period*.5,period)-period*.5);
+    return (1.-smoothstep(width-fw*.5,width+fw*.5,d))*min(1.,width*2./fw)*(1.-smoothstep(.35,1.,fw/period));
+}
+vec3 studio(vec3 v) {
+    vec3 c=mix(vec3(.055,.11,.165),vec3(.31,.415,.505),smoothstep(-.23,.38,-v.z));
+    if(v.z<-.0001 && eye.z>0.) {
+        vec2 p=eye.xy+v.xy*(-eye.z/v.z);
+        vec2 q=p/vec2(5.,16.);
+        float s=.34*exp(-dot(q,q))+.145*exp(-.022*p.x*p.x-.22*p.y*p.y);
+        for(int i=-1;i<=1;i++) {
+            vec2 g=p-vec2(float(i)*2.86,i==0?15.645:-.025);
+            s+=.49*exp(-1.5*dot(g,g));
+        }
+        float grid=max(stripe(p.x,5.,.011),stripe(p.y,5.,.011));
+        c=c*(1.-s)+vec3(.043,.058,.07)*grid*exp(-length(p)*.025);
+    }
+    return c;
+}
 void main(){
+    // 24-bit linear perspective depth loses centimetres at runway distances.
+    // This only runs on the perspective pass, never on the sun's depth map.
+    gl_FragDepth=log2(1.+1./gl_FragCoord.w)/log2(74001.);
     vec3 v=normalize(world-eye);
     float dist=distance(eye,world);
+    if(kind==8.){frag=vec4(studio(v),1.);return;}
     if(kind==1.) {frag=vec4(sky(v),1.);return;}
     vec3 a=tint*texture(p3d_Texture0,uv).rgb;
     if(kind==6.) {frag=vec4(a,1.);return;}
     vec3 n=normalize(normal);
     if(dot(n,v)>0.)n=-n;
     if(kind==7.){
-        float ref=reflect(v,n).z;
-        vec3 glass=mix(vec3(.032,.068,.101),vec3(.18,.295,.38),smoothstep(-.25,1.,ref));
-        frag=vec4(glass+.055*noiseAt(world.xy*4.),1.);
+        vec3 r=reflect(v,n);
+        float fres=pow(1.-abs(dot(n,v)),3.);
+        vec3 glass=mix(vec3(.024,.06,.095),vec3(.14,.23,.285),smoothstep(-.35,1.,r.z));
+        frag=vec4(glass+(.088+fres*.21)*sky(r)+.035*smoothstep(.28,.56,r.z),1.);
         return;
     }
     float spec=.18;
@@ -65,16 +91,36 @@ void main(){
         float m=noiseAt(p*.22)+noiseAt(p*3.)+.6*noiseAt(p*31.)-1.3;
         if(kind==2.) {
             a*=.92+.126*m+.06*noiseAt(vec2(p.x*2.,p.y*.014));
-            a*=1.-.09*float(fract(p.x/5.)<.004 || fract(p.y/6.)<.003);
+            a*=1.-.155*max(stripe(p.x,5.,.016),stripe(p.y,6.,.016));
+            a*=.95+.095*noiseAt(p*vec2(1.75,.16))+.03*noiseAt(p*vec2(.033,.014));
             if(abs(p.x)<21.7 && p.y>0. && p.y<3200.) {
                 float y=min(p.y,3200.-p.y);
                 a*=1.-.38*smoothstep(120.,340.,y)*(1.-smoothstep(400.,1100.,y))*
                     (1.-smoothstep(1.,6.,abs(abs(p.x)-2.85)))*noiseAt(p*vec2(9.,.02));
             }
         } else {
-            a*=.86+.23*m+.31*noiseAt(p*.025)+.075*step(12.,mod(p.x,24.));
+            float mottle=fbm(p*vec2(.013,.008));
+            float cut=stripe(p.x+p.y*.053,25.,6.);
+            a=mix(a,vec3(.54,.525,.238),smoothstep(.43,.82,mottle)*.66);
+            a*=.76+.21*m+.32*noiseAt(p*.025)+.065*cut+.08*noiseAt(p*vec2(.4,.042));
+            if(p.x< -620.){
+                float plot=stripe(p.x+16.+77.5,155.,51.)*stripe(p.y+79.5,159.,50.);
+                a=mix(a,vec3(.436,.447,.432),plot*.79);
+                float walk=max(stripe(p.x+16.,155.,12.),stripe(p.y,159.,11.));
+                a=mix(a,vec3(.58,.56,.52),walk);
+                float sx=stripe(p.x+16.,155.,9.);
+                float sy=stripe(p.y,159.,8.);
+                a=mix(a,vec3(.315,.34,.365),max(sx,sy));
+                a=mix(a,vec3(.74,.68,.54),.71*max(stripe(p.x+16.,155.,.16),stripe(p.y,159.,.16)));
+            }
         }
+        a*=texture(siteShade,(p+vec2(2400.,2212.))/vec2(3072.,6912.)).r;
         spec=.04;
+    }
+    if(kind==9. && abs(n.z)<.4) {
+        float x=(abs(n.x)>.5 ? world.y : world.x);
+        float panes=stripe(x,4.1,1.51)*stripe(world.z+1.,3.95,1.24);
+        a=mix(a,vec3(.22,.36,.456)+noiseAt(world.xy*.087)*.116,panes*.88);
     }
     vec3 h=normalize(sun-v);
     float ndl=max(dot(n,sun),0.);
@@ -86,7 +132,10 @@ void main(){
     if(kind==4.) {
         vec2 p=world.xy*.07;
         float r=fbm(p*vec2(1.,4.)+vec2(0.,seconds*.52));
-        result=mix(vec3(.015,.36,.51),vec3(.27,.67,.73),r);
+        float coast=length(max(abs(world.xy-vec2(-265.,1580.))-vec2(870.,1990.),0.));
+        result=mix(vec3(.022,.275,.411),vec3(.24,.57,.64),r);
+        result+=vec3(.026,.135,.088)*exp(-coast*.003);
+        result+=vec3(.061,.078,.084)*(fbm(p*vec2(7.,38.)+vec2(0.,seconds*.26))-.42);
         result+=pow(max(0.,dot(reflect(v,normalize(vec3(.04,r*.44-.22,1.))),sun)),270.)*vec3(1.,.8,.5);
     }
     if(kind==5.)result=1.38*a;
