@@ -47,9 +47,7 @@ export function leg(id) {
     remaining: Math.hypot(gate.x, gate.s - 2400) + 8800,
     model: null,
     log: [],
-    lock: false,
     used: 0,
-    clock: 0,
     scale: 1,
   };
 }

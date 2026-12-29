@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newFlight, step, STEP } from '../web/flight.mjs';
@@ -74,4 +75,19 @@ test('Landing on another runway is not a completed route', () => {
   step(f);
   assert(!f.success);
   assert.match(f.finished, /备降/);
+});
+test('Every registered airframe completes both routes on its own handling profile', () => {
+  const fleet = JSON.parse(
+    readFileSync(new URL('../web/assets/fleet/catalog.json', import.meta.url), 'utf8'),
+  );
+  assert(Object.keys(fleet).length >= 80);
+  for (const [registration, spec] of Object.entries(fleet)) {
+    for (const route of ['xiang', 'kinmen']) {
+      try {
+        simulate(route, 'off', spec);
+      } catch (err) {
+        throw new Error(registration + ' / ' + route + ' / ' + err.message, { cause: err });
+      }
+    }
+  }
 });
