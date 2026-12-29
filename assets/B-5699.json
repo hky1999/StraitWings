@@ -1,0 +1,22 @@
+{
+  "registration": "B-5699",
+  "type": "737-81B",
+  "series": "737-800",
+  "msn": 38935,
+  "operator": "中国南方航空",
+  "length": 39.47,
+  "span": 35.79,
+  "height": 12.55,
+  "engines": "CFM56-7B",
+  "reference": "B-5699.jpg",
+  "sha256": "79dc00949dd88dcb0fb53e83ab40202507c76b6f5e926ba0a4c72d5d26bc187d",
+  "sample_pixels": {
+    "tail": [453, 394],
+    "navy": [1291, 481],
+    "flower": [417, 362]
+  },
+  "sources": [
+    "https://www.jetphotos.com/photo/11251197",
+    "https://www.boeing.com/commercial/737ng"
+  ]
+}

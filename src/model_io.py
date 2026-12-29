@@ -23,9 +23,9 @@ def walk(root):
     return records
 
 
-def apply_blender(root):
+def apply_blender(root, model=MODEL):
     records = walk(root)
-    with np.load(MODEL, allow_pickle=False) as pack:
+    with np.load(model, allow_pickle=False) as pack:
         meta = json.loads(pack["manifest"].item())
         if meta["tree"] != [[p.getName(), k] for p, k in records]:
             raise ValueError("Rebuild B-5487.mesh.npz after changing the rig")

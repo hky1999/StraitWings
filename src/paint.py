@@ -1,10 +1,12 @@
 """Procedural UV layouts. Colours measured from the user's B-5487 side reference."""
 
 import json
+from functools import lru_cache
 from math import cos, pi
 
 from PIL import Image, ImageDraw
 
+from .fleet import DEFAULT, FLEET
 from .mesh import ROOT, font, texture
 
 SPEC = json.loads((ROOT / "assets/B-5487.json").read_text(encoding="utf-8-sig"))
@@ -49,7 +51,87 @@ def egret(d, x, y, width, height, color, side):
     d.polygon([(x + width * (a - 0.5) * side, y + height * (b - 0.5)) for a, b in points], color)
 
 
-def body_texture(side):
+CZ = {k: tuple(v) for k, v in json.loads((ROOT / "assets/B-5699.colors.json").read_text()).items()}
+
+
+def kapok(d, x, y, w, h):
+    # Outline and inner petals of the cotton-tree flower.
+    gold = (255, 231, 167)
+    red = CZ["flower"]
+
+    def pt(u, v):
+        return x + w * u, y + h * v
+
+    for s in (-1, 1):
+        shape = [
+            (0, 0.51),
+            (0.13, 0.48),
+            (0.22, 0.39),
+            (0.245, 0.27),
+            (0.25, -0.08),
+            (0.30, -0.16),
+            (0.32, -0.07),
+            (0.385, -0.015),
+            (0.46, -0.05),
+            (0.49, -0.15),
+            (0.47, -0.24),
+            (0.405, -0.31),
+            (0.29, -0.345),
+            (0.16, -0.335),
+            (0.09, -0.36),
+            (0, -0.367),
+        ]
+        outline = [pt(s * u, v) for u, v in shape]
+        d.polygon(outline, red)
+        d.line(outline, gold, round(0.038 * w), joint="curve")
+        for a in (0.06, 0.16):
+            d.line(
+                [
+                    pt(s * u, v)
+                    for u, v in [(a, 0.23), (a, -0.14), (a + 0.035, -0.25), (a + 0.14, -0.33)]
+                ],
+                gold,
+                int(0.028 * w),
+                joint="curve",
+            )
+        d.line(
+            [
+                pt(s * u, v)
+                for u, v in [(0, 0.18), (0.06, 0.23), (0.12, 0.31), (0.17, 0.23), (0.23, 0.2)]
+            ],
+            gold,
+            int(0.025 * w),
+        )
+    for i in (-1, 0, 1):
+        u = i * 0.135
+        v = -0.44 + 0.045 * abs(i)
+        d.ellipse(
+            [pt(u - 0.055, v - 0.075), pt(u + 0.055, v + 0.075)], red, gold, max(1, int(0.023 * w))
+        )
+
+
+@lru_cache(None)
+def door_texture(reg=DEFAULT):
+    cz = FLEET[reg]["paint"] == "southern"
+    im = Image.new("RGB", (256, 64), BODY if cz else BLUE)
+    ImageDraw.Draw(im).text(
+        (128, 32), reg[-3:] if cz else reg[2:], INK if cz else BODY, font=font(44), anchor="mm"
+    )
+    return texture(im)
+
+
+@lru_cache(None)
+def winglet_texture(reg=DEFAULT):
+    cz = FLEET[reg]["paint"] == "southern"
+    im = Image.new("RGB", (256, 512), CZ["tail"] if cz else BODY)
+    if cz:
+        kapok(ImageDraw.Draw(im), 126, 263, 151, 144)
+    return texture(im)
+
+
+@lru_cache(None)
+def body_texture(side, reg=DEFAULT):
+    cz = FLEET[reg]["paint"] == "southern"
     im = Image.new("RGB", (4096, 640), BODY)
     d = ImageDraw.Draw(im)
 
@@ -65,8 +147,25 @@ def body_texture(side):
     # The wave rises towards the aft cabin and narrows below the flight deck.
     for i in range(4096):
         y = side * (i - 2048) * HALF / 2048
+        if cz:
+            # Narrow the bands around the radome and stagger the aft ends.
+            k = 1 + max(0.0, y - 15) ** 2 * 0.046
+            for lo, hi, start, color in [
+                (319, 339, -11.9, CZ["tail"]),
+                (339, 346, -11.9, (255, 174, 35)),
+                (346, 390, -10.9, CZ["navy"]),
+                (390, 396, -9.7, (255, 174, 35)),
+                (396, 415, -9.7, CZ["tail"]),
+            ]:
+                if y > start:
+                    d.line((i, 320 + (lo - 320) * k, i, 320 + (hi - 320) * k), color)
+            continue
         wave = 0.5 + 0.5 * cos((y + 4) * pi / 20)
         line = 442 - int(85 * wave)
+        # Reduce the colour wedge where the two UV charts meet at the radome tip.
+        if y > HALF - 2.1:
+            t = (HALF - y) / 2.1
+            line = round(351 + (line - 351) * t * (2 - t))
         stripe = int(12 + 35 * (1 - wave))
         d.line((i, line, i, 639), PAINT["belly"])
         d.line((i, line - 2, i, line + stripe), PAINT["turquoise"] if y > 1 else BLUE)
@@ -85,7 +184,7 @@ def body_texture(side):
         rect(y, 0.32, 27, 41, INK, (135, 142, 161), 9)
         rect(y, 0.64, 22, 5, (175, 78, 65))
     for y in (-12.36, 14.75):
-        rect(y, 0.12, 83, 209, BODY, (171, 177, 187), 17, 3)
+        rect(y, 0.12, 83, 209, None if cz else BODY, (171, 177, 187), 17, 3)
         rect(y, 0.45, 17, 17, INK, r=8)
         rect(y, 0.24, 43, 6, (90, 103, 119), r=2)
         rect(y, 0.30, 16, 4, (180, 48, 49))
@@ -95,27 +194,48 @@ def body_texture(side):
     if side > 0:
         for y in (-8.6, 9.5):
             rect(y, -1.18, 156, 119, None, (116, 154, 195), 11)
-    d.text(xy(-10.18, 1.02), SPEC["registration"], INK, font=font(42, "ariali.ttf"), anchor="mm")
-    d.text(
-        xy(-14.41, 0.23), "BOEING 737-800", PAINT["navy"], font=font(16, "arialbi.ttf"), anchor="mm"
-    )
-    egret(d, *xy(12.17, 1.13), 174, 78, BLUE, side)
-    label = "XIAMENAIR"
-    d.text(
-        xy(5.54 if side > 0 else 7.93, 1.12),
-        label,
-        (14, 50, 135),
-        font=font(79, "ariali.ttf"),
-        anchor="mm",
-        stroke_width=1,
-    )
-    d.text(
-        xy(9.35 if side > 0 else 3.85, 1.12),
-        "空 航 门 厦" if side > 0 else SPEC["operator"],
-        (19, 49, 120),
-        font=font(59, "msyh.ttc"),
-        anchor="mm",
-    )
+    d.text(xy(-10.18, 1.02), reg, INK, font=font(42, "ariali.ttf"), anchor="mm")
+    if cz:
+        d.text(xy(-8.85, -0.46), "BOEING 737-800", BODY, font=font(19, "arialbi.ttf"), anchor="mm")
+        d.text(
+            xy(4.4 if side > 0 else 9.4, 1.09),
+            "CHINA SOUTHERN",
+            INK,
+            font=font(58, "timesbd.ttf"),
+            anchor="mm",
+        )
+        d.text(
+            xy(10 if side > 0 else 4.2, 1.1),
+            "空 航 方 南 国 中" if side > 0 else "中 国 南 方 航 空",
+            INK,
+            font=font(65, "msyh.ttc"),
+            anchor="mm",
+        )
+    else:
+        d.text(
+            xy(-14.41, 0.23),
+            "BOEING 737-800",
+            PAINT["navy"],
+            font=font(16, "arialbi.ttf"),
+            anchor="mm",
+        )
+        egret(d, *xy(12.17, 1.13), 174, 78, BLUE, side)
+        label = "XIAMENAIR"
+        d.text(
+            xy(5.54 if side > 0 else 7.93, 1.12),
+            label,
+            (14, 50, 135),
+            font=font(79, "ariali.ttf"),
+            anchor="mm",
+            stroke_width=1,
+        )
+        d.text(
+            xy(9.35 if side > 0 else 3.85, 1.12),
+            "空 航 门 厦" if side > 0 else SPEC["operator"],
+            (19, 49, 120),
+            font=font(59, "msyh.ttc"),
+            anchor="mm",
+        )
     for y in (13.1, -12.9, 1.5):
         rect(y, -0.19, 9, 12, (76, 92, 116), r=3)
     tex = texture(im)
@@ -124,7 +244,12 @@ def body_texture(side):
     return tex
 
 
-def tail_texture(side):
+@lru_cache(None)
+def tail_texture(side, reg=DEFAULT):
+    if FLEET[reg]["paint"] == "southern":
+        im = Image.new("RGB", (1024, 1024), CZ["tail"])
+        kapok(ImageDraw.Draw(im), 511, 576, 298, 371)
+        return texture(im)
     im = Image.new("RGB", (1024, 1024), BLUE)
     d = ImageDraw.Draw(im)
     egret(d, 511, 530, 381, 191, BODY, side)

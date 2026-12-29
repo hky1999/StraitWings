@@ -1,0 +1,4 @@
+{
+  "B-5487": {"paint": "xiamen", "label": "XIAMENAIR", "mesh": "B-5487.mesh.npz"},
+  "B-5699": {"paint": "southern", "label": "CHINA SOUTHERN", "mesh": "B-5487.mesh.npz"}
+}

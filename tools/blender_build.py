@@ -56,7 +56,26 @@ def build_source(i, entry, objs):
         uv = np.asarray(entry["uv"], "f")[ids]
         mesh.uv_layers.active.data.foreach_set("uv", uv.ravel())
         mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), bool))
-        mesh.normals_split_custom_set_from_vertices(entry["normals"])
+        normals = entry["normals"]
+        if name == "pressure hull":
+            # Average across coincident UV borders of the windshield cut-out.
+            # The mirrored skin uses its own winding, so align vectors first.
+            groups = {}
+            for j, coord in enumerate(entry["coords"]):
+                groups.setdefault(tuple(round(c, 4) for c in coord), []).append(j)
+            for point, indices in groups.items():
+                direction = Vector(normals[indices[0]])
+                avg = Vector((0, 0, 0))
+                for j in indices:
+                    n = Vector(normals[j])
+                    avg += n if n.dot(direction) >= 0 else -n
+                if abs(point[0]) < 0.0001:
+                    avg.x = 0
+                if avg.length:
+                    avg.normalize()
+                    for j in indices:
+                        normals[j] = list(avg if Vector(normals[j]).dot(avg) >= 0 else -avg)
+        mesh.normals_split_custom_set_from_vertices(normals)
         palette = {}
         for face, tri in zip(mesh.polygons, entry["tris"], strict=True):
             rgb = tuple(entry["rgba"][tri[0]][:3])
@@ -166,7 +185,7 @@ def detail_pass(objects):
             seg = [((0, 0, -1.12), (0, 0, -0.38), 0.082, 0.098, steel)]
             for s in (-1, 1):
                 seg += [
-                    ((s * 0.15, 0.04, -0.87), (s * 0.34, -0.34, -0.25), 0.047, 0.052, ceramic),
+                    ((s * 0.08, 0.04, -0.87), (s * 0.15, -0.30, -0.25), 0.047, 0.052, ceramic),
                     ((s * 0.45, 0, -1.13), (s * 0.51, 0, -1.13), 0.095, 0.094, steel),
                 ]
                 for k in range(8):

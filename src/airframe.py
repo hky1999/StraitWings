@@ -1,12 +1,22 @@
 """B-5487 exterior. Metres, +Y nose, +Z up. Origin on ground beneath the cabin."""
 
-from math import cos, pi, sin, sqrt, tau
+from math import atan2, cos, pi, sin, sqrt, tau
 
 from panda3d.core import Quat, Vec3
-from PIL import Image, ImageDraw
 
-from .mesh import WHITE, Mesh, font, texture
-from .paint import BLUE, BODY, HALF, HEIGHT, SPAN, SPEC, body_texture, tail_texture
+from .fleet import ASSETS, DEFAULT, FLEET
+from .mesh import WHITE, Mesh
+from .paint import (
+    BODY,
+    HALF,
+    HEIGHT,
+    SPAN,
+    SPEC,
+    body_texture,
+    door_texture,
+    tail_texture,
+    winglet_texture,
+)
 
 METAL = (157, 172, 184)
 ALLOY = (204, 212, 219)
@@ -64,6 +74,116 @@ def shell(y, angle, side, extra=0):
     raise ValueError(y)
 
 
+def windscreen(body, root, m, side):
+    """Close the opening in the loft with six inset panes and a continuous fairing.
+
+    The perimeter follows the same vertices as the 0.9 m and 3.75 m stations.
+    Traverse from the lower centre post outboard, then back across the crown.
+    """
+    lower = [(0, 1.215, 3.412), (0.691, 1.716, 3.341), (0.959, 2.166, 3.202), (1.13, 2.957, 3.493)]
+    upper = [(0, 1.831, 3.870), (0.715, 2.161, 3.760), (0.885, 2.435, 3.716), (1.034, 2.801, 3.704)]
+
+    def xyz(p):
+        x, d, z = p
+        return Vec3(x * side, HALF - d, z)
+
+    low, high = ([xyz(p) for p in line] for line in (lower, upper))
+
+    def lerp(a, b, t):
+        return a * (1 - t) + b * t
+
+    angles = [pi * i / 56 for i in range(29)]
+    boundary = [(0.9, a) for a in angles]
+    boundary.extend((d, pi / 2) for d, *_ in PROFILE if 0.9 < d < 3.75)
+    boundary.extend((3.75, a) for a in reversed(angles))
+    # Indices at the three lower rail joints and the three upper ones.
+    keys = [
+        (0, low[0]),
+        (17, low[1]),
+        (30, low[2]),
+        (40, low[3]),
+        (46, high[3]),
+        (51, high[2]),
+        (55, high[1]),
+        (len(boundary) - 1, high[0]),
+    ]
+    edge = []
+    for (a, p), (b, q) in zip(keys, keys[1:], strict=False):
+        edge.extend(lerp(p, q, (j - a) / (b - a)) for j in range(a, b))
+    edge.append(high[0])
+    rows, uvs = [], []
+    for j in range(9):
+        t = j / 8
+        row, uv = [], []
+        for point, (d, angle) in zip(edge, boundary, strict=True):
+            # Interpolate in the hull's coordinates so the transition stays convex.
+            y = point.y * (1 - t) + (HALF - d) * t
+            y0 = point.y
+            centre = shell(y0, pi / 2, side)
+            a0 = atan2(
+                abs(point.x / centre[0]),
+                (point.z - centre[2]) / (shell(y0, 0, side)[2] - centre[2]),
+            )
+            a = a0 * (1 - t) + angle * t
+            offset = point - Vec3(*shell(y0, a0, side))
+            row.append(Vec3(*shell(y, a, side)) + offset * ((1 - t) ** 1.4 * (1 + 0.85 * t)))
+            uv.append((0.5 + side * y / (2 * HALF), 1 - a / pi))
+        rows.append(row)
+        uvs.append(uv)
+    # Relax the intermediate control rings without moving any rim or loft seam.
+    for _ in range(14):
+        out = [r.copy() for r in rows]
+        for j in range(1, len(rows) - 1):
+            for i in range(1, len(edge) - 1):
+                out[j][i] = (
+                    rows[j][i] * 0.35
+                    + (rows[j][i - 1] + rows[j][i + 1]) * 0.20
+                    + (rows[j - 1][i] + rows[j + 1][i]) * 0.125
+                )
+        rows = out
+    # Share the glass perimeter samples so the skin meets the posts without T joints.
+    body.grid(rows, WHITE, uvs)
+    for i in range(3):
+        pts = [low[i], low[i + 1], high[i + 1], high[i]]
+
+        # Each pane is bounded by a painted post, a rubber seal and a recessed lip.
+        def inset(u, v, pts=pts):
+            return [
+                lerp(lerp(pts[0], pts[1], a), lerp(pts[3], pts[2], a), b)
+                for a, b in [(u, v), (1 - u, v), (1 - u, 1 - v), (u, 1 - v)]
+            ]
+
+        u = [0.037, 0.066, 0.048][i]
+        rim = inset(u, 0.049)
+        pane = [v - Vec3(0.005 * side, 0.007, 0.006) for v in inset(u * 1.44, 0.082)]
+        glass = Mesh()
+        glass.face(pane, GLASS)
+        glass.finish(root, "windscreen", kind=7)
+        for k in range(4):
+            segments = ([1, 17, 1, len(boundary) - 1 - 55], [1, 13, 1, 4], [1, 10, 6, 5])[i][k]
+            for j in range(segments):
+                a, b = j / segments, (j + 1) / segments
+                m.face(
+                    [
+                        lerp(pts[k - 1], pts[k], a),
+                        lerp(pts[k - 1], pts[k], b),
+                        lerp(rim[k - 1], rim[k], b),
+                        lerp(rim[k - 1], rim[k], a),
+                    ],
+                    BODY,
+                )
+            m.face([rim[k - 1], rim[k], pane[k], pane[k - 1]], DARK)
+            m.tube(rim[k - 1], rim[k], 0.006, METAL, 6)
+        if i == 0:
+            a, b = pane[:2]
+            up = Vec3(0.004 * side, 0.010, 0.010)
+            pivot = lerp(a, b, 0.22) + Vec3(0, 0.012, -0.012)
+            arm = lerp(a, b, 0.62) + up * 1.7
+            m.tube(pivot, arm, 0.010, TIRE, 8)
+            m.tube(arm - (b - a) * 0.35, arm + (b - a) * 0.27, 0.012, TIRE, 8)
+            m.tube(pivot, pivot + up, 0.023, DARK, 9)
+
+
 def cabin(root, m):
     for side in [-1, 1]:
         body = Mesh()
@@ -71,48 +191,15 @@ def cabin(root, m):
         for y, *_ in STATIONS:
             rows.append([shell(y, pi * i / 56, side) for i in range(57)])
             uv.append([(0.5 + side * y / (2 * HALF), 1 - i / 56) for i in range(57)])
-        body.grid(rows, WHITE, uv)
-        body.finish(root, "pressure hull", body_texture(side))
-        # The glass is flat. A lofted surround joins its edges back to the hull.
-        # Per corner: breadth, distance aft of tip, height.
-        bottom = [(0, 1.18, 3.413), (0.75, 1.67, 3.37), (0.996, 2.16, 3.245), (1.182, 2.96, 3.46)]
-        top = [(0, 1.78, 3.91), (0.82, 2.00, 3.88), (1.003, 2.33, 3.87), (1.115, 2.86, 3.81)]
-
-        def corner(p, side=side):
-            x, d, z = p
-            return Vec3(side * x, HALF - d, z)
-
-        for rail, offsets in [
-            (top, [(2.17, 0), (2.58, 0.58), (3.0, 0.738), (3.3, 0.934)]),
-            (bottom, [(1.08, 0), (1.62, 1.03), (2.06, 1.34), (2.92, 1.31)]),
-        ]:
-            lip = [corner(pt) for pt in rail]
-            shoulder = [shell(HALF - d, a, side) for d, a in offsets]
-            m.grid([lip, shoulder], BODY)
-        for idx in range(3):
-            pts = [
-                corner(row[j])
-                for row, j in [(bottom, idx), (bottom, idx + 1), (top, idx + 1), (top, idx)]
-            ]
-            mid = sum(pts, Vec3(0)) / 4
-            for a, b in zip(pts, pts[1:] + pts[:1], strict=False):
-
-                def inside(v):
-                    return Vec3(v.x * 0.73, v.y - 0.28, v.z - 0.30)
-
-                m.face([a, b, inside(b), inside(a)], BODY)
-            m.face(pts, BODY)
-            pane = [(p - mid) * 0.85 + mid + Vec3(0.015 * side, 0.018, 0.022) for p in pts]
-            glass = Mesh()
-            glass.face(pane, GLASS)
-            glass.finish(root, "windscreen", kind=7)
-            for a, b in zip(pane, pane[1:] + pane[:1], strict=False):
-                m.tube(a, b, 0.012, DARK, 8)
-            if idx == 0:
-                a, b = pane[:2]
-                arm = a + (b - a) * 0.80 + Vec3(0.018 * side, 0.036, 0.09)
-                m.tube(a + (b - a) * 0.14, arm, 0.011, TIRE, 7)
-                m.tube(arm - (b - a) * 0.36, arm + (b - a) * 0.08, 0.014, TIRE, 7)
+        rear = next(i for i, p in enumerate(STATIONS) if p[0] == HALF - 3.75)
+        front = next(i for i, p in enumerate(STATIONS) if p[0] == HALF - 0.9)
+        body.grid(rows[: rear + 1], WHITE, uv[: rear + 1])
+        body.grid(rows[front:], WHITE, uv[front:])
+        body.grid(
+            [p[28:] for p in rows[rear : front + 1]], WHITE, [p[28:] for p in uv[rear : front + 1]]
+        )
+        windscreen(body, root, m, side)
+        body.finish(root, "pressure hull", body_texture(side, DEFAULT)).setTag("side", str(side))
         for i in range(36):
             m.tube(
                 shell(HALF - 0.9, pi * i / 36, side, 0.002),
@@ -130,80 +217,147 @@ def cabin(root, m):
 
 
 def engine(root, m, x):
-    # Flattened lower lip, inner acoustic liner, fan disk, exhaust core, pylon.
+    """-7B nacelle with a round 61-inch fan inside a flattened lower cowl."""
     z = 1.385
 
-    def ring(y, r, floor=0.90):
-        return [
-            (x + r * cos(i * tau / 48), y, z + r * 0.846 * max(-floor, sin(i * tau / 48)))
-            for i in range(49)
-        ]
+    def ring(y, r, flat=1):
+        points = []
+        for i in range(81):
+            a = i * tau / 80
+            h = sin(a)
+            # Only the outer barrel is flattened. Blend to circular at the throat.
+            floor = -0.875
+            h = h * (1 - flat) + flat * (0.92 * (h + floor + sqrt((h - floor) ** 2 + 0.005)) * 0.5)
+            points.append((x + r * cos(a), y, z + r * h))
+        return points
 
     profile = [
-        (1.35, 0.75),
-        (2.15, 1.06),
-        (3.24, 1.21),
-        (4.62, 1.22),
-        (5.19, 1.16),
-        (5.32, 1.11),
-        (5.37, 1.035),
-        (5.33, 0.974),
-        (5.15, 0.93),
-        (4.42, 0.90),
+        (1.31, 0.827, 0.55),
+        (1.54, 0.899, 0.61),
+        (2.22, 1.045, 0.83),
+        (2.78, 1.147, 0.96),
+        (3.28, 1.19, 1),
+        (3.88, 1.214, 1),
+        (4.58, 1.204, 1),
+        (4.91, 1.18, 1),
+        (5.137, 1.15, 1),
+        (5.23, 1.121, 1),
+        (5.304, 1.066, 0.92),
+        (5.35, 1.003, 0.86),
+        (5.367, 0.951, 0.77),
+        (5.35, 0.903, 0.64),
+        (5.304, 0.866, 0.46),
+        (5.21, 0.841, 0.28),
+        (5.03, 0.818, 0.12),
+        (4.78, 0.793, 0.03),
+        (4.47, 0.778, 0),
+        (4.27, 0.772, 0),
     ]
-    for a, b, col in [(0, 4, BODY), (4, 8, METAL), (8, 9, DARK)]:
-        m.grid([ring(y, r) for y, r in profile[a : b + 1]], col, loop=True)
-    m.tube((x, 4.3, z), (x, 4.42, z), 0.80, (15, 21, 28), 44)
-    m.tube((x, 0.12, z), (x, 1.44, z), 0.53, METAL, 32, 0.79)
-    m.tube((x, -0.24, z), (x, 0.16, z), 0.12, DARK, 32, 0.53)
-    m.tube((x, 1.24, z), (x, 1.47, z), 0.75, DARK, 32, 0.81)
-    for y in (2.22, 4.57):
+    for a, b, col in [
+        (0, 1, METAL),
+        (1, 8, BODY),
+        (8, 15, (183, 195, 204)),
+        (15, 16, DARK),
+        (16, 18, (39, 47, 54)),
+        (18, 19, TIRE),
+    ]:
+        m.grid([ring(*p) for p in profile[a : b + 1]], col, loop=True)
+    for idx in (2, 4, 6, 8):
+        y, r, f = profile[idx]
         m.grid(
-            [ring(y, 1.10 if y < 3 else 1.226), ring(y + 0.021, 1.107 if y < 3 else 1.226)],
-            METAL,
+            [ring(y - 0.009, r + 0.004, f), ring(y + 0.009, r + 0.004, f)],
+            (128, 141, 152),
             loop=True,
         )
-    # Solid pylon, with a faired spine following the top of the nacelle.
-    pylon = [
-        (y, h, w)
-        for y, h, w in [
-            (-1, 2.13, 0.16),
-            (1.8, 1.94, 0.27),
-            (4.92, 2.29, 0.10),
-            (4.32, 2.53, 0.14),
-            (2.35, 2.72, 0.23),
-            (-1, 2.54, 0.16),
-        ]
-    ]
-    for i in range(len(pylon)):
-        m.face(
+    # Dark, recessed bypass duct and concentric exhaust nozzle.
+    m.grid(
+        [ring(1.31, 0.827, 0.55), ring(1.334, 0.789, 0.5), ring(1.94, 0.786, 0.3)], DARK, loop=True
+    )
+    m.tube((x, 1.93, z), (x, 1.98, z), 0.82, TIRE, 48)
+    for y1, y2, r1, r2, color in [
+        (-0.33, 0.16, 0.054, 0.38, DARK),
+        (0.11, 0.19, 0.5, 0.53, METAL),
+        (0.19, 0.82, 0.53, 0.668, (106, 106, 101)),
+        (0.82, 1.16, 0.668, 0.714, ALLOY),
+        (1.16, 1.99, 0.714, 0.713, DARK),
+    ]:
+        m.tube((x, y1, z), (x, y2, z), r1, color, 56, r2, caps=False)
+    m.tube((x, 0.16, z), (x, 0.17, z), 0.5, TIRE, 48)
+    m.tube((x, 4.25, z), (x, 4.28, z), 0.777, (10, 14, 19), 64)
+    # Streamlined pylon with an upper spine and radiused cheeks.
+    spine = []
+    for y, b, t, r in [
+        (-0.92, 1.84, 1.96, 0.036),
+        (0.45, 1.79, 2.3, 0.204),
+        (1.94, 1.85, 2.715, 0.304),
+        (2.98, 2.236, 2.758, 0.267),
+        (4.08, 2.32, 2.588, 0.178),
+        (4.83, 2.32, 2.467, 0.054),
+    ]:
+        spine.append(
             [
-                (x + s * pylon[j][2], pylon[j][0], pylon[j][1])
-                for s, j in [(-1, i - 1), (1, i - 1), (1, i), (-1, i)]
-            ],
-            ALLOY,
+                (x + r * u, y, b + v * (t - b))
+                for u, v in [
+                    (-0.59, 0),
+                    (-1, 0.28),
+                    (-0.95, 0.85),
+                    (-0.55, 1),
+                    (0.55, 1),
+                    (0.95, 0.85),
+                    (1, 0.28),
+                    (0.59, 0),
+                    (-0.59, 0),
+                ]
+            ]
         )
-    for s in (-1, 1):
-        face = [(x + s * w, y, h) for y, h, w in pylon]
-        for i in range(1, len(face) - 1):
-            m.face([face[0], face[i], face[i + 1]], BODY)
+    m.grid(spine, BODY, loop=True)
+    for row in [spine[0], spine[-1]]:
+        for i in range(1, 7):
+            m.face([row[0], row[i], row[i + 1]], ALLOY)
+    # Inboard strake and fan cowl catches.
+    s = -1 if x > 0 else 1
+    m.face(
+        [
+            (x + s * a, y, h)
+            for a, y, h in [
+                (1.03, 4.65, 1.91),
+                (1.32, 4.0, 2.07),
+                (1.32, 3.63, 2.08),
+                (1.075, 3.39, 1.93),
+            ]
+        ],
+        BODY,
+    )
+    for j in range(20):
+        a = j * tau / 20
+        m.tube(
+            (x + 0.80 * cos(a), 4.83, z + 0.80 * sin(a)),
+            (x + 0.81 * cos(a), 5.025, z + 0.81 * sin(a)),
+            0.005,
+            DARK,
+            5,
+        )
     fan = Mesh()
     for i in range(24):
-        a = tau * i / 24
-        fan.face(
-            [
-                (r * cos(a + da), dy, r * sin(a + da))
-                for r, da, dy in [
-                    (0.16, 0, 0),
-                    (0.795, 0.24, 0),
-                    (0.795, 0.42, 0.025),
-                    (0.16, 0.19, 0.05),
-                ]
-            ],
-            (78, 89, 99),
-        )
-    fan.tube((0, 0.01, 0), (0, 0.38, 0), 0.22, TIRE, 28, 0.045)
-    fan.box((0.065, 0.3, 0), (0.08, 0.04, 0.034), WHITE)
+        rows = []
+        for j in range(8):
+            k = j / 7
+            rad = 0.18 + 0.594 * k
+            angle = i * tau / 24 + 0.31 * k - 0.16 * k * k
+            row = []
+            for c in (0, 0.08, 0.33, 0.66, 1):
+                a = angle + c * (0.285 - 0.075 * k)
+                row.append(
+                    (
+                        rad * cos(a),
+                        0.036 - 0.154 * c + 0.048 * sin(c * pi) + 0.045 * k * k,
+                        rad * sin(a),
+                    )
+                )
+            rows.append(row)
+        fan.grid([r[1:] for r in rows], (57, 66, 75))
+        fan.grid([r[:2] for r in rows], (114, 127, 137))
+    fan.tube((0, -0.03, 0), (0, 0.37, 0), 0.222, (18, 24, 30), 48, 0.037)
     node = fan.finish(root, "CFM56 fan")
     node.setPos(x, 4.46, z)
     return node
@@ -236,6 +390,15 @@ def gear(root, x, y, main):
             TIRE,
             loop=True,
         )
+        for k in (-0.26, -0.09, 0.09, 0.26):
+            m.tube(
+                (xc + width * k - 0.008, 0, r - z),
+                (xc + width * k + 0.008, 0, r - z),
+                r * (1.004 - abs(k) * 0.07),
+                (12, 15, 20),
+                32,
+                caps=False,
+            )
         m.tube((xc - width * 0.52, 0, r - z), (xc + width * 0.52, 0, r - z), r * 0.52, ALLOY, 24)
         m.tube((xc - width * 0.54, 0, r - z), (xc + width * 0.54, 0, r - z), r * 0.21, DARK, 20)
         for j in range(8):
@@ -243,27 +406,138 @@ def gear(root, x, y, main):
             m.tube((xc, cy, cz), (xc + s * 0.54 * width, cy, cz), r * 0.06, DARK, 6)
     m.tube((0, 0, r - z), (0, 0, 0), 0.092, METAL)
     m.tube((0, 0, r - z + 0.44), (0, 0, 0), 0.14, ALLOY)
-    m.tube((0, 0, r - z + 0.4), (0, -0.7, 0), 0.052, DARK)
+    m.tube((0, 0, r - z + 0.4), (0, -0.7 if main else -0.33, 0), 0.052, DARK)
     m.tube((0, 0, r - z + 0.55), (-x * 0.23, 0.14, 0), 0.063, METAL)
     m.tube((0, 0, r - z + 0.25), (0, 0.22, r - z + 0.55), 0.035, DARK)
     node = m.finish(root, "main gear" if main else "nose gear")
     node.setPos(x, y, z)
-    if not main:
-        im = Image.new("RGB", (256, 64), BLUE)
-        ImageDraw.Draw(im).text(
-            (128, 32), SPEC["registration"][2:], WHITE, font=font(44), anchor="mm"
+    if main:
+        # The outboard hub face becomes the exposed lower face after retraction.
+        s = 1 if x > 0 else -1
+        cover = Mesh()
+        cover.tube((s * 0.471, 0, r - z), (s * 0.50, 0, r - z), 0.29, ALLOY, 40, 0.264)
+        cover.tube((s * 0.50, 0, r - z), (s * 0.513, 0, r - z), 0.23, BODY, 40, 0.2)
+        cover.tube((s * 0.512, 0, r - z), (s * 0.519, 0, r - z), 0.042, METAL, 20)
+        for i in range(10):
+            a = i * tau / 10
+            cover.tube(
+                (s * 0.5, 0.181 * sin(a), r - z + 0.181 * cos(a)),
+                (s * 0.518, 0.181 * sin(a), r - z + 0.181 * cos(a)),
+                0.011,
+                DARK,
+                6,
+            )
+        cover.finish(node, "outer hub cover")
+        cover = Mesh()
+        cover.box((s * 0.22, -0.02, -0.24), (0.052, 0.7, 0.54), ALLOY)
+        cover.box((s * 0.184, -0.02, -0.24), (0.035, 0.56, 0.43), METAL)
+        cover.finish(node, "strut door")
+    return node
+
+
+def wells(root):
+    # Circular main wheel apertures and wing/body fillets surround the hub faces.
+    m = Mesh()
+    doors = []
+    for s in (-1, 1):
+
+        def ring(r, z, s=s):
+            return [
+                (s * (1.34 + r * cos(i * tau / 64)), -0.025 + r * sin(i * tau / 64), z)
+                for i in range(65)
+            ]
+
+        m.grid([ring(0.583, 1.41), ring(0.583, 0.926), ring(0.606, 0.916)], TIRE, loop=True)
+        m.tube((s * 1.34, -0.025, 1.24), (s * 1.34, -0.025, 1.26), 0.585, DARK, 48)
+        m.grid([ring(0.606, 0.916), ring(0.638, 0.923), ring(0.656, 0.94)], METAL, loop=True)
+        square = []
+        for i in range(65):
+            a = i * tau / 64
+            dx, dy = cos(a), sin(a)
+            k = 0.83 / max(abs(dx), abs(dy))
+            square.append((s * (1.34 + k * dx), -0.025 + k * dy, 1.05 + 0.16 * max(dx, 0)))
+        m.grid([ring(0.656, 0.94), square], ALLOY, loop=True)
+        for sign in (-1, 1):
+            y = -0.025 + sign * 0.83
+            m.grid(
+                [
+                    [(s * x, y + sign * dy, h) for x, h in profile]
+                    for dy, profile in [
+                        (0, [(0.51, 1.05), (1.34, 1.05), (2.17, 1.20), (2.5, 1.86)]),
+                        (1.35, [(0.51, 1.09), (1.34, 1.23), (2.04, 1.46), (2.27, 1.99)]),
+                        (3.5, [(0.51, 1.1), (1.25, 1.43), (1.64, 1.86), (1.68, 2.38)]),
+                    ]
+                ],
+                ALLOY,
+            )
+        # Hinged strut recess, kept inside the fillet even at full extension.
+        m.grid(
+            [
+                [(s * x, y, h) for x, h in [(2.17, 1.20), (2.55, 1.22), (2.76, 1.45), (2.81, 1.98)]]
+                for y in (-0.855, 0.805)
+            ],
+            ALLOY,
+        )
+        for y in (-0.855, 0.805):
+            m.face(
+                [(s * x, y, h) for x, h in [(2.17, 1.20), (2.55, 1.22), (2.76, 1.45), (2.5, 1.86)]],
+                ALLOY,
+            )
+            m.face([(s * x, y, h) for x, h in [(2.76, 1.45), (2.81, 1.98), (2.5, 1.86)]], ALLOY)
+        # Independent doors follow their own hinge, never turn with the nose wheels.
+        rail = 0.322 * s
+
+        def base(y):
+            return 0.986 + 0.028 * (y - 15.03)
+
+        hinge = Hinge(
+            root, "nose door hinge", (rail, 15.03, base(15.03)), (rail, 16.87, base(16.87))
         )
         door = Mesh()
-        for s in (-1, 1):
-            door.face(
-                [
-                    (s * 0.32, s * a, b)
-                    for a, b in [(-0.75, -0.75), (0.76, -0.75), (0.76, -0.43), (-0.75, -0.43)]
-                ],
-                WHITE,
+        panel = [
+            (rail, 15.94 + s * y, base(15.94 + s * y) - depth)
+            for y, depth in [(-0.91, 0.32), (0.91, 0.32), (0.91, 0), (-0.91, 0)]
+        ]
+        door.face(panel, WHITE)
+        door.finish(hinge.content, "nose doors", door_texture(DEFAULT))
+        lining = Mesh()
+        lining.face([(x - s * 0.008, y, z) for x, y, z in panel], METAL)
+        for j in range(5):
+            y = 15.18 + 0.38 * j
+            lining.tube(
+                (rail - 0.014 * s, y, base(y) - 0.30),
+                (rail - 0.014 * s, y, base(y) - 0.016),
+                0.008,
+                ALLOY,
+                6,
             )
-        door.finish(node, "nose doors", texture(im))
-    return node
+        lining.finish(hinge.content, "door reinforcement")
+        doors.append(hinge)
+        m.tube((rail, 15.03, base(15.03)), (rail, 16.85, base(16.85)), 0.012, DARK, 8)
+        m.face(
+            [
+                (rail, y, base(y) + h)
+                for y, h in [(15.03, 0), (16.85, 0), (16.85, 0.13), (15.03, 0.13)]
+            ],
+            ALLOY,
+        )
+    for y in (15.03, 16.85):
+        m.face(
+            [
+                (x, y, base(y) + h)
+                for x, h in [(-0.322, 0), (0.322, 0), (0.322, 0.13), (-0.322, 0.13)]
+            ],
+            DARK,
+        )
+    m.face(
+        [
+            (x, y, base(y) + 0.012)
+            for x, y in [(-0.322, 15.03), (0.322, 15.03), (0.322, 16.85), (-0.322, 16.85)]
+        ],
+        TIRE,
+    )
+    m.finish(root, "wheel well rims and wing fillets")
+    return doors
 
 
 class Hinge:
@@ -285,7 +559,7 @@ class Hinge:
 def fin(root):
     pivot = Hinge(root, "rudder", (0, -15.24, 5), (0, -17.76, HEIGHT))
     for s in (-1, 1):
-        tex = tail_texture(s)
+        tex = tail_texture(s, DEFAULT)
         for rudder in (False, True):
             mesh, rows, uv = Mesh(), [], []
             for z, le, te, r in [
@@ -311,7 +585,9 @@ def fin(root):
                 rows.append([(s * r * w, y, z) for y, w in line])
                 uv.append([(0.5 + s * (y + 15.45) / 9.2, (z - 5) / (HEIGHT - 5)) for y, w in line])
             mesh.grid(rows, WHITE, uv)
-            mesh.finish(pivot.content if rudder else root, "vertical fin", tex)
+            mesh.finish(pivot.content if rudder else root, "vertical fin", tex).setTag(
+                "side", str(s)
+            )
             if not rudder:
                 trim = Mesh()
                 for a, b in zip(rows[2:], rows[3:], strict=False):
@@ -432,7 +708,14 @@ class Wing:
                     ]
                 ]
             )
-        m.grid(rows, BODY, loop=True)
+        tip = Mesh()
+        tip.grid(
+            rows,
+            WHITE,
+            [[(u, v) for u in (0, 0.13, 1, 1, 0.13, 0)] for v in (0, 0.03, 0.1, 0.19, 0.96, 1)],
+            loop=True,
+        )
+        tip.finish(root, "winglet", winglet_texture(DEFAULT))
         for a, b in zip(rows, rows[1:], strict=False):
             m.tube(a[0], b[0], 0.022, METAL, 6)
         m.tube(rows[0][0], rows[1][0], 0.072, (247, 41, 29) if s < 0 else (5, 241, 180), 8)
@@ -459,7 +742,8 @@ class Wing:
 
 
 class Airframe:
-    def __init__(self, parent, use_blender=True):
+    def __init__(self, parent, use_blender=True, reg=DEFAULT):
+        self.reg = DEFAULT
         self.root = parent.attachNewNode(SPEC["registration"])
         m = Mesh()
         cabin(self.root, m)
@@ -474,13 +758,33 @@ class Airframe:
             mount.setY(1.12)
         self.gear = [gear(self.root, s * 2.86, HALF - 4.09 - 15.60, True) for s in (-1, 1)]
         self.nose = gear(self.root, 0, HALF - 4.09, False)
+        self.doors = wells(self.root)
         m.finish(self.root, "fixed details")
         self.rotation = 0
         if use_blender:
-            from .model_io import MODEL, apply_blender
+            from .model_io import apply_blender
 
-            if MODEL.exists():
-                apply_blender(self.root)
+            model = ASSETS / FLEET[reg]["mesh"]
+            if model.exists():
+                apply_blender(self.root, model)
+        self.paint(reg, initial=True)
+
+    def paint(self, reg, initial=False):
+        if self.reg == reg:
+            return
+        if not initial and FLEET[self.reg]["mesh"] != FLEET[reg]["mesh"]:
+            raise ValueError("A different mesh requires a new Airframe")
+        for name, fn in [
+            ("pressure hull", body_texture),
+            ("vertical fin", tail_texture),
+            ("nose doors", door_texture),
+            ("winglet", winglet_texture),
+        ]:
+            for node in self.root.findAllMatches("**/" + name):
+                side = node.getTag("side")
+                node.setTexture(fn(int(side), reg) if side else fn(reg), 1)
+        self.reg = reg
+        self.root.setName(reg)
 
     def update(self, f, dt):
         self.root.setPos(f.x, f.y, f.z + 0.005)
@@ -491,11 +795,12 @@ class Airframe:
         self.rotation = (self.rotation + dt * (110 + 2270 * f.power)) % 360
         for fan in self.fans:
             fan.setR(self.rotation)
-        for s, g in zip((-1, 1), self.gear, strict=False):
-            g.setR(s * (1 - f.gear) * 92)
-        self.nose.setP(-90 * (1 - f.gear))
-        self.nose.setH(-f.rudder * 26 if not f.airborne else 0)
-        if f.gear < 0.01:
-            self.nose.hide()
-        else:
-            self.nose.show()
+        u = 1 - f.gear
+        for s, g, door in zip((-1, 1), self.gear, self.doors, strict=True):
+            g.setR(s * u * 90)
+            g.setX(s * (2.86 - 0.39 * u))
+            g.setZ(1.69 - 0.246 * u)
+            door.set(s * 90 * max(0, (u - 0.71) / 0.29))
+        self.nose.setP(90 * min(1, u / 0.86))
+        self.nose.setH(-f.rudder * 26 if not f.airborne and u == 0 else 0)
+        self.nose.setZ(1.53 + 0.08 * u)
