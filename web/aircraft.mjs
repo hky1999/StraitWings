@@ -33,7 +33,7 @@ function orientSkin(geometry) {
   geometry.index.needsUpdate = true;
 }
 
-export async function aircraft(scene, spec) {
+export async function aircraft(scene, spec, { preview = false } = {}) {
   const base = new URL('./assets/fleet/', import.meta.url);
   const loader = new T.TextureLoader();
   const textures = new Map();
@@ -144,6 +144,8 @@ export async function aircraft(scene, spec) {
             ? 0.68
             : 0.56);
   }
+  // An inspection view uses the same rig, without flight-only damage or particle buffers.
+  if (preview) return { model, update: animate };
   const particles = effects(scene),
     deform = skin(model, spec),
     blast = fireball(scene, drawTexture);
