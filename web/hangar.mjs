@@ -1,6 +1,6 @@
 import { fleet, filterFleet, selection } from './fleet.mjs';
 const el = (id) => document.getElementById(id);
-const url = (reg) => './?aircraft=' + encodeURIComponent(reg);
+const url = (reg) => (document.body.dataset.game || './') + '?aircraft=' + encodeURIComponent(reg);
 async function init() {
   const records = await fleet();
   const current = selection(records);

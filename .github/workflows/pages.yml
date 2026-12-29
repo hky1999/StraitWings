@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_public:
-        description: Publish web/ to the public GitHub Pages site
+        description: Publish the 80-aircraft logbook and game to public GitHub Pages
         required: true
         type: boolean
         default: false
@@ -23,11 +23,12 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - run: node --test tests/browser.mjs tests/browser_fleet.mjs tests/routes.mjs
+      - run: node --test tests/*.mjs
+      - run: node tools/build_pages.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: web
+          path: dist/StraitWings
   deploy:
     needs: build
     runs-on: ubuntu-latest

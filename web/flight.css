@@ -822,6 +822,12 @@ main[data-mode='flight'] #shade {
 #hangar:hover {
   background: #ffe0a0;
 }
+#logbook { pointer-events:auto; text-decoration:none; color:white }
+#logbook b { font-size:.94rem; letter-spacing:.04em; white-space:nowrap }
+#logbook:hover b { color:var(--sun) }
+@media(max-width:920px){ #logbook span {display:none} }
+@media(max-width:490px){ #logbook svg {display:none} }
+@media(max-width:358px){ #logbook {display:flex} #tour {display:none} }
 .identity strong {
   font-weight: 500;
 }
