@@ -15,6 +15,25 @@ def launch():
         )
     try:
         if getattr(sys, "frozen", False):
+            import pyi_splash
+
+            if pyi_splash.is_alive():
+                pyi_splash.close()
+        if len(sys.argv) == 1 or sys.argv[1] == "--check-launcher":
+            from src.launcher import Launcher
+
+            app = Launcher()
+            if len(sys.argv) == 1:
+                app.root.mainloop()
+            else:
+                app.check()
+            return
+        if sys.argv[1] == "--web":
+            from tools.browser_preview import main as preview
+
+            del sys.argv[1]
+            return preview()
+        if getattr(sys, "frozen", False):
             from pathlib import Path
 
             from panda3d.core import Filename, loadPrcFileData
@@ -28,7 +47,9 @@ def launch():
         main()
     except Exception:
         traceback.print_exc()
-        if getattr(sys, "frozen", False) and "--capture" not in sys.argv:
+        if getattr(sys, "frozen", False) and not {"--capture", "--check-launcher"}.intersection(
+            sys.argv
+        ):
             import ctypes
 
             ctypes.windll.user32.MessageBoxW(

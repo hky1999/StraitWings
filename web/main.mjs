@@ -639,6 +639,7 @@ async function start() {
     } else reset(true);
     $('loading').hidden = true;
     $('tour').disabled = $('takeoff').disabled = $('land').disabled = false;
+    if (startMode === 'routes') $('routePick').click();
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);

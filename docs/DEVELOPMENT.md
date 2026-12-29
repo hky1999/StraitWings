@@ -17,7 +17,11 @@
 
 ## Windows 入口
 
-`desktop.py` 与 `StraitWings.spec` 统一首页和机库。运行 `build-desktop.cmd` 安装依赖并构建 `dist\StraitWings.exe`。打包包括渲染插件、着色器、机体、JSBSim 参数、OpenVINO CPU/NPU 运行库和短时预测权重。Game2Player 服务、用户照片、Blender 和开发环境留在包外。机库由同一 EXE 的 `--hangar` 分支启动。
+运行 `tools\dev\build-desktop.cmd` 安装依赖并在仓库根目录生成 `StraitWings.exe`。无参数时 `desktop.py` 打开 `src/launcher.py` 的中文启动器。桌面飞行、机库与网页共用一个可执行文件。开发脚本集中在 `tools/dev/`。打包包括整个 web 目录、渲染插件、着色器、机体、JSBSim 参数、OpenVINO CPU/NPU 运行库和短时预测权重。Game2Player 服务、用户照片、Blender 和开发环境留在包外。机库由同一 EXE 的 `--hangar` 分支启动。
+
+启动器默认只访问本机回环地址。网页普通模式与 AI 模式使用不同端口。可选模型已运行时只检查 18157 端口的模型列表。若服务尚未运行，启动器尝试调用 `STRAITWINGS_HOME` 所指工作区下的 `.venv/Scripts/python.exe` 和 `.local/pilot-lab/serve.py start`。本机工作区默认是 `D:\Workspace\StraitWings`。复制程序到其他电脑无需配置此项即可手动飞行及使用规则驾驶。
+
+用 `--check-launcher` 在不打开浏览器的情况下检查启动器、两种网页模式和已打包的机队。用 `--web --no-open --port 18745` 启动本机测试服务。直接飞行用 `--depart`，直接选机用 `--hangar`。
 
 本机可用 `--capture --size 1024x640` 验证首页、起降画面和 22 份 JSBSim 积分，另用 `--hangar --capture --size 1024x640` 验证机库。无终端的程序写 `.local/desktop-*.log`。在仓库 dist 运行时与源码版共用选择记录，独立复制到可写目录后使用 EXE 同级的 `.local`。可选的 [Windows 工作流](../.github/workflows/windows.yml)仅手动触发，保留 14 天构建产物，托管构建未验证本机显卡驱动。
 
@@ -53,12 +57,12 @@ AI 辅助起飞用本地 HTTP 服务 game2player-4b。独立线程编码 720 × 
 
 ## 开发命令
 
-从仓库根执行以下 PowerShell 命令。游戏环境使用 Python 3.12，启动器可完成初始化。
+从仓库根执行以下 PowerShell 命令。游戏环境使用 Python 3.12，首次运行开发脚本时会创建虚拟环境。
 
 ```powershell
-.\play.cmd
-.\play.cmd --capture
-.\hangar.cmd --capture --size 1920x1200
+.\tools\dev\play.cmd
+.\tools\dev\play.cmd --capture
+.\tools\dev\hangar.cmd --capture --size 1920x1200
 .\.venv\Scripts\python.exe -m tools.check_ground
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -m tools.benchmark

@@ -12,3 +12,4 @@ dist/
 *.blend[0-9]
 *.blend@
 build/
+/StraitWings.exe

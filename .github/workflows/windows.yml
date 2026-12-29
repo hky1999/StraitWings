@@ -13,13 +13,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: .\build-desktop.cmd
+      - run: .\tools\dev\build-desktop.cmd
       - name: Check packaged data sources
         run: .\.venv\Scripts\python.exe -m tools.check_fdm
       - uses: actions/upload-artifact@v4
         with:
           name: StraitWings-Windows-x64
-          path: dist/StraitWings.exe
+          path: StraitWings.exe
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

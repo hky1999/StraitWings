@@ -1,6 +1,6 @@
 @echo off
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 if exist ".venv\Scripts\python.exe" (
   ".venv\Scripts\python.exe" -m tools.browser_preview
 ) else if exist "..\StraitWings\.venv\Scripts\python.exe" (

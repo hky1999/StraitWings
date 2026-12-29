@@ -65,6 +65,14 @@ PROMPTS = {
 }
 
 
+def game_server(port=0, *, pilot=False):
+    root = Path(__file__).resolve().parents[1] / "web"
+    handler = partial(GameHandler, directory=str(root))
+    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server.with_pilot = pilot
+    return server
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=0)
@@ -73,11 +81,8 @@ def main():
         "--pilot", action="store_true", help="Offer local Game2Player assist on the route screen"
     )
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[1] / "web"
-    handler = partial(GameHandler, directory=str(root))
-    with ThreadingHTTPServer(("127.0.0.1", args.port), handler) as server:
+    with game_server(args.port, pilot=args.pilot) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
-        server.with_pilot = args.pilot
         if args.pilot:
             url += "?pilot=local"
         print("Strait Wings - ZSAM", url, "(Ctrl+C to stop)", flush=True)
