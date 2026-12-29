@@ -21,9 +21,11 @@
 
 启动器默认只访问本机回环地址。网页普通模式与 AI 模式使用不同端口。可选模型已运行时只检查 18157 端口的模型列表。若服务尚未运行，启动器尝试调用 `STRAITWINGS_HOME` 所指工作区下的 `.venv/Scripts/python.exe` 和 `.local/pilot-lab/serve.py start`。本机工作区默认是 `D:\Workspace\StraitWings`。复制程序到其他电脑无需配置此项即可手动飞行及使用规则驾驶。
 
+旧版本地飞行员脚本若引用了根目录的 `play.cmd`，对应的新入口为 `tools\dev\play.cmd --depart`。先启动服务，再进入桌面起飞任务，按 I 启用辅助。网页模式的 AI 复选框独立于桌面控制。
+
 用 `--check-launcher` 在不打开浏览器的情况下检查启动器、两种网页模式和已打包的机队。用 `--web --no-open --port 18745` 启动本机测试服务。直接飞行用 `--depart`，直接选机用 `--hangar`。
 
-本机可用 `--capture --size 1024x640` 验证首页、起降画面和 22 份 JSBSim 积分，另用 `--hangar --capture --size 1024x640` 验证机库。无终端的程序写 `.local/desktop-*.log`。在仓库 dist 运行时与源码版共用选择记录，独立复制到可写目录后使用 EXE 同级的 `.local`。可选的 [Windows 工作流](../.github/workflows/windows.yml)仅手动触发，保留 14 天构建产物，托管构建未验证本机显卡驱动。
+本机可用 `--capture --size 1024x640` 验证首页、起降画面和 22 份 JSBSim 积分，另用 `--hangar --capture --size 1024x640` 验证机库。无终端的程序写 `.local/desktop-*.log`。在仓库根目录运行时与源码版共用选择记录，独立复制到可写目录后使用 EXE 同级的 `.local`。可选的 [Windows 工作流](../.github/workflows/windows.yml)仅手动触发，保留 14 天构建产物，托管构建未验证本机显卡驱动。
 
 ## 预测验证
 
