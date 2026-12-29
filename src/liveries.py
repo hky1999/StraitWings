@@ -319,7 +319,7 @@ def fuselage(s, reg):
                 if q < 0.77:
                     line(x, y + 61, 80 * q + 40, BODY)
         elif p == "china":
-            top = 331 if jumbo else 380 if series == "C919" else 368
+            top = 331 if jumbo else 380 if series == "C919" else 375
             if series in ("737-800", "737 MAX 8"):
                 station = max(-12.8, min(12.7, length * (0.5 - t)))
                 top = round(768 * ng_chart(station, window_height(station) - 0.308))
@@ -330,7 +330,7 @@ def fuselage(s, reg):
             line(x, top + gap + depth, 400, (208, 216, 222))
         elif p == "southern":
             # Main deck of the A380 is below the widest cross section.
-            y = (406 if double else 366) + 16 * cos(4 * t)
+            y = (449 if double else 384) + 16 * cos(4 * t)
             if t < 0.833:
                 for top, h, c in [
                     (0, 20, CZ["tail"]),
@@ -441,7 +441,13 @@ def fuselage(s, reg):
             0.169,
         )
     title(
-        0.713 if double else 0.753,
+        0.713
+        if double
+        else 0.675
+        if series == "737-700"
+        else 0.731
+        if series in ("A319", "A320", "A320neo")
+        else 0.753,
         315 if double else 256,
         a["registration"],
         32 if wide else 43,

@@ -6,9 +6,11 @@ from math import atan2, ceil, cos, pi, sin, sqrt
 
 from panda3d.core import Vec3
 
-from .design import BODY
+from .design import BODY, read
 from .joints import ALLOY, DARK, GLASS, METAL, TIRE
 from .mesh import WHITE, Mesh
+
+DECKS = read("decks")
 
 
 def mix(a, b, t):
@@ -52,24 +54,20 @@ def openings(data, length):
         for d in doors:
             yield index, "door", d, deck["sill"] + deck["door"][1] * 0.5, *deck["door"]
         for d in exits:
-            yield index, "exit", d, deck.get("exit_level", 4.32), 0.52, 1.12
+            yield index, "exit", d, deck.get("exit_level", deck["level"] - 0.079), 0.52, 1.12
         a, b = map(station, deck["range"])
-        for j in range(round((b - a) / deck["pitch"]) + 1):
-            d = a + j * deck["pitch"]
-            if any(abs(d - p) < deck["door"][0] / 2 + 0.32 for p in doors):
+        w, h = (0.30, 0.465) if data.get("tailspan") == 19 else (0.26, 0.372)
+        # Reserve the outer frame, hatch seal and a strip of clear skin.
+        reserved = [(d, deck["door"][0] * 0.5 + 0.032 + w * 0.5 + 0.014 + 0.17) for d in doors]
+        reserved.extend((d, 0.26 + 0.032 + w * 0.5 + 0.014 + 0.115) for d in exits)
+        pitch = deck["pitch"]
+        for j in range(int((b - a) / pitch + 1e-6) + 1):
+            d = a + j * pitch
+            if any(abs(d - p) < margin for p, margin in reserved):
                 continue
-            if any(abs(d - p) < 0.485 for p in exits):
+            if any(lo < d < hi for lo, hi in deck.get("gaps", [])):
                 continue
-            if any(lo < d < h for lo, h in deck.get("gaps", [])):
-                continue
-            yield (
-                index,
-                "window",
-                d,
-                deck["level"],
-                0.30 if data.get("tailspan") == 19 else 0.26,
-                0.465 if data.get("tailspan") == 19 else 0.372,
-            )
+            yield index, "window", d, deck["level"], w, h
 
 
 class Shell:
@@ -112,6 +110,113 @@ class Shell:
         for a, b, n, name in bays:
             self.rig.landing.panels(self.s, a, b, n, name, self)
 
+    def wall(self, d, z, offset):
+        r, h, k = self.sample(d)
+        return Vec3(
+            self.s * (offset + r * sqrt(max(0.0, 1 - ((2 * z - h - k) / (h - k)) ** 2))),
+            self.front - d,
+            z,
+        )
+
+    def ring(self, d, z, w, h, r, offset):
+        result = []
+        for i, (u, v) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            for j in range(5):
+                a = (i + j / 4) * pi / 2
+                result.append(
+                    self.wall(
+                        d + u * (w * 0.5 - r) + r * cos(a),
+                        z + v * (h * 0.5 - r) + r * sin(a),
+                        offset,
+                    )
+                )
+            if w > 0.46:
+                if i % 2 == 0:
+                    result.extend(
+                        self.wall(d + u * (w * 0.5 - r) * (1 - j / 4), z + v * h * 0.5, offset)
+                        for j in range(1, 8)
+                    )
+                else:
+                    result.extend(
+                        self.wall(d + u * w * 0.5, z + v * (h * 0.5 - r) * (1 - j / 7), offset)
+                        for j in range(1, 14)
+                    )
+        return result + [result[0]]
+
+    def window(self, d, z, w, h):
+        r = min(0.107, w * 0.41)
+
+        def rim(k, t):
+            return self.ring(d, z, w - 2 * k, h - 2 * k, r - k, t)
+
+        # The raised bevel surrounds a recessed tinted insert.
+        edge = rim(0.021, 0.018)
+        inner = rim(0.032, 0.012)
+        self.frames.grid(
+            [rim(-0.014, 0.005), rim(-0.006, 0.016), rim(0.005, 0.022), edge], ALLOY, loop=True
+        )
+        self.frames.grid([edge, inner], DARK, loop=True)
+        center = self.wall(d, z, 0.011)
+        middle = [
+            self.wall(self.front - (p.y + center.y) / 2, (p.z + center.z) / 2, 0.013) for p in inner
+        ]
+        self.windows.grid([inner, middle], GLASS, loop=True)
+        for p, q in zip(middle, middle[1:], strict=False):
+            self.windows.face([center, p, q], GLASS)
+
+    def fitting(self, mesh, d, z, w, h, col, out=0.023):
+        mesh.grid(
+            [[self.wall(d + i * w / 8, z + v * h / 2, out) for i in range(-4, 5)] for v in (-1, 1)],
+            col,
+        )
+
+    def fittings(self):
+        for _level, kind, d, z, w, h in openings(self.data, self.rig.L):
+            if kind == "window":
+                self.window(d, z, w, h)
+                continue
+            is_exit = kind == "exit"
+            rad = 0.089 if is_exit else 0.134
+
+            def outline(k, o, d=d, z=z, w=w, h=h, rad=rad):
+                return self.ring(d, z, w + k, h + k, rad + k * 0.5, o)
+
+            self.seals.grid([outline(0.064, 0.005), outline(0.039, 0.016)], BODY, loop=True)
+            self.seals.grid([outline(0.039, 0.016), outline(0.003, 0.017)], DARK, loop=True)
+            self.seals.grid([outline(0.003, 0.017), outline(-0.021, 0.012)], ALLOY, loop=True)
+            self.window(
+                d,
+                self.data["decks"][_level]["level"] if is_exit else z + 0.09,
+                0.213 if is_exit else 0.153,
+                0.302 if is_exit else 0.18,
+            )
+            self.fitting(self.seals, d, z - 0.17, 0.31 * w, 0.062, DARK)
+            self.fitting(self.seals, d, z - 0.168, 0.25 * w, 0.035, ALLOY, 0.029)
+            self.fitting(self.seals, d, z + 0.5 * h - 0.123, 0.119, 0.042, (192, 36, 34))
+            self.fitting(self.seals, d, z - 0.5 * h + 0.06, w * 0.83, 0.041, METAL)
+            if not is_exit:
+                for t in (-0.29, 0, 0.29):
+                    self.fitting(self.seals, d - w * 0.5, z + t * h, 0.055, 0.086, METAL, 0.026)
+        # Hatch above the C919 flight deck, distinct from the overwing exits.
+        if self.rig.model == "C919":
+            for x in (0.0, 0.35):
+                p0 = None
+                for j in range(13):
+                    d = 3.59 + 0.68 * j / 12
+                    p = self.point(d, x, 0.005)
+                    if p0 and x:
+                        self.details.tube(p0, p, 0.007, METAL, 6)
+                    p0 = p
+            for d in (3.59, 4.27):
+                for j in range(12):
+                    self.details.tube(
+                        self.point(d, 0.35 * j / 12, 0.005),
+                        self.point(d, 0.35 * (j + 1) / 12, 0.005),
+                        0.007,
+                        METAL,
+                        6,
+                    )
+
 
 class StandardShell(Shell):
     """Polar texture chart and simple sections for the remaining airframes."""
@@ -126,18 +231,42 @@ class StandardShell(Shell):
         ds = {p[0] for p in points} | {rig.landing.nose_split}
         for a, b, _n, _label in rig.landing.bays:
             ds.update([a, (a + b) * 0.5, b])
+        # Fit window bevels to sampled skin even at the taper. Using the raw
+        # sparse stations here leaves gaps at the rear service door.
+        for (a, *_), (b, *_) in zip(points, points[1:], strict=False):
+            count = ceil((b - a) / 0.45)
+            ds.update(mix(a, b, j / count) for j in range(1, count))
         self.ds = sorted(ds)
         self.surface = Mesh()
         self.loft()
         self.surface.finish(rig.root, "pressure hull").setTag("side", str(side))
+        self.data = {"decks": [DECKS[rig.spec.get("cabin", rig.model)]]}
+        self.frames, self.seals, self.windows = Mesh(), Mesh(), Mesh()
+        self.fittings()
+        self.frames.finish(rig.root, "cabin reveals")
+        self.seals.finish(rig.root, "exit markings and handles")
+        self.windows.finish(rig.root, "cabin glazing", kind=7)
 
     def chart(self, p):
         d = self.front - p.y
         r, h, k = self.sample(d)
         a = atan2(abs(p.x) / r, (2 * p.z - h - k) / (h - k))
         t = max(0.0, min(1.0, (0.088 - d / self.rig.L) / 0.048))
+        v = 1 - a / pi
+        deck = DECKS[self.rig.spec.get("cabin", self.rig.model)]
+        # Hold the window line fixed on the UV chart through aft taper.
+        if 0.095 < d / self.rig.L < 0.87:
+            angle = atan2(
+                sqrt(max(0, 1 - ((2 * deck["level"] - h - k) / (h - k)) ** 2)),
+                (2 * deck["level"] - h - k) / (h - k),
+            )
+            v += (
+                (angle / pi - 326 / 768)
+                * max(0, 1 - abs(p.z - deck["level"]) / 1.45)
+                * min(1, (d / self.rig.L - 0.095) * 28, (0.87 - d / self.rig.L) * 24)
+            )
         return 0.5 + self.s * p.y / self.rig.L, mix(
-            1 - a / pi, 0.5 + (p.z - self.rig.Z) * 0.3183 / self.rig.R, t * t * (3 - 2 * t)
+            v, 0.5 + (p.z - self.rig.Z) * 0.3183 / self.rig.R, t * t * (3 - 2 * t)
         )
 
 
@@ -302,110 +431,3 @@ class Hull(Shell):
             self.details.tube(w(0.075, 0.042), w(0.49, 0.17), 0.011, TIRE, 8)
             self.details.tube(w(0.225, 0.137), w(0.84, 0.189), 0.016, TIRE, 9)
             self.details.tube(w(0.075, 0.042), w(0.075, 0.075), 0.027, DARK, 12)
-
-    def wall(self, d, z, offset):
-        r, h, k = self.sample(d)
-        return Vec3(
-            self.s * (offset + r * sqrt(max(0.0, 1 - ((2 * z - h - k) / (h - k)) ** 2))),
-            self.front - d,
-            z,
-        )
-
-    def ring(self, d, z, w, h, r, offset):
-        result = []
-        for i, (u, v) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
-            for j in range(5):
-                a = (i + j / 4) * pi / 2
-                result.append(
-                    self.wall(
-                        d + u * (w * 0.5 - r) + r * cos(a),
-                        z + v * (h * 0.5 - r) + r * sin(a),
-                        offset,
-                    )
-                )
-            if w > 0.46:
-                if i % 2 == 0:
-                    result.extend(
-                        self.wall(d + u * (w * 0.5 - r) * (1 - j / 4), z + v * h * 0.5, offset)
-                        for j in range(1, 8)
-                    )
-                else:
-                    result.extend(
-                        self.wall(d + u * w * 0.5, z + v * (h * 0.5 - r) * (1 - j / 7), offset)
-                        for j in range(1, 14)
-                    )
-        return result + [result[0]]
-
-    def window(self, d, z, w, h):
-        r = min(0.107, w * 0.41)
-
-        def rim(k, t):
-            return self.ring(d, z, w - 2 * k, h - 2 * k, r - k, t)
-
-        # The raised bevel surrounds a recessed tinted insert.
-        edge = rim(0.021, 0.018)
-        inner = rim(0.032, 0.012)
-        self.frames.grid(
-            [rim(-0.014, 0.005), rim(-0.006, 0.016), rim(0.005, 0.022), edge], ALLOY, loop=True
-        )
-        self.frames.grid([edge, inner], DARK, loop=True)
-        center = self.wall(d, z, 0.011)
-        middle = [
-            self.wall(self.front - (p.y + center.y) / 2, (p.z + center.z) / 2, 0.013) for p in inner
-        ]
-        self.windows.grid([inner, middle], GLASS, loop=True)
-        for p, q in zip(middle, middle[1:], strict=False):
-            self.windows.face([center, p, q], GLASS)
-
-    def fitting(self, mesh, d, z, w, h, col, out=0.023):
-        mesh.grid(
-            [[self.wall(d + i * w / 8, z + v * h / 2, out) for i in range(-4, 5)] for v in (-1, 1)],
-            col,
-        )
-
-    def fittings(self):
-        for _level, kind, d, z, w, h in openings(self.data, self.rig.L):
-            if kind == "window":
-                self.window(d, z, w, h)
-                continue
-            is_exit = kind == "exit"
-            rad = 0.089 if is_exit else 0.134
-
-            def outline(k, o, d=d, z=z, w=w, h=h, rad=rad):
-                return self.ring(d, z, w + k, h + k, rad + k * 0.5, o)
-
-            self.seals.grid([outline(0.064, 0.005), outline(0.039, 0.016)], BODY, loop=True)
-            self.seals.grid([outline(0.039, 0.016), outline(0.003, 0.017)], DARK, loop=True)
-            self.seals.grid([outline(0.003, 0.017), outline(-0.021, 0.012)], ALLOY, loop=True)
-            self.window(
-                d,
-                z + 0.079 if is_exit else z + 0.16,
-                0.213 if is_exit else 0.153,
-                0.302 if is_exit else 0.18,
-            )
-            self.fitting(self.seals, d, z - 0.17, 0.31 * w, 0.062, DARK)
-            self.fitting(self.seals, d, z - 0.168, 0.25 * w, 0.035, ALLOY, 0.029)
-            self.fitting(self.seals, d, z + 0.5 * h - 0.123, 0.119, 0.042, (192, 36, 34))
-            self.fitting(self.seals, d, z - 0.5 * h + 0.06, w * 0.83, 0.041, METAL)
-            if not is_exit:
-                for t in (-0.29, 0, 0.29):
-                    self.fitting(self.seals, d - w * 0.5, z + t * h, 0.055, 0.086, METAL, 0.026)
-        # Hatch above the C919 flight deck, distinct from the overwing exits.
-        if self.rig.model == "C919":
-            for x in (0.0, 0.35):
-                p0 = None
-                for j in range(13):
-                    d = 3.59 + 0.68 * j / 12
-                    p = self.point(d, x, 0.005)
-                    if p0 and x:
-                        self.details.tube(p0, p, 0.007, METAL, 6)
-                    p0 = p
-            for d in (3.59, 4.27):
-                for j in range(12):
-                    self.details.tube(
-                        self.point(d, 0.35 * j / 12, 0.005),
-                        self.point(d, 0.35 * (j + 1) / 12, 0.005),
-                        0.007,
-                        METAL,
-                        6,
-                    )

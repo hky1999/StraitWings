@@ -1,4 +1,6 @@
 {
+  "A321neo-classic": {"series":"A321neo","cabin":"A321","engine":"PW1133G-JM"},
+  "A321neo-single": {"series":"A321neo","cabin":"A321neo-single"},
   "A320neo-PW": {
     "series": "A320neo",
     "engine": "PW1127G-JM",

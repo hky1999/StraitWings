@@ -2,59 +2,15 @@
 
 from PIL import ImageDraw
 
-from .design import HALF, structure
+from .design import HALF
 from .ng import NG_DOORS, NG_EXITS, ng_chart, window_height
 
 INK = (26, 43, 72)
 
 
 def cabin_marks(im, series, length, wide, side):
-    if structure(series):
-        return  # These have separate bevels, glass and frames on the airframe.
-    d = ImageDraw.Draw(im)
     if series in ("737-800", "737 MAX 8"):
-        ng_marks(d, side, im.height / 640)
-        return
-
-    def at(t, h):
-        return round(2048 + side * (0.5 - t) * 4095), round(h)
-
-    def rect(t, h, w, b, c, outline=None, r=0, pen=2):
-        x, y = at(t, h)
-        d.rounded_rectangle(
-            (x - w / 2, y - b / 2, x + w / 2, y + b / 2), r, fill=c, outline=outline, width=pen
-        )
-
-    # Window and door spacing by fuselage length, including the partial 747 upper deck.
-    def deck(start, end, y, h, doors):
-        width = h * 0.66
-        n = round((end - start) * length / 0.538)
-        for j in range(n + 1):
-            u = start + j * (end - start) / n
-            if min(abs(u - v) for v in doors) < 0.77 / length:
-                continue
-            rect(u, y, width, h, "#a4b1bc", r=h * 0.24)
-            rect(u, y, width * 0.81, h * 0.83, INK, r=h * 0.21)
-            rect(u, y - h * 0.1, width * 0.67, h * 0.45, "#456180", r=h * 0.17)
-        for t in doors:
-            w = 4096 * 0.87 / length
-            rect(t, y + 0.56 * h, w, h * 4.5, None, "#8996a4", h * 0.36, 3)
-            rect(t, y - 0.12 * h, 0.38 * h, 0.39 * h, INK, r=h * 0.16)
-            rect(t, y + 0.42 * h, 0.73 * w, 5, "#718190")
-            rect(t, y + 2.74 * h, w, 7, INK)
-
-    doors = [0.115, 0.475, 0.502, 0.812]
-    if wide:
-        doors = [0.101, 0.294, 0.583, 0.814]
-    if series == "777-300ER":
-        doors = [0.099, 0.25, 0.456, 0.651, 0.827]
-    if series == "A321":
-        doors = [0.107, 0.317, 0.634, 0.83]
-    if series == "A321neo":
-        doors = [0.104, 0.436, 0.462, 0.652, 0.835]
-    if series in ("A319", "737-700"):
-        doors = [0.132, 0.495, 0.797]
-    deck(doors[0], doors[-1], 340, 27 if wide else 44, doors)
+        ng_marks(ImageDraw.Draw(im), side, im.height / 640)
 
 
 def ng_marks(d, side, scale):
