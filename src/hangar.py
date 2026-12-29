@@ -433,10 +433,13 @@ class Hangar(DesktopWindow, ShowBase):
         return task.cont
 
     def snapshot(self, name):
+        (ROOT / ".local").mkdir(exist_ok=True)
         self.refresh(0)
         for _ in range(4):
             self.graphicsEngine.renderFrame()
-        self.win.saveScreenshot(Filename.fromOsSpecific(str(ROOT / ".local" / (name + ".png"))))
+        target = ROOT / ".local" / (name + ".png")
+        if not self.win.saveScreenshot(Filename.fromOsSpecific(str(target))):
+            raise OSError(target)
 
 
 def main(capture=False, size=None):
