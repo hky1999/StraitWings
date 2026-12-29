@@ -34,7 +34,7 @@ def decide(hint, *, route=False):
         "additionalProperties": False,
     }
     prompt = """Read the first keyboard symbol in the game's center instruction banner, BEFORE the bullet · . Output that key as a JSON object. This is a button matching task.
-按住 W means keep pressing W even at full throttle. Ignore the future reminder after the bullet (145 KT 抬轮).
+按住 W means keep pressing W even at full throttle. Ignore the future reminder after the bullet (e.g. 145 KT 抬轮).
 Only if the actual down arrow ↓ is shown as the first symbol, use ArrowDown. ↑ means ArrowUp.
 G means G. S means S. If no button is displayed (保持爬升 or 对正跑道), choose WAIT.
 Return one JSON object with the field key."""
@@ -83,7 +83,7 @@ Return one JSON object with the field key."""
 def phase(f):
     if f.airborne:
         return "gear" if f.gear_down else "climb"
-    return "roll" if f.v * KT < 145 else "rotate"
+    return "roll" if f.v * KT < f.spec.rotate else "rotate"
 
 
 class Pilot:
@@ -193,7 +193,7 @@ class Pilot:
         if f.end or f.success or not self.started:
             return Controls()
         if not f.airborne:
-            return Controls(throttle=1, stick=float(f.v * KT >= 145 and f.pitch < 10))
+            return Controls(throttle=1, stick=float(f.v * KT >= f.spec.rotate and f.pitch < 10))
         if f.gear_down and f.w > 0 and f.z > 1 and (self.agreed == "gear" or f.z * FT >= 145):
             self.actions.append(
                 ("G", "model" if self.agreed == "gear" else "assist", round(f.z * FT, 1))

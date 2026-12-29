@@ -1,0 +1,19 @@
+{
+  "737-700": {"layout":"NG","fov":99,"captain":-0.15,"panel":0.82,"brow":0.51,"control_y":0.613},
+  "737-800": {"layout":"NG","fov":98,"captain":-0.158,"panel":0.84,"brow":0.52,"control_y":0.628},
+  "737 MAX 8": {"layout":"MAX","fov":98,"captain":-0.151,"panel":0.855,"brow":0.52,"control_y":0.618},
+  "A319": {"layout":"EFIS","fov":102,"captain":-0.177,"panel":0.817,"brow":0.54,"control_y":0.475},
+  "A320": {"layout":"EFIS","fov":102,"captain":-0.18,"panel":0.832,"brow":0.55,"control_y":0.481},
+  "A320neo": {"layout":"EFIS","fov":101,"captain":-0.17,"panel":0.846,"brow":0.55,"control_y":0.485},
+  "A321": {"layout":"EFIS","fov":101,"captain":-0.166,"panel":0.831,"brow":0.56,"control_y":0.498},
+  "A321neo": {"layout":"EFIS","fov":101,"captain":-0.168,"panel":0.851,"brow":0.56,"control_y":0.502},
+  "A330-200": {"layout":"ECAM","fov":103,"captain":-0.168,"panel":0.866,"brow":0.6,"control_y":0.49},
+  "A330-300": {"layout":"ECAM","fov":102,"captain":-0.172,"panel":0.872,"brow":0.6,"control_y":0.502},
+  "A350-900": {"layout":"XWB","fov":105,"captain":-0.159,"panel":0.91,"brow":0.63,"control_y":0.5},
+  "A380-800": {"layout":"A380","fov":107,"captain":-0.162,"panel":0.924,"brow":0.66,"control_y":0.49},
+  "C919": {"layout":"COMAC","fov":102,"captain":-0.176,"panel":0.868,"brow":0.57,"control_y":0.498},
+  "747-8": {"layout":"JUMBO","fov":105,"captain":-0.156,"panel":0.87,"brow":0.61,"control_y":0.636},
+  "777-300ER": {"layout":"TRIPLE","fov":103,"captain":-0.146,"panel":0.885,"brow":0.615,"control_y":0.642},
+  "787-8": {"layout":"DREAM","fov":104,"captain":-0.154,"panel":0.908,"brow":0.625,"control_y":0.631},
+  "787-9": {"layout":"DREAM","fov":104,"captain":-0.154,"panel":0.912,"brow":0.625,"control_y":0.635}
+}

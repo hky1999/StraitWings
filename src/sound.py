@@ -5,7 +5,7 @@ import wave
 import numpy as np
 from panda3d.core import Filename
 
-from .mesh import ROOT
+from .session import STATE
 
 
 def loops():
@@ -14,7 +14,7 @@ def loops():
     frequencies = np.fft.rfftfreq(len(t), 1 / rate)
     rng = np.random.default_rng(737)
     for name, cutoff in (("turbine", 660), ("wind", 1400)):
-        path = ROOT / ".local" / (name + ".wav")
+        path = STATE / (name + ".wav")
         if not path.is_file():
             spectrum = np.fft.rfft(rng.normal(size=len(t)))
             spectrum *= np.minimum(1, frequencies / 50) / (1 + (frequencies / cutoff) ** 2)

@@ -12,7 +12,7 @@ if errorlevel 1 (
   ".venv\Scripts\python.exe" -m pip install -r requirements.txt
   if errorlevel 1 goto fail
 )
-".venv\Scripts\python.exe" -m src.game %*
+".venv\Scripts\python.exe" desktop.py %*
 if errorlevel 1 goto fail
 exit /b 0
 :fail

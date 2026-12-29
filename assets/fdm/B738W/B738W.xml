@@ -2,72 +2,199 @@
 <fdm_config name="B738W" version="2.0" release="ALPHA">
   <fileheader>
     <author>Strait Wings</author>
-    <description>Original 737-800W game approximation. See docs/MODELING.md.</description>
+    <description>737-800 / fixed training load, game control augmentation. See docs/Dynamics.md.</description>
   </fileheader>
   <metrics>
     <wingarea unit="M2">124.6</wingarea>
     <wingspan unit="M">35.79</wingspan>
-    <chord unit="M">3.96</chord>
-    <htailarea unit="M2">32.8</htailarea>
-    <htailarm unit="M">15.5</htailarm>
-    <vtailarea unit="M2">26.5</vtailarea>
-    <vtailarm unit="M">14.8</vtailarm>
-    <location name="AERORP" unit="M"><x>0</x><y>0</y><z>0</z></location>
-    <location name="EYEPOINT" unit="M"><x>-16</x><y>-.5</y><z>.74</z></location>
-    <location name="VRP" unit="M"><x>0</x><y>0</y><z>0</z></location>
+    <chord unit="M">4.17</chord>
+    <htailarea unit="M2">32.6452</htailarea>
+    <htailarm unit="M">15.3933</htailarm>
+    <vtailarea unit="M2">23.9232</vtailarea>
+    <vtailarm unit="M">14.80125</vtailarm>
+    <location unit="M" name="AERORP">
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </location>
+    <location unit="M" name="EYEPOINT">
+      <x>-16.2585</x>
+      <y>-0.51</y>
+      <z>0.8</z>
+    </location>
+    <location unit="M" name="VRP">
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </location>
   </metrics>
   <mass_balance>
-    <!-- Effective fixed loaded mass. Inertias estimated for this load. -->
-    <ixx unit="KG*M2">1840000</ixx>
-    <iyy unit="KG*M2">3230000</iyy>
-    <izz unit="KG*M2">4730000</izz>
-    <ixz unit="KG*M2">0</ixz>
+    <ixx unit="KG*M2">1834857</ixx>
+    <iyy unit="KG*M2">4674889</iyy>
+    <izz unit="KG*M2">6060574</izz>
     <emptywt unit="KG">62000</emptywt>
-    <location name="CG" unit="M"><x>0</x><y>0</y><z>0</z></location>
+    <location unit="M" name="CG">
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </location>
   </mass_balance>
-  <ground_reactions/>
-  <propulsion/>
-  <flight_control name="Game control forces">
-    <property>sw/cl</property>
-    <property>sw/cd</property>
-    <property>sw/thrust-lb</property>
+  <ground_reactions />
+  <external_reactions>
+    <force frame="BODY" name="fan0">
+      <location unit="M">
+        <x>0</x>
+        <y>-5.40429</y>
+        <z>0</z>
+      </location>
+      <direction>
+        <x>1</x>
+        <y>0</y>
+        <z>0</z>
+      </direction>
+    </force>
+    <force frame="BODY" name="fan1">
+      <location unit="M">
+        <x>0</x>
+        <y>5.40429</y>
+        <z>0</z>
+      </location>
+      <direction>
+        <x>1</x>
+        <y>0</y>
+        <z>0</z>
+      </direction>
+    </force>
+  </external_reactions>
+  <propulsion />
+  <flight_control name="Training controls">
+    <property>sw/flaps</property>
+    <property>sw/gear</property>
+    <property>sw/spoilers</property>
     <property>sw/roll-rate</property>
     <property>sw/pitch-rate</property>
     <property>sw/yaw-rate</property>
   </flight_control>
   <aerodynamics>
+    <function name="aero/sw/cl">
+      <product>
+        <sum>
+          <table>
+            <independentVar lookup="row">aero/alpha-deg</independentVar>
+            <tableData>
+            -90  -0.180000000
+            -14  -0.608826957
+            -9  -0.369071831
+            0  0.350193548
+            12  1.309214054
+            15  1.469050805
+            21  1.149377303
+            32  0.749785426
+            90  0.200000000
+          </tableData>
+          </table>
+          <table>
+            <independentVar lookup="row">sw/flaps</independentVar>
+            <tableData>
+            0  0.000000000
+            1  0.107921561
+            5  0.229620343
+            15  0.469858117
+            30  0.730115704
+            40  0.832331903
+          </tableData>
+          </table>
+        </sum>
+        <sum>
+          <value>1</value>
+          <product>
+            <value>-0.6</value>
+            <property>sw/spoilers</property>
+          </product>
+        </sum>
+      </product>
+    </function>
+    <function name="aero/sw/cd">
+      <sum>
+        <value>0.0195</value>
+        <product>
+          <value>0.0421</value>
+          <property>aero/sw/cl</property>
+          <property>aero/sw/cl</property>
+        </product>
+        <product>
+          <value>0.00155</value>
+          <property>sw/flaps</property>
+        </product>
+        <product>
+          <value>0.017</value>
+          <property>sw/gear</property>
+        </product>
+        <product>
+          <value>0.12</value>
+          <property>sw/spoilers</property>
+        </product>
+      </sum>
+    </function>
     <axis name="DRAG">
-      <function name="aero/coefficient/net-drag">
-        <difference><product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>sw/cd</property></product>
-        <property>sw/thrust-lb</property></difference>
+      <function name="aero/force/sw-drag">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <property>aero/sw/cd</property>
+        </product>
       </function>
     </axis>
     <axis name="LIFT">
-      <function name="aero/coefficient/lift">
-        <product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>sw/cl</property></product>
+      <function name="aero/force/sw-lift">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <property>aero/sw/cl</property>
+        </product>
       </function>
     </axis>
     <axis name="SIDE">
-      <function name="aero/coefficient/side">
-        <product><value>-1.4</value><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>aero/beta-rad</property></product>
+      <function name="aero/force/sw-side">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <value>-1.33</value>
+          <property>aero/beta-rad</property>
+        </product>
       </function>
     </axis>
     <axis name="ROLL">
-      <function name="aero/coefficient/roll">
-        <product><value>5400000</value><difference><property>sw/roll-rate</property>
-        <property>velocities/p-rad_sec</property></difference></product>
+      <function name="aero/force/sw-roll">
+        <product>
+          <value>5413284.571223571</value>
+          <difference>
+            <property>sw/roll-rate</property>
+            <property>velocities/p-rad_sec</property>
+          </difference>
+        </product>
       </function>
     </axis>
     <axis name="PITCH">
-      <function name="aero/coefficient/pitch">
-        <product><value>9500000</value><difference><property>sw/pitch-rate</property>
-        <property>velocities/q-rad_sec</property></difference></product>
+      <function name="aero/force/sw-pitch">
+        <product>
+          <value>13792084.202215934</value>
+          <difference>
+            <property>sw/pitch-rate</property>
+            <property>velocities/q-rad_sec</property>
+          </difference>
+        </product>
       </function>
     </axis>
     <axis name="YAW">
-      <function name="aero/coefficient/yaw">
-        <product><value>13950000</value><difference><property>sw/yaw-rate</property>
-        <property>velocities/r-rad_sec</property></difference></product>
+      <function name="aero/force/sw-yaw">
+        <product>
+          <value>17880198.32807218</value>
+          <difference>
+            <property>sw/yaw-rate</property>
+            <property>velocities/r-rad_sec</property>
+          </difference>
+        </product>
       </function>
     </axis>
   </aerodynamics>

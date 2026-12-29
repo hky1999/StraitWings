@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fdm_config name="A388" version="2.0" release="ALPHA">
+  <fileheader>
+    <author>Strait Wings</author>
+    <description>A380-800 / fixed training load, game control augmentation. See docs/Dynamics.md.</description>
+  </fileheader>
+  <metrics>
+    <wingarea unit="M2">845</wingarea>
+    <wingspan unit="M">79.75</wingspan>
+    <chord unit="M">12.01</chord>
+    <htailarea unit="M2">221.39</htailarea>
+    <htailarm unit="M">28.3608</htailarm>
+    <vtailarea unit="M2">162.24</vtailarea>
+    <vtailarm unit="M">27.27</vtailarm>
+    <location unit="M" name="AERORP">
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </location>
+    <location unit="M" name="EYEPOINT">
+      <x>-32.1355</x>
+      <y>-0.51</y>
+      <z>0.8</z>
+    </location>
+    <location unit="M" name="VRP">
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </location>
+  </metrics>
+  <mass_balance>
+    <ixx unit="KG*M2">55838296</ixx>
+    <iyy unit="KG*M2">129645895</iyy>
+    <izz unit="KG*M2">172685782</izz>
+    <emptywt unit="KG">380000</emptywt>
+    <location unit="M" name="CG">
+      <x>0</x>
+      <y>0</y>
+      <z>0</z>
+    </location>
+  </mass_balance>
+  <ground_reactions />
+  <external_reactions>
+    <force frame="BODY" name="fan0">
+      <location unit="M">
+        <x>0</x>
+        <y>-24.563</y>
+        <z>0</z>
+      </location>
+      <direction>
+        <x>1</x>
+        <y>0</y>
+        <z>0</z>
+      </direction>
+    </force>
+    <force frame="BODY" name="fan1">
+      <location unit="M">
+        <x>0</x>
+        <y>-11.56375</y>
+        <z>0</z>
+      </location>
+      <direction>
+        <x>1</x>
+        <y>0</y>
+        <z>0</z>
+      </direction>
+    </force>
+    <force frame="BODY" name="fan2">
+      <location unit="M">
+        <x>0</x>
+        <y>11.56375</y>
+        <z>0</z>
+      </location>
+      <direction>
+        <x>1</x>
+        <y>0</y>
+        <z>0</z>
+      </direction>
+    </force>
+    <force frame="BODY" name="fan3">
+      <location unit="M">
+        <x>0</x>
+        <y>24.563</y>
+        <z>0</z>
+      </location>
+      <direction>
+        <x>1</x>
+        <y>0</y>
+        <z>0</z>
+      </direction>
+    </force>
+  </external_reactions>
+  <propulsion />
+  <flight_control name="Training controls">
+    <property>sw/flaps</property>
+    <property>sw/gear</property>
+    <property>sw/spoilers</property>
+    <property>sw/roll-rate</property>
+    <property>sw/pitch-rate</property>
+    <property>sw/yaw-rate</property>
+  </flight_control>
+  <aerodynamics>
+    <function name="aero/sw/cl">
+      <product>
+        <sum>
+          <table>
+            <independentVar lookup="row">aero/alpha-deg</independentVar>
+            <tableData>
+            -90  -0.180000000
+            -14  -0.491410687
+            -9  -0.279939594
+            0  0.354473684
+            12  1.200358055
+            15  1.341338784
+            21  1.059377327
+            32  0.706925506
+            90  0.200000000
+          </tableData>
+          </table>
+          <table>
+            <independentVar lookup="row">sw/flaps</independentVar>
+            <tableData>
+            0  0.000000000
+            1  0.047000000
+            5  0.100000000
+            15  0.319565360
+            30  0.557427832
+            40  0.635467729
+          </tableData>
+          </table>
+        </sum>
+        <sum>
+          <value>1</value>
+          <product>
+            <value>-0.6</value>
+            <property>sw/spoilers</property>
+          </product>
+        </sum>
+      </product>
+    </function>
+    <function name="aero/sw/cd">
+      <sum>
+        <value>0.0164</value>
+        <product>
+          <value>0.0495</value>
+          <property>aero/sw/cl</property>
+          <property>aero/sw/cl</property>
+        </product>
+        <product>
+          <value>0.00155</value>
+          <property>sw/flaps</property>
+        </product>
+        <product>
+          <value>0.012</value>
+          <property>sw/gear</property>
+        </product>
+        <product>
+          <value>0.12</value>
+          <property>sw/spoilers</property>
+        </product>
+      </sum>
+    </function>
+    <axis name="DRAG">
+      <function name="aero/force/sw-drag">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <property>aero/sw/cd</property>
+        </product>
+      </function>
+    </axis>
+    <axis name="LIFT">
+      <function name="aero/force/sw-lift">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <property>aero/sw/cl</property>
+        </product>
+      </function>
+    </axis>
+    <axis name="SIDE">
+      <function name="aero/force/sw-side">
+        <product>
+          <property>aero/qbar-psf</property>
+          <property>metrics/Sw-sqft</property>
+          <value>-1.20103884</value>
+          <property>aero/beta-rad</property>
+        </product>
+      </function>
+    </axis>
+    <axis name="ROLL">
+      <function name="aero/force/sw-roll">
+        <product>
+          <value>134338834.02702123</value>
+          <difference>
+            <property>sw/roll-rate</property>
+            <property>velocities/p-rad_sec</property>
+          </difference>
+        </product>
+      </function>
+    </axis>
+    <axis name="PITCH">
+      <function name="aero/force/sw-pitch">
+        <product>
+          <value>311909202.9547081</value>
+          <difference>
+            <property>sw/pitch-rate</property>
+            <property>velocities/q-rad_sec</property>
+          </difference>
+        </product>
+      </function>
+    </axis>
+    <axis name="YAW">
+      <function name="aero/force/sw-yaw">
+        <product>
+          <value>415456922.42999005</value>
+          <difference>
+            <property>sw/yaw-rate</property>
+            <property>velocities/r-rad_sec</property>
+          </difference>
+        </product>
+      </function>
+    </axis>
+  </aerodynamics>
+</fdm_config>

@@ -4,8 +4,12 @@ from math import cos, pi, radians, sin
 
 from PIL import Image, ImageDraw
 
+from .design import read
 from .flight import FT, KT
 from .mesh import WHITE, Mesh, font, texture
+from .performance import performance
+
+LAYOUTS = read("cockpits")
 
 CHARCOAL = (31, 38, 46)
 PANEL = (65, 72, 79)
@@ -17,7 +21,10 @@ PINK = (237, 112, 239)
 CYAN = (90, 226, 255)
 
 
-def readouts(f):
+def readouts(f, layout=None):
+    layout = layout or LAYOUTS[f.spec.series]
+    style = layout["layout"]
+    airbus = f.spec.series.startswith("A")
     im = Image.new("RGB", (1428, 420), INK)
     d = ImageDraw.Draw(im)
 
@@ -54,7 +61,13 @@ def readouts(f):
         txt(x, 210, label, 27)
     d.rectangle((0, 0, 452, 38), INK)
     d.rectangle((0, 371, 452, 420), INK)
-    txt(220, 21, "SPD     |     HDG     |     ALT", 20, GREEN)
+    txt(
+        220,
+        21,
+        "SPEED   |   HDG   |   ALT" if airbus else "SPD     |     HDG     |     ALT",
+        20,
+        GREEN,
+    )
     txt(223, 395, f"{f.heading:03.0f} MAG", 24)
     for s in (-1, 1):
         d.line([(223 + 90 * s, 210), (223 + 43 * s, 210), (223 + 43 * s, 223)], INK, 10)
@@ -79,6 +92,35 @@ def readouts(f):
     d.line((711 + drift, 64, 711 + drift, 380), PINK, 3)
     d.polygon([(711, 317), (695, 345), (711, 340), (727, 345)], WHITE)
     txt(711, 396, f"VS {f.w * 197:+.0f} FPM", 21, GREEN)
+    n = f.spec.engines
+    if n == 4 or airbus or style == "COMAC":
+        label = "ECAM" if airbus else "EICAS"
+        txt(1190, 23, f"{label}   {f.spec.series}", 22, CYAN)
+        for i in range(n):
+            x = 963 + (i + 0.5) * 461 / n
+            txt(x, 66, f"ENG {i + 1}", 18, WHITE)
+            for y, pct, name in ((140, 21 + 78 * f.power, "N1"), (273, 31 + 57 * f.power, "N2")):
+                r = 47 if n == 4 else 58
+                box = x - r, y - r, x + r, y + r
+                d.arc(box, 150, 390, WHITE, 3)
+                d.arc(box, 150, 150 + 2.4 * pct, GREEN, 4)
+                a = radians(150 + 2.4 * pct)
+                d.line([x, y, x + r * cos(a), y + r * sin(a)], GREEN, 3)
+                txt(x, y + 19, f"{pct:.1f}", 20, GREEN)
+                txt(x, y + 43, name, 15, CYAN)
+        txt(1193, 359, f"FLAPS {f.flaps:02.0f}   GEAR {f.gear * 100:03.0f}%", 21, GREEN)
+        txt(1193, 393, f"V APP {f.spec.ref * KT:.0f}   VR {f.spec.rotate}", 20, CYAN)
+    else:
+        twin_gauges(f, d, txt)
+    if style in ("MAX", "DREAM", "XWB", "COMAC", "A380"):
+        # The captain's primary and navigation pages share a continuous wide panel.
+        d.rectangle((456, 0, 474, 419), INK)
+        d.line([465, 38, 465, 393], (49, 86, 98), 2)
+        d.line([4, 417, 945, 417], CYAN, 2)
+    return im
+
+
+def twin_gauges(f, d, txt):
     for x in (1080, 1310):
         for y, pct in ((105, 21 + f.power * 78), (277, 31 + f.power * 57)):
             d.ellipse((x - 70, y - 70, x + 70, y + 70), fill=(26, 32, 39))
@@ -90,18 +132,32 @@ def readouts(f):
     txt(1194, 88, "N1", 22, CYAN)
     txt(1194, 257, "N2", 22, CYAN)
     txt(1195, 390, f"FLAPS {f.flaps:.0f}    TRIM {f.trim:+.1f}", 23, GREEN)
-    return im
 
 
 class Cockpit:
-    def __init__(self, world):
-        self.root = world.attachNewNode("flight deck")
+    def __init__(self, world, mesh="737-800"):
+        self.spec = performance(mesh)
+        self.layout = layout = LAYOUTS[self.spec.series]
+        self.style = style = layout["layout"]
+        self.side = self.spec.series.startswith("A") or style == "COMAC"
+        self.root = world.attachNewNode("flight deck " + mesh)
+        self.root.setTag("airframe", mesh)
+        self.wide = style in ("MAX", "DREAM", "XWB", "COMAC", "A380")
+        panel = (
+            (56, 76, 94)
+            if self.side
+            else (88, 71, 60)
+            if style in ("JUMBO", "TRIPLE")
+            else (55, 62, 70)
+        )
+        self.colour = panel
+        self.systems()
         m = Mesh()
         # Local coordinate system relative to the pilot's eye.
-        m.box((0.24, 1.1, -0.86), (3.34, 0.36, 1.4), PANEL)
+        m.box((0.24, 1.1, -0.86), (3.34, 0.36, 1.4), panel)
         m.box((0, 0.51, -0.99), (3.1, 0.96, 0.21), CHARCOAL)
         m.box((0.1, 0.81, -0.72), (2.86, 0.12, 0.245), CHARCOAL)
-        for x in (-0.625, 0.791):
+        for x in (0.82,) if self.wide else (-0.625, 0.791):
             m.box((x, 0.81, -0.448), (0.145, 0.095, 0.31), CHARCOAL)
             for j in range(6):
                 for i in (-1, 1):
@@ -111,15 +167,31 @@ class Cockpit:
                         (0.023, 0.002, 0.004),
                         GREEN if j in [1, 3, 5] else GOLD,
                     )
-        for x in (-0.94, -0.8):
+        for x in () if self.wide else (-0.94, -0.8):
             for j in range(5):
                 m.box((x, 0.79, -0.32 - j * 0.055), (0.118, 0.045, 0.041), CHARCOAL)
                 m.box((x, 0.765, -0.32 - j * 0.055), (0.091, 0.014, 0.022), EDGE)
                 m.box((x, 0.755, -0.32 - j * 0.055), (0.065, 0.004, 0.005), WHITE)
         m.box((0.24, 0.94, -0.16), (3.48, 0.42, 0.07), CHARCOAL)
         m.box((0.24, 0.875, -0.213), (3.38, 0.095, 0.124), EDGE)
-        m.box((0.14, 0.66, 0.56), (3.42, 1.02, 0.20), PANEL)
-        for x, s in [(-0.61, -1), (0.535, 1), (1.445, 1)]:
+        m.box((0.14, 0.66, 0.56), (3.42, 1.02, 0.20), panel)
+        if style == "DREAM":
+            m.box((-0.12, 0.80, 0.444), (0.56, 0.29, 0.06), CHARCOAL)
+            m.tube((-0.25, 0.71, 0.43), (-0.25, 0.98, 0.26), 0.013, EDGE)
+        if style in ("JUMBO", "TRIPLE"):
+            m.tube((-0.37, 1.14, -0.169), (-0.88, 1.1, 0.39), 0.022, panel)
+        if self.side:
+            # Recessed annunciators on the side-stick flight decks.
+            for x in (-0.632, 0.657):
+                m.box((x, 0.749, -0.168), (0.117, 0.054, 0.093), panel)
+                for j in (-1, 1):
+                    m.box((x, 0.716, -0.169 + 0.018 * j), (0.077, 0.012, 0.024), INK)
+                    m.box(
+                        (x, 0.707, -0.17 + 0.018 * j),
+                        (0.037, 0.003, 0.005),
+                        GOLD if j == 1 else GREEN,
+                    )
+        for x, s in [(-layout["brow"] * 1.1, -1), (layout["brow"], 1), (1.445, 1)]:
             m.tube((x, 1.07, -0.18), (x * 0.82, 0.8, 0.53), 0.042, CHARCOAL)
             m.tube((x + 0.017 * s, 1.07, -0.16), (x * 0.82 + 0.017 * s, 0.8, 0.53), 0.043, EDGE)
             m.tube((x, 1.08, -0.14), (x * 0.44, 1.07, -0.095), 0.008, INK)
@@ -129,21 +201,22 @@ class Cockpit:
             m.tube((x, 0.798, -0.224), (x, 0.789, -0.224), 0.018, EDGE)
             m.box((x, 0.784, -0.213), (0.003, 0.003, 0.009), WHITE)
         m.box((0.171, 0.825, -0.45), (1.18, 0.05, 0.374), CHARCOAL)
-        for x in (-0.497, 0.854):
+        for x in (-0.755, 0.928) if self.wide else (-0.497, 0.905):
             for i in range(6):
                 m.tube((x, 0.87, -0.32 - i * 0.052), (x, 0.79, -0.32 - i * 0.052), 0.018, EDGE)
         m.finish(self.root, "glareshield and brow").setZ(-0.054)
-        strip = Image.new("RGB", (1840, 120), PANEL)
+        strip = Image.new("RGB", (1840, 120), panel)
         d = ImageDraw.Draw(strip)
+        modes = self.side and style != "COMAC"
         for i, (name, number) in enumerate(
             (
-                ("COURSE", "050"),
-                ("A/T", "ARM"),
-                ("IAS / MACH", "140"),
+                ("BARO" if modes else "COURSE", "1013" if modes else "050"),
+                ("A/THR" if modes else "A/T", "ARM"),
+                ("SPD / MACH" if modes else "IAS / MACH", str(round(self.spec.ref * KT))),
                 ("HEADING", "050"),
                 ("ALTITUDE", "0500"),
                 ("VERT SPEED", "----"),
-                ("AP ENGAGE", "OFF"),
+                ("AP 1   AP 2" if modes else "AP ENGAGE", "OFF"),
             )
         ):
             x = 134 + i * 262
@@ -172,9 +245,142 @@ class Cockpit:
             WHITE,
         )
         self.display = cm.finish(self.root, "PFD ND EICAS", kind=6)
-        self.display.setScale(0.87, 1, 0.78)
-        self.display.setZ(-0.097)
+        sx = layout["panel"]
+        self.display.setScale(sx, 1, 0.85 if self.wide else 0.78)
+        self.display.setZ(-0.077 if self.wide else -0.097)
+        fascia = Mesh()
+        fascia.box((0.17 * sx, 0.819, -0.45), (1.19 * sx, 0.027, 0.345), panel)
+        for x in (-0.409, 0.362, 0.75) if self.wide else (-0.409, -0.035, 0.36, 0.75):
+            fascia.box((x * sx, 0.785, -0.446), (0.009, 0.014, 0.307), INK)
+        if style in ("ECAM", "EFIS", "JUMBO", "TRIPLE"):
+            # Standby instrument and the lower system page on stacked centre panels.
+            fascia.box((0.67, 0.808, -0.522), (0.098, 0.051, 0.151), panel)
+            for j in range(3):
+                z = -0.47 - 0.049 * j
+                fascia.tube((0.67, 0.785, z), (0.67, 0.765, z), 0.021, INK, 24)
+                fascia.box((0.67, 0.764, z), (0.029, 0.002, 0.002), GOLD)
+        for i in range(7):
+            fascia.box((-0.33 + i * 0.048, 0.773, -0.602), (0.032, 0.02, 0.016), EDGE)
+        fascia.finish(self.root, style + " instrument surround")
+        plaque = Image.new("RGB", (630, 58), INK)
+        ImageDraw.Draw(plaque).text(
+            (315, 28),
+            f"{self.spec.series}    /    {style}     VR {self.spec.rotate}",
+            WHITE,
+            font=font(35, "consolab.ttf"),
+            anchor="mm",
+        )
+        badge = Mesh()
+        badge.face(
+            [
+                (-0.343, 0.75, -0.284),
+                (0.006, 0.75, -0.284),
+                (0.006, 0.75, -0.253),
+                (-0.343, 0.75, -0.253),
+            ],
+            WHITE,
+        )
+        badge.finish(self.root, "type placard", texture(plaque), 6)
         self.last = -1
+        if self.side:
+            self.sidestick()
+        else:
+            self.yoke()
+        self.quadrant()
+
+    def systems(self):
+        """Auxiliary screen, brake/gear lights and family-specific panel equipment."""
+        panel = self.colour
+        console = Mesh()
+        x = -0.571 if self.wide else 0.673
+        if self.wide:
+            console.box((x, 0.793, -0.43), (0.258, 0.051, 0.302), panel)
+            width, height = 0.218, 0.264
+        else:
+            x = 0.108
+            console.box((x, 0.756, -0.721), (0.245, 0.067, 0.253), panel)
+            width, height = 0.201, 0.215
+        y = 0.757 if self.wide else 0.712
+        z = -0.434 if self.wide else -0.72
+        m = Mesh()
+        m.face(
+            [
+                (x + a * width, y, z + b * height)
+                for a, b in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
+            ],
+            WHITE,
+        )
+        self.system = m.finish(self.root, "status display", kind=6)
+        for side in (-1, 1):
+            for j in range(5):
+                console.box(
+                    (x + side * (width / 2 + 0.011), y, z + height * (0.36 - 0.18 * j)),
+                    (0.011, 0.014, 0.015),
+                    INK,
+                )
+        if self.side:
+            for i in range(4):
+                tx = 0.195 + i * 0.069
+                console.tube((tx, 0.731, -0.257), (tx, 0.705, -0.257), 0.014, panel, 20)
+                console.box((tx, 0.701, -0.253), (0.003, 0.004, 0.011), WHITE)
+        console.finish(self.root, "display housing")
+
+    def system_page(self, f):
+        im = Image.new("RGB", (372, 425), (8, 16, 23))
+        draw = ImageDraw.Draw(im)
+
+        def row(y, t, c=WHITE, size=25):
+            draw.text((186, y), t, font=font(size, "consolab.ttf"), fill=c, anchor="mm")
+
+        row(25, self.spec.series + "   " + ("WHEEL" if self.side else "STATUS"), CYAN)
+        draw.line((15, 50, 357, 50), EDGE, 2)
+        row(79, f"FLAPS  {f.flaps:.1f}    TRIM {f.trim:+.1f}", GREEN, 23)
+        if self.style in ("XWB", "A380", "JUMBO", "TRIPLE", "COMAC"):
+            for i in range(self.spec.engines):
+                x = 186 + (i - (self.spec.engines - 1) * 0.5) * 75
+                draw.rounded_rectangle((x - 31, 107, x + 31, 155), 7, outline=GREEN, width=2)
+                draw.text(
+                    (x, 131), str(i + 1), font=font(26, "consolab.ttf"), fill=WHITE, anchor="mm"
+                )
+            row(184, "HYD    /    ENG", CYAN, 21)
+        else:
+            row(125, f"GS   {f.v * KT:.0f} KT", GREEN)
+            row(167, f"V/S  {f.w * 197:+.0f} FPM", WHITE)
+        c = GREEN if f.gear > 0.999 else GOLD if f.gear > 0.001 else EDGE
+        for x, y in [(186, 232), (106, 298), (266, 298)]:
+            draw.polygon([(x - 27, y - 18), (x + 27, y - 18), (x, y + 22)], outline=c, width=4)
+        row(
+            354, "GEAR  " + ("DOWN" if f.gear > 0.999 else "UP" if f.gear < 0.001 else "TRANSIT"), c
+        )
+        row(396, f"SPEED BRAKE   {f.spoilers:.0%}", CYAN, 21)
+        return im
+
+    def sidestick(self):
+        x, y = -0.429, self.layout["control_y"]
+        base = Mesh()
+        base.box((x, y, -0.78), (0.2, 0.45, 0.35), self.colour)
+        base.tube((x, y, -0.623), (x, y, -0.577), 0.075, INK, 36)
+        for i in range(4):
+            base.tube(
+                (x, y, -0.581 + i * 0.008),
+                (x, y, -0.574 + i * 0.008),
+                0.066 - i * 0.009,
+                CHARCOAL,
+                30,
+            )
+        base.finish(self.root, "outboard console")
+        self.column = self.root.attachNewNode("sidestick pitch")
+        self.column.setPos(x, y, -0.565)
+        self.wheel = self.column.attachNewNode("sidestick roll")
+        m = Mesh()
+        m.tube((0, 0, 0), (0.008, 0.008, 0.115), 0.023, INK, 20)
+        m.tube((0.008, 0.008, 0.11), (0.016, 0.023, 0.157), 0.03, CHARCOAL, 22)
+        m.box((0.019, 0.026, 0.157), (0.068, 0.052, 0.045), INK)
+        m.tube((0.033, 0.001, 0.157), (0.033, -0.005, 0.157), 0.011, (213, 40, 32), 18)
+        m.box((0.004, -0.004, 0.165), (0.014, 0.01, 0.018), EDGE)
+        m.finish(self.wheel, "sidestick grip")
+
+    def yoke(self):
         self.wheel = self.root.attachNewNode("yoke")
         m = Mesh()
         for s in (-1, 1):
@@ -193,7 +399,7 @@ class Cockpit:
             m.box((0, -0.041, 0.014 - k * 0.007), (0.045, 0.002, 0.002), WHITE if k else GOLD)
         m.finish(self.wheel, "control wheel")
         self.column = self.root.attachNewNode("column")
-        self.column.setPos(-0.158, 0.628, -0.88)
+        self.column.setPos(self.layout["captain"], self.layout["control_y"], -0.88)
         m = Mesh()
         m.tube((0, 0, 0), (0, 0, 0.391), 0.033, CHARCOAL, 24)
         m.tube((0, 0, 0.265), (0, 0, 0.35), 0.035, EDGE, 24)
@@ -201,14 +407,14 @@ class Cockpit:
         m.finish(self.column, "control column")
         self.wheel.reparentTo(self.column)
         self.wheel.setPos(0, -0.057, 0.393)
-        self.quadrant()
 
     def quadrant(self):
-        # Curved pedestal with two numbered thrust handles, speed brake and flaps.
+        n = self.spec.engines
+        slots = [0.263, *[0.412 + (i - (n - 1) * 0.5) * 0.063 for i in range(n)], 0.56]
         m = Mesh()
         m.box((0.412, 0.563, -0.744), (0.371, 0.49, 0.334), PANEL)
         m.box((0.412, 0.55, -0.591), (0.36, 0.398, 0.052), CHARCOAL)
-        for x in (0.288, 0.378, 0.445, 0.538):
+        for x in slots:
             m.box((x, 0.55, -0.562), (0.019, 0.332, 0.01), INK)
             for i in range(9):
                 m.box(
@@ -228,14 +434,22 @@ class Cockpit:
                 )
         m.finish(self.root, "throttle pedestal")
         self.handles = []
-        for j, x in enumerate((0.288, 0.378, 0.445, 0.538)):
-            pivot = self.root.attachNewNode(("speed brake", "thrust 1", "thrust 2", "flaps")[j])
+        for j, x in enumerate(slots):
+            pivot = self.root.attachNewNode(
+                "speed brake" if j == 0 else "flaps" if j == n + 1 else f"thrust {j}"
+            )
             self.handles.append(pivot)
             pivot.setPos(x, 0.571, -0.628)
             m = Mesh()
-            big = j in (1, 2)
+            big = 1 <= j <= n
             h = 0.224 if big else 0.178
-            col = (232, 226, 205) if big or j == 3 else EDGE
+            col = (
+                (61, 72, 86)
+                if big and self.side
+                else (232, 226, 205)
+                if big or j == n + 1
+                else EDGE
+            )
             m.box((0, 0, h * 0.5), (0.019, 0.024, h), (166, 174, 180))
             m.box((0, -0.012, h * 0.56), (0.012, 0.005, h * 0.63), CHARCOAL)
             if big:
@@ -245,7 +459,11 @@ class Cockpit:
                 m.tube((-0.033, 0, h), (-0.031, 0, h), 0.018, CHARCOAL)
                 im = Image.new("RGB", (96, 74), col)
                 ImageDraw.Draw(im).text(
-                    (48, 36), str(j), INK, font=font(62, "arialbd.ttf"), anchor="mm"
+                    (48, 36),
+                    str(j),
+                    WHITE if self.side else INK,
+                    font=font(62, "arialbd.ttf"),
+                    anchor="mm",
                 )
                 tag = Mesh()
                 tag.face(
@@ -266,15 +484,20 @@ class Cockpit:
     def update(self, f, t):
         self.root.setPos(*self.position(f))
         self.root.setHpr(-f.yaw, f.pitch, f.bank)
-        self.column.setP(8 * f.elevator)
+        self.column.setP((16 if self.side else 8) * f.elevator)
         for node, angle in zip(
             self.handles,
-            (-17 + 43 * f.spoilers, 18 - 44 * f.lever, 18 - 44 * f.lever, -18 + 43 * f.flaps / 40),
+            (
+                -17 + 43 * f.spoilers,
+                *([18 - 44 * f.lever] * self.spec.engines),
+                -18 + 43 * f.flaps / 40,
+            ),
             strict=True,
         ):
             node.setP(angle)
-        self.wheel.setR(f.aileron * 72)
+        self.wheel.setR(f.aileron * (19 if self.side else 72))
         if t - self.last > 1 / 16:
+            self.system.setTexture(texture(self.system_page(f), False))
             self.display.setTexture(texture(readouts(f), False))
             self.last = t
 

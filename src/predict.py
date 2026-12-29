@@ -12,13 +12,56 @@ BATCH = 512
 # Repeat each policy at nominal state and with bounded small perturbations.
 # These are sensitivity probes, not a calibrated probability distribution.
 SCENARIOS = 16
-PERTURB = np.zeros((SCENARIOS, 1, 11), "f")
-PERTURB[1:] = np.random.default_rng(35058).uniform(-1, 1, (SCENARIOS - 1, 1, 11)) * np.array(
-    [1.8, 0.7, 0.37, 0.035, 0, 0, 0, 0, 0.05, 0.025, 0.10]
-)
+
+
+def airframe_features(p):
+    return [
+        p.area * 1000 / p.mass,
+        p.thrust(0) / p.mass,
+        p.alpha_slope,
+        p.flap_curve[2][1],
+        p.approach[0],
+        p.response,
+        p.spool,
+        p.cd0,
+        p.induced,
+    ]
+
+
+PERTURB = np.zeros((SCENARIOS, 1, 20), "f")
+PERTURB[1:, :, :11] = np.random.default_rng(35058).uniform(
+    -1, 1, (SCENARIOS - 1, 1, 11)
+) * np.array([1.8, 0.7, 0.37, 0.035, 0, 0, 0, 0, 0.05, 0.025, 0.10])
 STICKS, LEVERS = np.meshgrid(np.linspace(-1, 1, 31), np.linspace(0, 1, 16))
-CENTER = np.array([92, 0, 4, 0.5, 0, 14, 0.5, 0.4, 0, 0.5, 1], "f")
-SCALE = np.array([50, 14, 12, 0.5, 45, 20, 0.5, 0.6, 1, 0.5, 5], "f")
+CENTER = np.array(
+    [92, 0, 4, 0.5, 0, 14, 0.5, 0.4, 0, 0.5, 1, 2, 2.75, 0.076, 0.23, 0.68, 0.9, 3, 0.020, 0.042],
+    "f",
+)
+SCALE = np.array(
+    [
+        50,
+        14,
+        12,
+        0.5,
+        45,
+        20,
+        0.5,
+        0.6,
+        1,
+        0.5,
+        5,
+        0.32,
+        0.48,
+        0.008,
+        0.19,
+        0.23,
+        0.28,
+        0.7,
+        0.005,
+        0.008,
+    ],
+    "f",
+)
 OUTPUT = np.array([38, 12, 10], "f")
 
 
@@ -37,6 +80,7 @@ def features(f):
                 f.elevator,
                 f.lever,
                 f.trim,
+                *airframe_features(f.spec),
             ],
             "f",
         ),
@@ -159,7 +203,7 @@ class Coach:
         if self.result is None or not f.airborne or not 52 < f.v < 155 or abs(f.w) > 23:
             return None
         target_w = (-0.6 if f.z < 10 else -3.7) if f.approach else 6.0
-        target_v = 72 if f.approach else 94
+        target_v = f.spec.ref if f.approach else f.spec.rotate / 1.94384449 + 19
         dz, w, dv = self.result.transpose(2, 0, 1)
         grid = features(f)
         score = (

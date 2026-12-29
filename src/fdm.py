@@ -7,18 +7,21 @@ from pathlib import Path
 os.environ.setdefault("JSBSIM_DEBUG", "0")
 import jsbsim
 
+from .performance import performance
+
 ROOT = Path(__file__).resolve().parents[1]
 M = 0.3048
 D = math.pi / 180
 
 
 class Dynamics:
-    def __init__(self, dt):
-        self.js = j = jsbsim.FGFDMExec(None)
+    def __init__(self, dt, mesh="737-800"):
+        self.spec = performance(mesh)
+        self.js = j = jsbsim.FGFDMExec(str(ROOT / "assets"))
         j.set_debug_level(0)
         j.set_aircraft_path(str(ROOT / "assets" / "fdm"))
-        if not j.load_model("B738W"):
-            raise RuntimeError("Cannot load B738W.xml")
+        if not j.load_model(self.spec.model):
+            raise RuntimeError(f"Cannot load {self.spec.model}.xml")
         j.set_dt(dt)
         self.dt = dt
         self.samples = 0
@@ -43,38 +46,36 @@ class Dynamics:
         j["ic/vd-fps"] = -w / M
         for k in "pqr":
             j[f"ic/{k}-rad_sec"] = 0
-        self.forces(pitch - math.degrees(math.atan2(w, v)))
+        self.forces(v, height)
         for axis in ("pitch", "roll", "yaw"):
             j[f"sw/{axis}-rate"] = 0.0
         if not j.run_ic():
             raise RuntimeError("JSBSim initial condition failed")
 
-    def forces(self, aoa):
-        j = self.js
-        cl = 0.35 + 0.84 * (self.flaps / 40) ** 0.55 + 0.087 * max(-11, min(15, aoa))
-        cl *= (1 - 0.60 * self.brake) * max(0.33, min(1, 1 - 0.072 * (aoa - 15)))
-        j["sw/cl"] = cl
-        j["sw/cd"] = (
-            0.025
-            + 0.045 * cl * cl
-            + 0.065 * self.flaps / 40
-            + 0.017 * self.gear
-            + 0.12 * self.brake
-        )
-        j["sw/thrust-lb"] = 53244.0 * self.power
+    def forces(self, v, z):
+        p = self.spec
+        for key, x in (("flaps", self.flaps), ("gear", self.gear), ("spoilers", self.brake)):
+            self.js["sw/" + key] = x
+        each = p.thrust(v, z) * self.power / (p.engines * 4.448221615)
+        for i in range(p.engines):
+            self.js[f"external_reactions/fan{i}/magnitude"] = each
 
     def tick(self, roll=0.0, rudder=0.0):
         j = self.js
         aoa = j["aero/alpha-deg"]
-        self.power += (self.lever - self.power) * self.dt / 2.6
-        self.forces(aoa)
+        response = self.spec.response
+        self.power += (self.lever - self.power) * self.dt / self.spec.spool
+        self.forces(j["velocities/vtrue-fps"] * M, j["position/h-sl-ft"] * M - 3)
         bank = j["attitude/phi-rad"]
         pitch = j["attitude/theta-rad"]
         effective = max(-1.18, min(1.18, bank))
-        yaw = 9.81 * math.tan(effective) / max(35, j["velocities/vg-fps"] * M) + rudder * 0.087
-        q = (6.5 * self.stick + 0.43 * self.trim - 0.40 * (aoa - 5)) * D
+        yaw = (
+            9.81 * math.tan(effective) / max(35, j["velocities/vg-fps"] * M)
+            + rudder * 0.087 * response
+        )
+        q = (6.5 * response * self.stick + 0.43 * self.trim - 0.40 * (aoa - 5)) * D
         q -= max(0, pitch - 0.36) * 2 + min(0, pitch + 0.32) * 2
-        p = roll * 0.49 - 0.28 * bank - 3 * (bank - effective)
+        p = roll * 0.49 * response - 0.28 * bank - 3 * (bank - effective)
         # Convert desired Euler rates to body-axis rates for damped control moments.
         j["sw/roll-rate"] = p - yaw * math.sin(pitch)
         j["sw/pitch-rate"] = q * math.cos(bank) + yaw * math.sin(bank) * math.cos(pitch)

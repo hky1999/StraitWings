@@ -1,6 +1,5 @@
 import argparse
 import subprocess
-import sys
 import time
 from datetime import datetime
 from math import cos, radians, sin
@@ -21,9 +20,9 @@ from .fleet import selected
 from .flight import STEP, Controls, Flight
 from .hud import HUD
 from .light import Daylight
-from .mesh import ROOT
 from .pilot import Pilot
 from .predict import Coach
+from .session import STATE, WORK, child_env, command
 from .sound import Sounds
 from .window import DesktopWindow
 
@@ -36,7 +35,7 @@ class Game(DesktopWindow, ShowBase):
         self.viewer = None
         self.poll_plane = 0
         self.capture = capture
-        (ROOT / ".local").mkdir(exist_ok=True)
+        STATE.mkdir(exist_ok=True)
         super().__init__()
         self.disableMouse()
         self.camLens.setNearFar(0.12, 74000)
@@ -46,8 +45,8 @@ class Game(DesktopWindow, ShowBase):
         self.enable_samples()
         self.jet = Airframe(self.render, reg="B-5487" if capture else selected())
         airport(self.world)
-        self.cockpit = Cockpit(self.world)
-        self.f = Flight()
+        self.cockpit = Cockpit(self.world, self.jet.shape["mesh"])
+        self.f = Flight(mesh=self.jet.shape["mesh"])
         self.t = 0
         self.view = 0
         self.menu = True
@@ -124,7 +123,8 @@ class Game(DesktopWindow, ShowBase):
     def reset(self, approach=False):
         self.hud.root.show()
         self.pilot.stop()
-        self.f = Flight.inbound() if approach else Flight()
+        mesh = self.jet.shape["mesh"]
+        self.f = Flight.inbound(mesh) if approach else Flight(mesh=mesh)
         self.menu = self.pause = self.help_open = False
         self.view = 0
         self.drag = None
@@ -162,8 +162,9 @@ class Game(DesktopWindow, ShowBase):
     def hangar(self):
         if self.viewer is None or self.viewer.poll() is not None:
             self.viewer = subprocess.Popen(
-                [sys.executable, "-m", "src.hangar", "--linked"],
-                cwd=ROOT,
+                command("src.hangar", "--linked"),
+                cwd=WORK,
+                env=child_env(),
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
         if not self.menu and not self.pause:
@@ -182,9 +183,7 @@ class Game(DesktopWindow, ShowBase):
 
     def screen(self):
         self.win.saveScreenshot(
-            Filename.fromOsSpecific(
-                str(ROOT / ".local" / datetime.now().strftime("SW-%Y%m%d-%H%M%S.png"))
-            )
+            Filename.fromOsSpecific(str(STATE / datetime.now().strftime("SW-%Y%m%d-%H%M%S.png")))
         )
 
     def click(self):
@@ -214,6 +213,20 @@ class Game(DesktopWindow, ShowBase):
         self.taskMgr.remove("simulation")
         super().destroy()
 
+    def change_aircraft(self, key):
+        if key == self.jet.key:
+            return
+        self.jet = self.jet.switch(key)
+        mesh = self.jet.shape["mesh"]
+        if mesh == self.f.mesh:
+            return
+        # A new mass and trim point cannot inherit the previous integrator.
+        self.cockpit.root.removeNode()
+        self.cockpit = Cockpit(self.world, mesh)
+        menu, pause = self.menu, self.pause
+        self.reset(self.f.approach and not menu)
+        self.menu, self.pause = menu, pause
+
     def update(self, task):
         dt = min(ClockObject.getGlobalClock().getDt(), 0.10)
         if not self.capture and self.win.getProperties().getMinimized():
@@ -226,14 +239,14 @@ class Game(DesktopWindow, ShowBase):
             code = self.viewer.returncode
             self.viewer = None
             if code == 42:
-                self.jet = self.jet.switch(selected())
+                self.change_aircraft(selected())
                 if self.menu:
                     self.start()
                 elif self.pause:
                     self.paused()
         if not self.capture and self.t >= self.poll_plane:
             self.poll_plane = self.t + 0.5
-            self.jet = self.jet.switch(selected())
+            self.change_aircraft(selected())
         mw = self.mouseWatcherNode
         if self.drag and mw and mw.hasMouse():
             p = mw.getMouse()
@@ -331,7 +344,7 @@ class Game(DesktopWindow, ShowBase):
             cam.setPos(*eye)
             cam.setQuat(self.cockpit.root.getQuat())
             cam.setP(cam, -15)
-            self.field(96)
+            self.field(self.cockpit.layout["fov"])
         elif self.view == 2:
             cam.setPos(
                 self.jet.root,
@@ -359,7 +372,7 @@ class Game(DesktopWindow, ShowBase):
     def snapshot(self, name):
         for _ in range(4):
             self.graphicsEngine.renderFrame()
-        self.win.saveScreenshot(Filename.fromOsSpecific(str(ROOT / ".local" / f"{name}.png")))
+        self.win.saveScreenshot(Filename.fromOsSpecific(str(STATE / f"{name}.png")))
 
 
 def main():
@@ -367,6 +380,7 @@ def main():
     p.add_argument("--capture", action="store_true")
     p.add_argument("--size", help="width x height, e.g. 1920x1080")
     p.add_argument("--hangar", action="store_true")
+    p.add_argument("--linked", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--depart", action="store_true")
     p.add_argument("--cpu", action="store_true")
     args = p.parse_args()
@@ -401,6 +415,9 @@ def main():
             game.refresh(0.1)
             game.snapshot("nose")
             game.reset(True)
+            # Exercise the actual packaged JSBSim data and integrator as well as rendering.
+            game.f.step(Controls())
+            print("Flight model:", game.f.dynamics.spec.model, flush=True)
             for _ in range(100):
                 game.refresh(0.08)
                 if game.coach.result is not None:
@@ -432,6 +449,14 @@ def main():
                 time.sleep(0.004)
             game.hud.update(force=True)
             game.snapshot("apron")
+            from .design import SHAPES
+
+            for mesh in SHAPES:
+                sample = Flight.inbound(mesh)
+                sample.step(Controls())
+                if sample.dynamics.spec.mesh != mesh:
+                    raise RuntimeError(f"Incorrect airframe for {mesh}")
+            print("Checked flight models:", len(SHAPES), flush=True)
             game.destroy()
         else:
             game.run()

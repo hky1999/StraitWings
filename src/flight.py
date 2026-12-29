@@ -4,6 +4,7 @@ import math
 from dataclasses import dataclass, field
 
 from .fdm import Dynamics
+from .performance import performance
 
 FLAPS = (0, 1, 2, 5, 10, 15, 25, 30, 40)
 KT = 1.94384449
@@ -20,24 +21,17 @@ def slew(now, target, delta):
     return now + clamp(target - now, -delta, delta)
 
 
-def advance(v, w, pitch, power, bank, flaps, gear, spoilers, stick, lever, trim, dt, lib=math):
-    """Estimate wheel unloading and acceleration during the runway roll."""
-    clip = clamp if lib is math else lib.clip
-    angle = lib.degrees(lib.atan2(w, v)) if lib is math else lib.degrees(lib.arctan2(w, v))
-    pitch = clip(pitch + (6.5 * stick + 0.43 * trim - 0.4 * (pitch - angle - 5)) * dt, -20, 24)
-    power = power + (lever - power) * (dt / 2.6)
-    aoa = pitch - angle
-    cl = 0.35 + 0.84 * (flaps / 40) ** 0.55 + 0.087 * clip(aoa, -11, 15)
-    cl *= (1 - 0.6 * spoilers) * clip(1 - 0.072 * (aoa - 15), 0.33, 1.0)
-    cd = 0.025 + 0.045 * cl * cl + 0.065 * flaps / 40 + 0.017 * gear + 0.12 * spoilers
-    q = 0.5 * 1.225 * 124.6 * (v * v + w * w) / 62000.0
-    lift = q * cl * lib.cos(bank * math.pi / 180)
-    horizontal = 3.82 * power - q * cd - lift * lib.sin(angle * math.pi / 180)
-    return (
-        clip(v + horizontal * dt, 0.0, 225.0),
-        clip(w + (lift - 9.81) * dt, -90.0, 90.0),
-        pitch,
-        power,
+def advance(f, dt):
+    """Wheel-constrained ground run using the same polar and load as JSBSim."""
+    p = f.spec
+    f.power += (f.lever - f.power) * dt / p.spool
+    cl = p.lift(f.pitch, f.flaps, f.spoilers)
+    cd = p.drag(cl, f.flaps, f.gear, f.spoilers)
+    q = 0.6125 * p.area * f.v**2 / p.mass
+    thrust = p.thrust(f.v) * f.power / p.mass
+    angle = math.radians(f.pitch)
+    return f.v + dt * (thrust * math.cos(angle) - q * cd), dt * (
+        q * cl + thrust * math.sin(angle) - 9.80665
     )
 
 
@@ -80,16 +74,25 @@ class Flight:
     success: bool = False
     dynamics: Dynamics | None = field(default=None, repr=False, compare=False)
 
+    mesh: str = "737-800"
+
+    @property
+    def spec(self):
+        return performance(self.mesh)
+
     @classmethod
-    def inbound(cls):
+    def inbound(cls, mesh="737-800"):
+        p = performance(mesh)
+        power = p.approach[1]
         return cls(
             y=-2250,
             z=135,
-            v=72,
-            w=-3.77,
+            mesh=mesh,
+            v=p.ref,
+            w=-p.ref * math.tan(math.radians(3)),
             pitch=2.65,
-            power=0.18,
-            lever=0.18,
+            power=power,
+            lever=power,
             trim=0.6,
             flap_index=7,
             flaps=30,
@@ -121,40 +124,30 @@ class Flight:
             return
         self.lever = clamp(self.lever + c.throttle * 0.38 * dt, 0.0, 1.0)
         self.trim = clamp(self.trim + c.trim * 1.35 * dt, -4.0, 6.0)
-        self.flaps = slew(self.flaps, FLAPS[self.flap_index], dt * 1.6)
-        self.gear = slew(self.gear, float(self.gear_down), dt / 6.0)
+        p = self.spec
+        self.flaps = slew(self.flaps, FLAPS[self.flap_index], dt * 1.6 * math.sqrt(p.response))
+        self.gear = slew(self.gear, float(self.gear_down), dt / p.gear_time)
         self.spoilers = slew(self.spoilers, float(self.speedbrake), dt * 0.9)
         self.elevator = slew(self.elevator, c.stick, 3.2 * dt)
         self.aileron = slew(self.aileron, c.roll, 3 * dt)
         self.rudder = slew(self.rudder, c.rudder, 2.3 * dt)
         if not self.airborne:
-            v, w, _, self.power = advance(
-                self.v,
-                self.w,
-                self.pitch,
-                self.power,
-                self.bank,
-                self.flaps,
-                self.gear,
-                self.spoilers,
-                self.elevator,
-                self.lever,
-                self.trim,
-                dt,
-            )
+            v, w = advance(self, dt)
             self.pitch = clamp(
                 self.pitch
                 + dt
                 * (
-                    7 * self.elevator * clamp((v - 47) / 22, 0, 1)
+                    7 * p.response * self.elevator * clamp((v - p.rotate / KT + 26) / 22, 0, 1)
                     - 1.5 * self.pitch * (1 - abs(self.elevator))
                 ),
                 0,
                 11,
             )
-            self.v = max(0.0, v - dt * (0.14 + 3.7 * c.brake + 0.8 * self.spoilers))
+            self.v = max(
+                0.0, v - dt * (0.14 + 2.28 * p.response**0.6 * c.brake + 0.8 * self.spoilers)
+            )
             self.bank = 0.0
-            self.yaw += self.rudder * clamp(v * 0.55, 0, 8) * dt
+            self.yaw += self.rudder * clamp(v * 0.55 * p.response, 0, 8) * dt
             if w > 0 and self.v > 50:
                 self.airborne = True
                 self.touchdown = None
@@ -164,7 +157,7 @@ class Flight:
             self.z += self.w * dt
         else:
             if self.dynamics is None:
-                self.dynamics = Dynamics(dt)
+                self.dynamics = Dynamics(dt, self.mesh)
                 self.dynamics.reset(
                     self.v,
                     self.w,

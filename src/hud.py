@@ -94,14 +94,16 @@ def guide(f):
             return "起飞完成    自由飞行     ·     T  进近训练"
         if f.airborne:
             return "G  收起落架    ·    爬升至 500 FT" if f.gear_down else "保持爬升至 500 FT"
-        if f.v * KT < 145:
-            return "按住 W 加油门至 100%    ·    145 KT 抬轮"
+        if f.v * KT < f.spec.rotate:
+            return f"按住 W 加油门至 100%    ·    {f.spec.rotate} KT 抬轮"
         return "↓  拉杆抬轮    ·    机头抬至 10° 后松开"
     if not f.airborne:
         return "S  收油门    ·    按住空格刹车至停止"
-    if f.z < 10:
+    if f.z < f.spec.flare:
         return "轻点 ↓ 拉平    ·    S 收油门"
-    return "对正跑道 05    ·    保持 140 KT    ·    30 FT 拉平"
+    return (
+        f"对正跑道 05    ·    保持 {f.spec.ref * KT:.0f} KT    ·    {f.spec.flare * FT:.0f} FT 拉平"
+    )
 
 
 def ribbon(text, color=WHITE):

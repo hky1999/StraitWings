@@ -5,14 +5,15 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 from src.fdm import Dynamics
-from src.predict import CENTER, OUTPUT, SCALE, WEIGHTS
+from src.performance import SHAPES, performance
+from src.predict import CENTER, OUTPUT, SCALE, WEIGHTS, airframe_features
 
 
-def trajectories(chunk):
-    sim = Dynamics(0.04)
+def trajectories(chunk, mesh="737-800"):
+    sim = Dynamics(0.04, mesh)
     result = []
     for row in chunk:
-        sim.reset(*map(float, row))
+        sim.reset(*map(float, row[:11]))
         for _ in range(100):
             sim.tick()
         v, w, z, *_ = sim.read()
@@ -32,8 +33,17 @@ def dataset(rng, n):
     x[: n // 4, 4] *= 0.2
     x[: n // 4, 8] *= 0.4
     x[n // 2 : 3 * n // 4, 5] = 0
-    with ProcessPoolExecutor(max_workers=6) as pool:
-        y = np.vstack(list(pool.map(trajectories, np.array_split(x, n // 256)))).astype("f")
+    names = list(SHAPES)
+    chunks = np.array_split(x, max(len(names), n // 256))
+    keys = [names[i % len(names)] for i in range(len(chunks))]
+    with ProcessPoolExecutor(max_workers=5) as pool:
+        y = np.vstack(list(pool.map(trajectories, chunks, keys))).astype("f")
+    x = np.vstack(
+        [
+            np.column_stack((a, np.tile(airframe_features(performance(k)), (len(a), 1))))
+            for k, a in zip(keys, chunks, strict=True)
+        ]
+    ).astype("f")
     if not np.isfinite(y).all():
         raise ValueError("Invalid JSBSim sample")
     return (x - CENTER) / SCALE, y / OUTPUT
@@ -41,14 +51,14 @@ def dataset(rng, n):
 
 def train():
     rng = np.random.default_rng(5487)
-    x, y = dataset(rng, 65536)
-    test_x, test_y = dataset(rng, 4096)
+    x, y = dataset(rng, 90112)
+    test_x, test_y = dataset(rng, 5632)
     np.savez_compressed(WEIGHTS.parents[1] / ".local" / "jsb_validation.npz", x=test_x, y=test_y)
     params = []
-    for a, b in [(11, 128), (128, 128), (128, 96), (96, 3)]:
+    for a, b in [(len(CENTER), 128), (128, 128), (128, 96), (96, 3)]:
         params += [rng.normal(0, (1 / a) ** 0.5, (a, b)).astype("f"), np.zeros(b, "f")]
     m, s = [0] * 8, [0] * 8
-    for epoch in range(40):
+    for epoch in range(55):
         for ix in rng.permutation(len(x)).reshape(-1, 512):
             h = [x[ix]]
             for j in range(0, 8, 2):
@@ -63,7 +73,7 @@ def train():
                 for k, g in enumerate(grads, j):
                     m[k] = 0.9 * m[k] + 0.1 * g
                     s[k] = 0.999 * s[k] + 0.001 * g * g
-                    params[k] -= (0.001 if epoch < 30 else 0.00025) * m[k] / (np.sqrt(s[k]) + 1e-8)
+                    params[k] -= (0.001 if epoch < 43 else 0.00025) * m[k] / (np.sqrt(s[k]) + 1e-8)
         if epoch % 5 == 4:
             pred = test_x
             for j in range(0, 8, 2):

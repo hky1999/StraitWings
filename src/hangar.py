@@ -14,7 +14,7 @@ from .fleet import AIRLINES, DEFAULT, FLEET, TYPES, repaint_key, select, selecte
 from .flight import Flight, clamp
 from .hud import ICE, MUTED, WHITE, Strip, label, mono
 from .light import Daylight
-from .mesh import ROOT
+from .session import STATE, WORK, child_env, command
 from .window import DesktopWindow
 
 VIEWS = [
@@ -98,7 +98,7 @@ class Hangar(DesktopWindow, ShowBase):
         self.enable_samples()
         self.jet = Airframe(self.render, reg=DEFAULT if capture else selected())
         self.capture = capture
-        self.f = Flight(y=0, flaps=0, airborne=True)
+        self.f = Flight(y=0, flaps=0, airborne=True, mesh=self.jet.shape["mesh"])
         self.drag = None
         self.buttons = []
         self.anim = False
@@ -161,8 +161,9 @@ class Hangar(DesktopWindow, ShowBase):
         if self.linked:
             raise SystemExit(42)
         subprocess.Popen(
-            [sys.executable, "-m", "src.game", "--depart"],
-            cwd=ROOT,
+            command("src.game", "--depart"),
+            cwd=WORK,
+            env=child_env(),
             creationflags=subprocess.CREATE_NO_WINDOW,
         )
         self.userExit()
@@ -200,7 +201,7 @@ class Hangar(DesktopWindow, ShowBase):
             self.page = (self.page + delta) % max(1, (len(self.results()) + PAGE - 1) // PAGE)
 
     def reset(self):
-        self.f = Flight(y=0, flaps=0, airborne=True)
+        self.f = Flight(y=0, flaps=0, airborne=True, mesh=self.jet.shape["mesh"])
         self.anim = False
         self.preset(0)
 
@@ -228,6 +229,7 @@ class Hangar(DesktopWindow, ShowBase):
         self.picker = None
         old = self.jet
         self.jet = old.switch(reg)
+        self.f.mesh = self.jet.shape["mesh"]
         if self.jet is not old:
             self.preset(self.index)
 
@@ -596,11 +598,11 @@ class Hangar(DesktopWindow, ShowBase):
         return task.cont
 
     def snapshot(self, name):
-        (ROOT / ".local").mkdir(exist_ok=True)
+        STATE.mkdir(exist_ok=True)
         self.refresh(0)
         for _ in range(4):
             self.graphicsEngine.renderFrame()
-        target = ROOT / ".local" / (name + ".png")
+        target = STATE / (name + ".png")
         if not self.win.saveScreenshot(Filename.fromOsSpecific(str(target))):
             raise OSError(target)
 

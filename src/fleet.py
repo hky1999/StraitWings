@@ -4,11 +4,11 @@ from pathlib import Path
 
 from .design import SHAPES, read
 from .design import TYPES as TYPES
-from .mesh import ROOT
+from .session import STATE
 
 DEFAULT = "B-5487"
 AIRLINES = read("airlines")
-SELECTION = ROOT / ".local" / "aircraft.txt"
+SELECTION = STATE / "aircraft.txt"
 
 
 def _combine(shape, paint, registration, **extra):
