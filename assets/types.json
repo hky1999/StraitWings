@@ -1,0 +1,19 @@
+{
+  "737-800": {"length": 39.47, "span": 35.79, "height": 12.55, "width": 3.76, "clearance": 1.01, "diameter": 2.32, "engines": 2, "tip": "blend", "axles": 1, "track": 5.72, "nose": 4.09},
+  "737-700": {"length": 33.63, "span": 35.79, "height": 12.55, "width": 3.76, "clearance": 1.04, "diameter": 2.32, "engines": 2, "tip": "blend", "axles": 1, "track": 5.72, "nose": 4.09},
+  "737 MAX 8": {"length": 39.52, "span": 35.92, "height": 12.3, "width": 3.76, "clearance": 1.09, "diameter": 2.48, "engines": 2, "tip": "split", "axles": 1, "track": 5.72, "nose": 4.1},
+  "A319": {"length": 33.84, "span": 34.1, "height": 11.76, "width": 3.95, "clearance": 1.5, "diameter": 2.36, "engines": 2, "tip": "fence", "axles": 1, "track": 7.59, "nose": 5.07},
+  "A320": {"length": 37.57, "span": 34.1, "height": 11.76, "width": 3.95, "clearance": 1.5, "diameter": 2.36, "engines": 2, "tip": "fence", "axles": 1, "track": 7.59, "nose": 5.07},
+  "A320neo": {"length": 37.57, "span": 35.8, "height": 11.76, "width": 3.95, "clearance": 1.51, "diameter": 2.64, "engines": 2, "tip": "shark", "axles": 1, "track": 7.59, "nose": 5.07},
+  "A321": {"length": 44.51, "span": 34.1, "height": 11.76, "width": 3.95, "clearance": 1.5, "diameter": 2.32, "engines": 2, "tip": "fence", "axles": 1, "track": 7.59, "nose": 5.07},
+  "A321neo": {"length": 44.51, "span": 35.8, "height": 11.76, "width": 3.95, "clearance": 1.52, "diameter": 2.62, "engines": 2, "tip": "shark", "axles": 1, "track": 7.59, "nose": 5.07},
+  "C919": {"length": 38.9, "span": 35.8, "height": 11.95, "width": 3.96, "clearance": 1.54, "diameter": 2.6, "engines": 2, "tip": "shark", "axles": 1, "track": 7.62, "nose": 5.1},
+  "787-8": {"length": 56.72, "span": 60.12, "height": 16.92, "width": 5.77, "clearance": 1.91, "diameter": 3.55, "engines": 2, "tip": "raked", "axles": 2, "track": 9.8, "nose": 5.7},
+  "787-9": {"length": 62.81, "span": 60.12, "height": 17.02, "width": 5.77, "clearance": 1.91, "diameter": 3.55, "engines": 2, "tip": "raked", "axles": 2, "track": 9.8, "nose": 5.7},
+  "777-300ER": {"length": 73.86, "span": 64.8, "height": 18.51, "width": 6.2, "clearance": 2.31, "diameter": 4.12, "engines": 2, "tip": "raked", "axles": 3, "track": 10.97, "nose": 5.3},
+  "747-8": {"length": 76.3, "span": 68.4, "height": 19.4, "width": 6.5, "clearance": 2.13, "diameter": 3.45, "engines": 4, "tip": "raked", "axles": 2, "track": 12.65, "nose": 5.4},
+  "A330-200": {"length": 58.82, "span": 60.3, "height": 17.39, "width": 5.64, "clearance": 2.06, "diameter": 3.21, "engines": 2, "tip": "tip", "axles": 2, "track": 10.68, "nose": 5.3},
+  "A330-300": {"length": 63.66, "span": 60.3, "height": 16.79, "width": 5.64, "clearance": 2.06, "diameter": 3.21, "engines": 2, "tip": "tip", "axles": 2, "track": 10.68, "nose": 5.3},
+  "A350-900": {"length": 66.8, "span": 64.75, "height": 17.05, "width": 5.96, "clearance": 2.11, "diameter": 3.83, "engines": 2, "tip": "sabre", "axles": 2, "track": 10.6, "nose": 5.37},
+  "A380-800": {"length": 72.72, "span": 79.75, "height": 24.09, "width": 7.14, "clearance": 2.28, "diameter": 3.89, "engines": 4, "tip": "fence", "axles": 2, "track": 14.34, "nose": 6.3}
+}

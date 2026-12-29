@@ -1,9 +1,27 @@
-# B-5487 建模与参考记录
+# 机队建模与参考记录
 
-## 身份与外观基准
+[按注册号查找飞机、预览和外部资料](FLEET.md) · [原片文件名和 SHA-256](../assets/references.json) · [机型参数](../assets/types.json)
+
+## 机型与参考范围
+
+机队按参考照片中的注册号建档。136 张照片按文件名归并后有 80 个机号。视觉模型在 NPU 上检测飞机轮廓，机号取自文件名并结合照片、公开资料核对，分类没有依赖视觉模型的机号识别。个别机号有多套涂装，游戏保留一套代表样式。图案按照片重绘，有些标志、文字和色带只做近似。上传内容限于建模所需的参数、索引和游戏生成的素材。
+
+| 机系 | 外形参考 |
+|---|---|
+| 737 | [波音 737NG](https://www.boeing.com/commercial/737ng)及[737 MAX](https://www.boeing.com/commercial/737max) |
+| 747、777、787 | [747-8 资料](https://www.boeing.com/content/dam/boeing/boeingdotcom/company/about_bca/startup/pdf/historical/747-8I_-_passenger.pdf#page=6)、[777](https://www.boeing.com/Commercial/777)、[787](https://www.boeing.com/Commercial/787) |
+| A319、A320、A321 | [空客 A320 系列数据表](https://www.airbus.com/sites/default/files/2025-11/Airbus-A320-Family-Facts-and-Figures-November-2025.pdf#page=5)及[A320neo](https://www.aircraft.airbus.com/en/aircraft/a320-family/a320neo) |
+| A330、A350、A380 | 空客机场规划资料 [A330](https://www.airbus.com/sites/default/files/2022-08/Airbus-Commercial-Aircraft-AC-A330.pdf#page=58)、[A350](https://aircraft.airbus.com/sites/g/files/jlcbta126/files/2025-07/AC_A350_20250715.pdf#page=50)、[A380](https://www.aircraft.airbus.com/sites/default/files/2025-12/AC_A380_20251201.pdf#page=34) |
+| C919 | [中国商飞机场规划手册](https://www.comac.cc/fujian/c919acap_en.pdf#page=35) |
+
+737-800 采用同一套 Blender 几何，按注册号切换涂装。其他系列由 `src/transport.py` 按尺寸和分段截面生成机身、风挡、机翼、发动机、舵面和轮组。747-8 采用局部上层客舱，A380 采用贯通双层。外包尺寸用作游戏标尺，局部宽度、净空、轮距、进气口、翼型、铰链和舱门位置含人工估算。机翼端板与鲨鳍小翼按配置区分，未逐机复原改装历史。驾驶舱、操纵档位、气动参数、推力和预测模型仍共用 B738W。
+
+737-800 主轮轮舱有实际网格开口，轮轴随地速转动。轮舱内衬、铰链和前轮收放路径均做了简化。其余系列使用可动轮组和简化的收纳动画，收起到终点时隐藏主轮组件，没有完整建模每型的轮舱内部或液压连杆。
+
+## B-5487 身份与外观基准
 
 - [AirNav Radar 的 B-5487 登记资料](https://www.airnavradar.com/data/registration/B-5487)与 [JetPhotos 的同机记录](https://www.jetphotos.com/photo/11631177)对应波音 737-85C，序列号 35058。机型属于 737-800。
-- 以本机 `D:\photos\planes\B-5487.jpg` 中的厦航标准蓝白涂装为基准。摄影署名为 ZSFZ-hr。可在 [JetPhotos 注册号目录](https://www.jetphotos.com/registration/B-5487)对照该机不同涂装时期。浏览时看到[机腹缩略图](https://www.jetphotos.com/photo/12201634)，部分大图加载超时。未据此做相机标定、摄影测量或自动多视角重建。
+- 以本地 `B-5487.jpg` 中的厦航标准蓝白涂装为基准。摄影署名为 ZSFZ-hr。可在 [JetPhotos 注册号目录](https://www.jetphotos.com/registration/B-5487)对照该机不同涂装时期。浏览时看到[机腹缩略图](https://www.jetphotos.com/photo/12201634)，部分大图加载超时。未据此做相机标定、摄影测量或自动多视角重建。
 - 第一版按本地照片中的标准涂装绘制。右侧题字依照用户提供的照片按机头方向排列，左侧题字位置、窗位、反光、机翼表面细节均有手工估算。注册号绘于后机身，前轮舱门标注 5487。白鹭、色带及窗门由程序重绘。没有把原照片或网络原图当作贴图发布。
 - [波音官方 737NG 机场规划文档](https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf#page=35)第 2.2.6 节是带翼梢小翼的 737-800W 三视图。第 2-14 页给出了机长 39.47 m、翼展 35.79 m、高度 12.55 m、机身宽度 3.76 m 和平尾全展 14.35 m。[波音三视图入口](https://www.boeing.com/commercial/airports/3-view)也列有独立的带翼梢小翼型号。
 
@@ -17,9 +35,9 @@
 
 ## 机队与近景检查
 
-[厦航 B-5487 的机号资料](https://www.jetphotos.com/photo/11174427)和[南航 B-5699 的机号资料](https://www.jetphotos.com/photo/11251197)分别对应 737-85C 和 737-81B。后者序列号 38935，原片为 D 盘照片目录中的 B-5699.jpg。用 OpenVINO 在 NPU.0 运行 YOLOv8n-seg，本次检测置信度 0.9165，分割范围内核验尾翼、深蓝腰线和木棉花三个取样点。UV 为人工绘制，夕阳和曝光会影响采样色。注册号、机身文字、垂尾、方向舵、翼梢和前舱门按选择切换。照片不随项目分发。
+[厦航 B-5487 的机号资料](https://www.jetphotos.com/photo/11174427)和[南航 B-5699 的机号资料](https://www.jetphotos.com/photo/11251197)分别对应 737-85C 和 737-81B。后者序列号 38935，原片为 B-5699.jpg。用 OpenVINO 在 NPU.0 运行 YOLOv8n-seg，本次检测置信度 0.9165，分割范围内核验尾翼、深蓝腰线和木棉花三个取样点。UV 为人工绘制，夕阳和曝光会影响采样色。注册号、机身文字、垂尾、方向舵、翼梢和前舱门按选择切换。照片不随项目分发。
 
-- 在 `assets/fleet.json` 中把注册号绑定至相应规格、涂装和兼容的网格包。两架飞机共享同一 737-800W 铰链树。新机系需另建几何、关节和动力学配置。
+- 在 `assets/fleet.json` 中把注册号绑定至相应规格、涂装和兼容的网格包。南航 737-800 机鼻的蓝金色带用机身坐标跨越风挡接缝，其他机系用机鼻横截面高度修正纹理坐标，防止色带在雷达罩尖端挤成一点。独立 BAM 和 Blender 预览不含游戏的实时着色器。
 - 机鼻在距雷达罩尖端 0.90–3.75 m 区域重建蒙皮。风挡边框与机身开口共边，玻璃向内退，过渡面与蒙皮接缝使用平滑法线。用查看器 4 号位从正面、斜前和侧面检查。
 - 根据 [CFM56-7B 数据表](https://www.cfmaeroengines.com/wp-content/uploads/2017/08/FICHES_CFM56_170x260H-v8.pdf#page=4)和 [Safran 风扇资料](https://www.safran-group.com/download/media/2829#page=28)，风扇采用约 1.55 m 直径、24 片叶片。进气道向内过渡到圆形，外罩下缘压平。吊架、尾喷口、旋转锥和检修分缝为近似几何。
 - [737 主轮收起后的外观说明](https://aviation.stackexchange.com/questions/32713/why-boeing-737-main-landing-gear-wells-have-no-doors/32715)用于核对外侧轮胎和轮毂可见的特征。主轮向内收入轮窝，前轮向前收起，两侧前轮舱门独立转动。轮舱内部及连杆简化，收放曲线仅用于展示。查看器 6 和 9 号位可拖动检查。

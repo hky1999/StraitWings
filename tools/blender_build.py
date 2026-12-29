@@ -1,7 +1,8 @@
-"""Author, rig and bake B-5487 in Blender 4.5. Run under bpy (Python 3.11)."""
+"""Author and rig a registration or bake B-5487 in Blender 4.5. Run under bpy (Python 3.11)."""
 
+import argparse
 import json
-from math import cos, pi, sin
+from math import cos, sin
 from pathlib import Path
 
 import bpy  # isort: skip
@@ -182,17 +183,14 @@ def detail_pass(objects):
                 helix.append((spiral(i), spiral(i + 1), 0.012, 0.012, white))
             detail(ob, "Spinner spiral", helix)
         elif name == "main gear":
-            seg = [((0, 0, -1.12), (0, 0, -0.38), 0.082, 0.098, steel)]
-            for s in (-1, 1):
-                seg += [
-                    ((s * 0.08, 0.04, -0.87), (s * 0.15, -0.30, -0.25), 0.047, 0.052, ceramic),
-                    ((s * 0.45, 0, -1.13), (s * 0.51, 0, -1.13), 0.095, 0.094, steel),
-                ]
-                for k in range(8):
-                    y = 0.185 * cos(k * pi / 4)
-                    z = -1.13 + 0.185 * sin(k * pi / 4)
-                    seg.append(((s * 0.467, y, z), (s * 0.487, y, z), 0.017, 0.017, dark))
-            detail(ob, "Torque links and wheel bolts", seg)
+            detail(
+                ob,
+                "Trunnion fittings",
+                [
+                    ((-0.155, 0, -0.083), (0.155, 0, -0.083), 0.069, 0.069, steel),
+                    ((0, -0.15, -0.4), (0, 0.12, -0.4), 0.067, 0.074, ceramic),
+                ],
+            )
         elif name == "nose gear":
             seg = [
                 ((0, 0.068, -0.775), (0, 0.155, -0.775), 0.082, 0.071, dark),
@@ -281,7 +279,19 @@ def bake(scene):
     )
 
 
-def main():
+def main(reg="B-5487"):
+    global STAGE
+    primary = reg == "B-5487"
+    fleet = json.loads((ASSET / "fleet.json").read_text(encoding="utf-8"))
+    if reg not in fleet:
+        raise ValueError(reg)
+    series = fleet[reg]["series"]
+    spec = json.loads((ASSET / "types.json").read_text(encoding="utf-8"))[series]
+    size = max(spec["span"] / 35.79, spec["length"] / 39.47)
+    output = (ASSET if primary else ROOT / "dist") / f"{reg}.blend"
+    output.parent.mkdir(exist_ok=True)
+    if not primary:
+        STAGE = STAGE / reg
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
@@ -291,31 +301,37 @@ def main():
     objs = []
     for i, item in enumerate(src):
         objs.append(build_source(i, item, objs))
-    detail_pass(objs)
+    if src[0]["name"] != reg:
+        raise ValueError("Run tools.stage for this registration first")
+    if series == "737-800":
+        detail_pass(objs)
     scene.frame_set(1)
     bpy.context.view_layer.update()
-    bake(src)
+    if primary:
+        bake(src)
     world = bpy.data.worlds.new("Overcast sky")
     world.color = (0.37, 0.47, 0.59)
     scene.world = world
     bpy.ops.object.light_add(type="SUN", location=(7, 8, 21), rotation=(0.45, -0.55, 1.2))
     bpy.context.object.data.energy = 2.6
-    bpy.ops.object.camera_add(location=(49, 27, 10))
+    bpy.ops.object.camera_add(location=(49 * size, 27 * size, 10 * size))
     camera = bpy.context.object
     camera.rotation_euler = (
-        (Vector((0, 0, 4.5)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+        (Vector((0, 0, 4.5 * size)) - camera.location).to_track_quat("-Z", "Y").to_euler()
     )
     camera.data.lens = 43
     scene.camera = camera
     for area in bpy.context.screen.areas:
         if area.type == "VIEW_3D":
-            area.spaces.active.region_3d.view_distance = 53
-            area.spaces.active.region_3d.view_location = (0, 0, 4.5)
+            area.spaces.active.region_3d.view_distance = 53 * size
+            area.spaces.active.region_3d.view_location = (0, 0, 4.5 * size)
             area.spaces.active.shading.color_type = "MATERIAL"
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=str(ASSET / "B-5487.blend"), compress=True)
-    print(bpy.app.version_string, "saved", ASSET / "B-5487.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=str(output), compress=True)
+    print(bpy.app.version_string, "saved", output)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("reg", nargs="?", default="B-5487")
+    main(parser.parse_args().reg)

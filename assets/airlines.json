@@ -1,0 +1,19 @@
+{
+  "airasia": {"operator": "亚洲航空", "title": "AirAsia", "base": "#d81526", "accent": "#ffffff"},
+  "malaysia": {"operator": "马来西亚航空", "title": "malaysiaairlines", "base": "#142e62", "accent": "#e62c30"},
+  "emirates": {"operator": "阿联酋航空", "title": "Emirates", "base": "#aa7c39", "accent": "#c51e3a"},
+  "hainan": {"operator": "海南航空", "title": "Hainan Airlines", "base": "#d91830", "accent": "#ffd322"},
+  "china": {"operator": "中国国际航空", "title": "AIR CHINA", "base": "#092550", "accent": "#ed2434"},
+  "shenzhen": {"operator": "深圳航空", "title": "Shenzhen Airlines", "base": "#ce0036", "accent": "#ffe19a"},
+  "kunming": {"operator": "昆明航空", "title": "Kunming Airlines", "base": "#cc122e", "accent": "#eebe64"},
+  "xiamen": {"operator": "厦门航空", "title": "XIAMENAIR", "base": "#007aba", "accent": "#ffffff"},
+  "shandong": {"operator": "山东航空", "title": "SHANDONG AIRLINES", "base": "#102448", "accent": "#fb7d24"},
+  "united": {"operator": "中国联合航空", "title": "CHINA UNITED AIRLINES", "base": "#ce142c", "accent": "#ffffff"},
+  "southern": {"operator": "中国南方航空", "title": "CHINA SOUTHERN", "base": "#007397", "accent": "#e31406"},
+  "eastern": {"operator": "中国东方航空", "title": "CHINA EASTERN", "base": "#e22035", "accent": "#123584"},
+  "fuzhou": {"operator": "福州航空", "title": "FUZHOU AIRLINES", "base": "#d71c33", "accent": "#ffffff"},
+  "hebei": {"operator": "河北航空", "title": "HEBEI AIRLINES", "base": "#66b8e1", "accent": "#004e95"},
+  "suparna": {"operator": "金鹏航空", "title": "Suparna Airlines", "base": "#d91830", "accent": "#ffd322"},
+  "ruili": {"operator": "瑞丽航空", "title": "Ruili Airlines", "base": "#da2027", "accent": "#ffffff"},
+  "british": {"operator": "英国航空", "title": "BRITISH AIRWAYS", "base": "#122e5b", "accent": "#da1732"}
+}

@@ -17,7 +17,7 @@ from panda3d.core import (
 from .airframe import Airframe
 from .airport import airport
 from .cockpit import Cockpit
-from .fleet import FLEET, selected
+from .fleet import selected
 from .flight import STEP, Controls, Flight
 from .hud import HUD
 from .light import Daylight
@@ -224,13 +224,7 @@ class Game(DesktopWindow, ShowBase):
             return task.cont
         if not self.capture and self.t >= self.poll_plane:
             self.poll_plane = self.t + 0.5
-            reg = selected()
-            if reg != self.jet.reg:
-                if FLEET[reg]["mesh"] != FLEET[self.jet.reg]["mesh"]:
-                    self.jet.root.removeNode()
-                    self.jet = Airframe(self.render, reg=reg)
-                else:
-                    self.jet.paint(reg)
+            self.jet = self.jet.switch(selected())
         mw = self.mouseWatcherNode
         if self.drag and mw and mw.hasMouse():
             p = mw.getMouse()
@@ -278,12 +272,16 @@ class Game(DesktopWindow, ShowBase):
         self.cockpit.root.hide()
         pos = Vec3(f.x, f.y, f.z)
         cam = self.camera
+        spec = self.jet.spec
+        sz = max(spec["span"] / 35.79, spec["length"] / 39.47)
+        cabin = spec["width"] / 3.76
+        length = spec["length"] / 39.47
 
         def frame(offset, target, fov):
             a = radians(f.yaw)
 
             def point(x, y, z):
-                return pos + Vec3(cos(a) * x + sin(a) * y, cos(a) * y - sin(a) * x, z)
+                return pos + Vec3(cos(a) * x + sin(a) * y, cos(a) * y - sin(a) * x, z) * sz
 
             p = point(*offset)
             p.z = max(1.1, p.z)
@@ -304,21 +302,39 @@ class Game(DesktopWindow, ShowBase):
         elif self.view == 1:
             self.jet.root.hide(BitMask32.bit(1))
             self.cockpit.root.show()
+            eye = self.cockpit.position(f)
+            if self.jet.variant:
+                v = self.jet.variant
+                eye = self.jet.root.getMat(self.render).xformPoint(
+                    Vec3(
+                        0,
+                        v.L * 0.5 - v.R * (1.83 if v.jumbo else 1.6),
+                        v.Z + v.R * (1.23 if v.jumbo else 0.45),
+                    )
+                )
             self.cockpit.update(f, self.t)
-            cam.setPos(*self.cockpit.position(f))
+            self.cockpit.root.setPos(*eye)
+            cam.setPos(*eye)
             cam.setQuat(self.cockpit.root.getQuat())
             cam.setP(cam, -15)
             self.field(96)
         elif self.view == 2:
-            cam.setPos(self.jet.root, 2.05, -6.1, 3.95)
-            cam.lookAt(self.jet.root, 10.5, -1.6, 2.45)
+            cam.setPos(
+                self.jet.root,
+                2.05 * cabin,
+                -6.1 * length,
+                3.95 * cabin + spec["clearance"] - cabin * 1.01,
+            )
+            cam.lookAt(self.jet.root, spec["span"] * 0.2934, -1.6 * length, 2.45 * cabin)
             self.field(78)
         elif self.view == 3:
             frame((-33, -41, 15), (0, -2, 5), 54)
         elif self.view == 5:
             p = self.jet.root.getMat(self.render)
-            cam.setPos(p.xformPoint(Vec3(12, 26, 4.43)))
-            cam.lookAt(p.xformPoint(Vec3(0, 14, 2.2)))
+            cam.setPos(
+                p.xformPoint(Vec3(12 * cabin, spec["length"] * 0.5 + 6.265 * cabin, 4.43 * cabin))
+            )
+            cam.lookAt(p.xformPoint(Vec3(0, spec["length"] * 0.5 - 5.735 * cabin, 2.2 * cabin)))
             self.field(43)
         self.lighting.update(self.jet.root.getPos() + Vec3(0, 0, 4), cam.getPos(), self.t)
         self.sound.update(

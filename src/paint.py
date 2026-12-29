@@ -2,7 +2,7 @@
 
 import json
 from functools import lru_cache
-from math import cos, pi
+from math import acos, cos, pi
 
 from PIL import Image, ImageDraw
 
@@ -52,6 +52,32 @@ def egret(d, x, y, width, height, color, side):
 
 
 CZ = {k: tuple(v) for k, v in json.loads((ROOT / "assets/B-5699.colors.json").read_text()).items()}
+
+
+def southern_edges(distance):
+    from .airframe import PROFILE
+
+    d = max(0, distance)
+    if d >= 9:
+        return [309, 332, 337, 389, 394, 414]
+    for a, b in zip(PROFILE, PROFILE[1:], strict=False):
+        if d <= b[0]:
+            t = (d - a[0]) / (b[0] - a[0])
+            upper, lower = [a[i] + (b[i] - a[i]) * t for i in (2, 3)]
+            break
+    # The side stripe curves gently down over the radome. A UV-space width
+    # would collapse the blue area into a point just ahead of the static ports.
+    z = (upper + lower) / 2
+    r = (upper - lower) / 2
+    values = []
+    k = min(1, d / 5.6)
+    k = k * k * (3 - 2 * k)
+    for px, front in zip(
+        (309, 332, 337, 389, 394, 414), (2.835, 2.715, 2.674, 2.139, 2.10, 1.955), strict=True
+    ):
+        h = front * (1 - k) + (2.97 + 1.96 * cos(px * pi / 640)) * k
+        values.append(round(640 * acos(max(-1, min(1, (h - z) / r))) / pi))
+    return values
 
 
 def kapok(d, x, y, w, h):
@@ -110,28 +136,41 @@ def kapok(d, x, y, w, h):
         )
 
 
-@lru_cache(None)
+@lru_cache(8)
 def door_texture(reg=DEFAULT):
     cz = FLEET[reg]["paint"] == "southern"
-    im = Image.new("RGB", (256, 64), BODY if cz else BLUE)
+    white = FLEET[reg]["paint"] != "xiamen"
+    im = Image.new("RGB", (256, 64), BODY if white else BLUE)
     ImageDraw.Draw(im).text(
-        (128, 32), reg[-3:] if cz else reg[2:], INK if cz else BODY, font=font(44), anchor="mm"
+        (128, 32),
+        reg[-3:] if cz else reg.split("-")[-1],
+        INK if white else BODY,
+        font=font(44),
+        anchor="mm",
     )
     return texture(im)
 
 
-@lru_cache(None)
+@lru_cache(8)
 def winglet_texture(reg=DEFAULT):
     cz = FLEET[reg]["paint"] == "southern"
+    if FLEET[reg]["paint"] not in ("xiamen", "southern"):
+        from .liveries import tip
+
+        return tip(reg)
     im = Image.new("RGB", (256, 512), CZ["tail"] if cz else BODY)
     if cz:
         kapok(ImageDraw.Draw(im), 126, 263, 151, 144)
     return texture(im)
 
 
-@lru_cache(None)
+@lru_cache(8)
 def body_texture(side, reg=DEFAULT):
     cz = FLEET[reg]["paint"] == "southern"
+    if FLEET[reg]["series"] != "737-800" or FLEET[reg]["paint"] not in ("southern", "xiamen"):
+        from .liveries import fuselage
+
+        return fuselage(side, reg)
     im = Image.new("RGB", (4096, 640), BODY)
     d = ImageDraw.Draw(im)
 
@@ -148,17 +187,18 @@ def body_texture(side, reg=DEFAULT):
     for i in range(4096):
         y = side * (i - 2048) * HALF / 2048
         if cz:
-            # Narrow the bands around the radome and stagger the aft ends.
-            k = 1 + max(0.0, y - 15) ** 2 * 0.046
-            for lo, hi, start, color in [
-                (319, 339, -11.9, CZ["tail"]),
-                (339, 346, -11.9, (255, 174, 35)),
-                (346, 390, -10.9, CZ["navy"]),
-                (390, 396, -9.7, (255, 174, 35)),
-                (396, 415, -9.7, CZ["tail"]),
-            ]:
-                if y > start:
-                    d.line((i, 320 + (lo - 320) * k, i, 320 + (hi - 320) * k), color)
+            # Project physical paint heights onto each elliptical cross-section.
+            # Both halves of the radome must converge to the same navy centre.
+            edges = southern_edges(HALF - y)
+            for j, (color, start) in enumerate(
+                zip(
+                    (CZ["tail"], (250, 172, 34), CZ["navy"], (251, 175, 37), CZ["tail"]),
+                    (-11.9, -11.9, -10.9, -9.7, -9.7),
+                    strict=True,
+                )
+            ):
+                if y > start and edges[j + 1] > edges[j]:
+                    d.line((i, edges[j], i, edges[j + 1] - 1), color)
             continue
         wave = 0.5 + 0.5 * cos((y + 4) * pi / 20)
         line = 442 - int(85 * wave)
@@ -244,8 +284,12 @@ def body_texture(side, reg=DEFAULT):
     return tex
 
 
-@lru_cache(None)
+@lru_cache(8)
 def tail_texture(side, reg=DEFAULT):
+    if FLEET[reg]["paint"] not in ("xiamen", "southern"):
+        from .liveries import tail
+
+        return tail(side, reg)
     if FLEET[reg]["paint"] == "southern":
         im = Image.new("RGB", (1024, 1024), CZ["tail"])
         kapok(ImageDraw.Draw(im), 511, 576, 298, 371)

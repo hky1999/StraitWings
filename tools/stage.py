@@ -1,11 +1,13 @@
 """Build editable neutral rig input and a matching animation sample in local space."""
 
+import argparse
 import json
 
 import numpy as np
 from panda3d.core import Filename, GeomNode, NodePath
 
 from src.airframe import Airframe
+from src.fleet import DEFAULT, FLEET
 from src.flight import Flight
 from src.mesh import ROOT
 from src.model_io import walk
@@ -18,9 +20,10 @@ def pose(path):
     return [list(path.getPos()), [q.getR(), q.getI(), q.getJ(), q.getK()]]
 
 
-def main():
-    STAGE.mkdir(exist_ok=True, parents=True)
-    jet = Airframe(NodePath("stage"), use_blender=False)
+def main(reg=DEFAULT):
+    stage = STAGE if reg == DEFAULT else STAGE / reg
+    stage.mkdir(exist_ok=True, parents=True)
+    jet = Airframe(NodePath("stage"), use_blender=False, reg=reg)
     jet.update(Flight(flaps=0, flap_index=0, y=0), 0)
     jet.root.setPos(0, 0, 0)
     nodes = walk(jet.root)
@@ -49,7 +52,7 @@ def main():
             if tex:
                 if tex not in maps:
                     maps[tex] = f"map-{i}.png"
-                    if not tex.write(Filename.fromOsSpecific(str(STAGE / maps[tex]))):
+                    if not tex.write(Filename.fromOsSpecific(str(stage / maps[tex]))):
                         raise RuntimeError("UV image conversion failed")
                 item["texture"] = maps[tex]
         scene.append(item)
@@ -57,9 +60,11 @@ def main():
     jet.root.setPos(0, 0, 0)
     for entry, (path, _) in zip(scene, nodes, strict=True):
         entry["pose2"] = pose(path)
-    (STAGE / "rig.json").write_text(json.dumps(scene, separators=(",", ":")))
+    (stage / "rig.json").write_text(json.dumps(scene, separators=(",", ":")))
     print(len(nodes), "nodes", len(maps), "UV images")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("reg", choices=list(FLEET), nargs="?", default=DEFAULT)
+    main(parser.parse_args().reg)

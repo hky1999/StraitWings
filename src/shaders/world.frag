@@ -10,7 +10,10 @@ uniform vec3 east;
 uniform vec3 north;
 uniform float kind;
 uniform float seconds;
+uniform vec4 studioGear;
+uniform vec4 studioBody;
 in vec3 world;
+in vec3 localPos;
 in vec3 normal;
 in vec3 tint;
 in vec2 uv;
@@ -55,12 +58,17 @@ vec3 studio(vec3 v) {
     vec3 c=mix(vec3(.055,.11,.165),vec3(.31,.415,.505),smoothstep(-.23,.38,-v.z));
     if(v.z<-.0001 && eye.z>0.) {
         vec2 p=eye.xy+v.xy*(-eye.z/v.z);
-        vec2 q=p/vec2(5.,16.);
-        float s=.34*exp(-dot(q,q))+.145*exp(-.022*p.x*p.x-.22*p.y*p.y);
-        for(int i=-1;i<=1;i++) {
-            vec2 g=p-vec2(float(i)*2.86,i==0?15.645:-.025);
-            s+=.49*exp(-1.5*dot(g,g));
+        vec2 q=p/studioBody.x;
+        float s=.34*exp(-dot(q/vec2(5.,16.),q/vec2(5.,16.)))+.145*exp(-.022*q.x*q.x-.22*q.y*q.y);
+        vec2 nose = p-vec2(0.,studioGear.z);
+        float contacts=exp(-1.5*dot(nose,nose));
+        vec2 truck = (vec2(abs(p.x),p.y)-studioGear.xy)/vec2(1.,studioBody.y);
+        contacts+=exp(-1.5*dot(truck,truck));
+        if(studioBody.z>0.){
+            vec2 body=(vec2(abs(p.x),p.y)-studioBody.zw)/vec2(1.,1.9);
+            contacts+=exp(-1.5*dot(body,body));
         }
+        s+=.49*contacts*smoothstep(.72,1.,studioGear.w);
         float grid=max(stripe(p.x,5.,.011),stripe(p.y,5.,.011));
         c=c*(1.-s)+vec3(.043,.058,.07)*grid*exp(-length(p)*.025);
     }
@@ -75,6 +83,30 @@ void main(){
     if(kind==8.){frag=vec4(studio(v),1.);return;}
     if(kind==1.) {frag=vec4(sky(v),1.);return;}
     vec3 a=tint*texture(p3d_Texture0,uv).rgb;
+    if(kind==10. && localPos.y>15.34){
+        // Project the cheatline in aircraft space across the windshield UV islands.
+        float k=smoothstep(0.,5.6,19.735-localPos.y);
+        float z=localPos.z;
+        float top=mix(2.835,3.076,k);
+        float border=mix(2.715,2.854,k);
+        float navy=mix(2.674,2.807,k);
+        float low=mix(2.139,2.319,k);
+        float gold=mix(2.10,2.274,k);
+        float bottom=mix(1.955,2.091,k);
+        float aa=max(.001,fwidth(z)*.58);
+        vec3 base=vec3(.969,.976,.988);
+        vec3 blue=vec3(0.,.451,.592);
+        vec3 amber=vec3(.98,.675,.133);
+        vec3 band=mix(base,blue,smoothstep(bottom-aa,bottom+aa,z));
+        band=mix(band,amber,smoothstep(gold-aa,gold+aa,z));
+        band=mix(band,vec3(.004,.078,.204),smoothstep(low-aa,low+aa,z));
+        band=mix(band,amber,smoothstep(navy-aa,navy+aa,z));
+        band=mix(band,blue,smoothstep(border-aa,border+aa,z));
+        band=mix(band,base,smoothstep(top-aa,top+aa,z));
+        // Blend to the UV artwork aft of the radome, ahead of the service door.
+        float fade=smoothstep(15.34,15.8,localPos.y);
+        a=mix(a,band,fade);
+    }
     if(kind==6.) {frag=vec4(a,1.);return;}
     vec3 n=normalize(normal);
     if(dot(n,v)>0.)n=-n;
@@ -128,7 +160,7 @@ void main(){
     vec3 light=mix(vec3(.40,.435,.50),vec3(.77,.83,.94),n.z*.5+.5);
     vec3 result=a*(light+vec3(.43,.37,.292)*ndl*(1.-s));
     result+=spec*vec3(1.,.93,.81)*pow(max(dot(n,h),0.),49.)*(1.-s);
-    if(kind==0.) result += vec3(.059,.085,.12)*pow(1.-max(0.,dot(n,-v)),3.);
+    if(kind==0. || kind==10.) result += vec3(.059,.085,.12)*pow(1.-max(0.,dot(n,-v)),3.);
     if(kind==4.) {
         vec2 p=world.xy*.07;
         float r=fbm(p*vec2(1.,4.)+vec2(0.,seconds*.52));
@@ -139,7 +171,7 @@ void main(){
         result+=pow(max(0.,dot(reflect(v,normalize(vec3(.04,r*.44-.22,1.))),sun)),270.)*vec3(1.,.8,.5);
     }
     if(kind==5.)result=1.38*a;
-    if(kind==0.) result = result*.91 + vec3(.014,.019,.021);
+    if(kind==0. || kind==10.) result = result*.91 + vec3(.014,.019,.021);
     float haze=1.-exp(-dist*.00024);
     vec3 mist=mix(vec3(.74,.845,.935),vec3(1.,.83,.63),pow(max(dot(sun,v),0.),6.));
     frag=vec4(mix(result,mist,haze),1.);

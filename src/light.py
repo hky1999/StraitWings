@@ -20,6 +20,8 @@ class Daylight:
         self.root = game.render
         self.root.setTexture(texture(Image.new("RGB", (2, 2), "white")))
         self.root.setShaderInput("kind", 0.0)
+        self.root.setShaderInput("studioGear", 0.0, 0.0, 0.0, 0.0)
+        self.root.setShaderInput("studioBody", 1.0, 0.0, 0.0, 0.0)
         self.root.setShaderInput("siteShade", self.root.getTexture())
         noise = np.random.default_rng(5487).integers(0, 256, (512, 512), dtype=np.uint8)
         self.root.setShaderInput("randomMap", texture(Image.fromarray(noise)))

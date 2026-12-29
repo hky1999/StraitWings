@@ -58,7 +58,14 @@ def menu_image(h, device, reg):
     label(d, (99, 249), "海峡之翼", 112)
     label(d, (110, 364), "海岬湾国际机场     /     跑道 05     /     晴", 36)
     mono(d, (2772, 113), reg, 62, WHITE, "rm")
-    mono(d, (2772, 190), f"BOEING {spec['type']}    /    {spec['label']}", 32, WHITE, "rm")
+    mono(
+        d,
+        (2772, 190),
+        f"{spec['manufacturer']} {spec['type']}    /    {spec['label']}",
+        32,
+        WHITE,
+        "rm",
+    )
     mono(d, (2772, 253), f"FLIGHT PREVIEW    {device} ", 29, ICE, "rm")
     y = h - 214
     d.rounded_rectangle((108, y - 65, 571, y + 65), 13, ICE)

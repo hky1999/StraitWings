@@ -42,7 +42,37 @@ RULE = "#365164"
 W, H = 630, 1640
 
 
+PAGE = 12
+
+
+def matches(query):
+    def clean(s):
+        return "".join(ch for ch in s.upper() if ch.isalnum())
+
+    q = clean(query)
+    return [
+        r
+        for r, a in FLEET.items()
+        if any(
+            q in clean(str(a[k]))
+            for k in (
+                "registration",
+                "type",
+                "series",
+                "operator",
+                "label",
+                "manufacturer",
+                "paint",
+            )
+        )
+    ]
+
+
 class Hangar(DesktopWindow, ShowBase):
+    browse = False
+    query = ""
+    page = 0
+
     def __init__(self, capture=False, size=None):
         self.configure("Strait Wings  |  Model Studio", size, capture)
         loadPrcFileData("", "audio-library-name null")
@@ -70,7 +100,11 @@ class Hangar(DesktopWindow, ShowBase):
         self.cache = None
         self.last_paint = -1
         self.preset(0)
-        self.accept("escape", self.userExit)
+        self.accept("escape", self.escape)
+        self.accept("f2", self.toggle_list)
+        self.accept("backspace", self.type_key, ["backspace"])
+        self.accept("page_up", self.turn_page, [-1])
+        self.accept("page_down", self.turn_page, [1])
         self.accept("f11", self.resize)
         self.accept("mouse1", self.press, [0])
         self.accept("mouse3", self.press, [1])
@@ -81,11 +115,35 @@ class Hangar(DesktopWindow, ShowBase):
         self.accept("space", self.animate)
         self.accept("tab", self.switch)
         self.accept("enter", self.apply)
-        self.accept("r", self.reset)
-        for i in range(len(VIEWS)):
-            self.accept(str(i + 1), self.preset, [i])
+        for key in "abcdefghijklmnopqrstuvwxyz0123456789-":
+            self.accept(key, self.type_key, [key])
         self.taskMgr.add(self.tick, "inspector")
         self.refresh(0)
+
+    def type_key(self, key):
+        if self.browse:
+            self.query = self.query[:-1] if key == "backspace" else (self.query + key.upper())[:18]
+            self.page = 0
+        elif key == "r":
+            self.reset()
+        elif key in "123456789":
+            self.preset(int(key) - 1)
+
+    def escape(self):
+        if self.browse:
+            self.toggle_list()
+        else:
+            self.userExit()
+
+    def toggle_list(self):
+        self.browse = not self.browse
+        self.page = list(FLEET).index(self.jet.reg) // PAGE
+        self.query = ""
+        self.drag = None
+
+    def turn_page(self, delta):
+        if self.browse:
+            self.page = (self.page + delta) % max(1, (len(matches(self.query)) + PAGE - 1) // PAGE)
 
     def reset(self):
         self.f = Flight(y=0, flaps=0, airborne=True)
@@ -93,6 +151,11 @@ class Hangar(DesktopWindow, ShowBase):
         self.preset(0)
 
     def apply(self):
+        if self.browse:
+            items = matches(self.query)[self.page * PAGE :]
+            if items:
+                self.choose(items[0])
+            return
         if not self.capture:
             select(self.jet.reg)
         self.applied = self.jet.reg
@@ -100,19 +163,50 @@ class Hangar(DesktopWindow, ShowBase):
     def switch(self):
         regs = list(FLEET)
         reg = regs[(regs.index(self.jet.reg) + 1) % len(regs)]
-        if FLEET[reg]["mesh"] != FLEET[self.jet.reg]["mesh"]:
-            self.jet.root.removeNode()
-            self.jet = Airframe(self.render, reg=reg)
-        else:
-            self.jet.paint(reg)
+        self.choose(reg)
+
+    def choose(self, reg):
+        self.browse = False
+        self.query = ""
+        old = self.jet
+        self.jet = old.switch(reg)
+        if self.jet is not old:
+            self.preset(self.index)
 
     def preset(self, index):
         self.index = index
         _, point, self.az, self.el, self.dist = VIEWS[index]
         self.target = Vec3(*point)
+        v = self.jet.variant
+        if v:
+            a = v.spec
+            k = max(a["span"] / 35.79, v.L / 39.47)
+            self.dist *= k
+            self.target = Vec3(0, 0, v.Z + (0.23 if index == 0 else 0.32) * a["height"] * 0.5)
+            if index == 3:
+                self.target = Vec3(
+                    0, 0.5 * v.L - 1.2 * v.R, v.Z + (0.80 if v.jumbo else 0.21) * v.R
+                )
+                self.dist = 5.2 * v.R
+            elif index == 4:
+                self.target = Vec3(*v.engine_pos)
+                self.dist = 3.5 * a["diameter"]
+            elif index == 5:
+                self.target = Vec3(0, -v.L * 0.04, a["clearance"])
+                self.dist = 2.51 * a["track"]
+            elif index == 6:
+                self.target = Vec3(v.S * 0.48, -v.L * 0.05, v.Z)
+            elif index == 7:
+                self.target = Vec3(0, -0.395 * v.L, a["height"] * 0.52)
+            elif index == 8:
+                self.target = Vec3(0, v.L * 0.5 - a["nose"], a["clearance"] * 0.69)
+                self.dist = 4.7 + 1.52 * a["clearance"]
 
     def zoom(self, k):
-        self.dist = clamp(self.dist * k, 0.7, 160)
+        if self.browse:
+            self.turn_page(-1 if k < 1 else 1)
+        else:
+            self.dist = clamp(self.dist * k, 0.7, 340)
 
     def animate(self):
         self.anim = not self.anim
@@ -153,6 +247,8 @@ class Hangar(DesktopWindow, ShowBase):
                 if a <= x <= c and b <= y <= d:
                     action()
                     return
+            if self.browse:
+                return
             for i in range(len(SLIDERS)):
                 if abs(y - (772 + i * 89)) <= 43:
                     self.anim = False
@@ -196,10 +292,33 @@ class Hangar(DesktopWindow, ShowBase):
             label(d, (x + width / 2, y + height / 2), text, 28, INK if on else WHITE, "mm")
             self.buttons.append((x, y, x + width, y + height, action))
 
-        mono(d, (46, 57), "01    /    AIRCRAFT", 26, ICE)
-        label(d, (46, 131), f"波音 {spec['type']}", 48)
+        if self.browse:
+            found = matches(self.query)
+            pages = max(1, (len(found) + PAGE - 1) // PAGE)
+            mono(d, (46, 59), f"FLEET   /   {len(found):02d} MATCHES", 26, ICE)
+            btn(442, 27, 142, 61, "返回", self.toggle_list)
+            d.rounded_rectangle((46, 115, 584, 205), 11, PANEL, outline=ICE, width=2)
+            mono(d, (69, 160), self.query + "_", 36, ICE)
+            label(d, (46, 247), "键入机号、机型或航司英文名筛选", 28, MUTED)
+            for i, r in enumerate(found[self.page * PAGE : (self.page + 1) * PAGE]):
+                a = FLEET[r]
+                y = 290 + i * 98
+                active = r == self.jet.reg
+                btn(46, y, 538, 89, "", lambda r=r: self.choose(r), active)
+                mono(d, (65, y + 45), r, 35, INK if active else ICE)
+                label(d, (257, y + 25), a["type"], 28, INK if active else WHITE)
+                label(d, (257, y + 62), a["operator"], 25, INK if active else MUTED)
+            if not found:
+                label(d, (46, 377), "没有匹配项，按退格键修改", 30)
+            btn(46, 1490, 162, 86, "上一页", lambda: self.turn_page(-1))
+            mono(d, (315, 1533), f"{self.page + 1} / {pages}", 32, WHITE, "mm")
+            btn(422, 1490, 162, 86, "下一页", lambda: self.turn_page(1))
+            self.sidebar.draw(im, self.x0, 0)
+            return
+        mono(d, (46, 57), "01    /    " + spec["manufacturer"], 26, ICE)
+        label(d, (46, 131), spec["type"], 48)
         label(d, (47, 200), f"{spec['operator']}   ·   {self.jet.reg}", 32, MUTED)
-        btn(45, 256, 249, 76, "切换机型 / 涂装", self.switch)
+        btn(45, 256, 249, 76, f"机队 · {len(FLEET)} 架", self.toggle_list)
         active = self.applied == self.jet.reg
         btn(310, 256, 273, 76, "已用于飞行" if active else "用于飞行", self.apply, not active)
         mono(d, (46, 398), "02    /    CAMERA", 26, ICE)
@@ -244,6 +363,25 @@ class Hangar(DesktopWindow, ShowBase):
         label(d, (0, 35), "左键旋转    ·    右键平移    ·    滚轮缩放    ·    1–9 视角", 27)
         self.hint.draw(im, 62, 0)
 
+    def studio_shadows(self):
+        a = self.jet.spec
+        v = self.jet.variant
+        four = a["engines"] == 4
+        self.lighting.sky.setShaderInput(
+            "studioGear",
+            a["track"] * 0.5,
+            -0.027 * a["length"] if v else -0.025,
+            a["length"] * 0.5 - a["nose"],
+            float(self.f.gear),
+        )
+        self.lighting.sky.setShaderInput(
+            "studioBody",
+            a["length"] / 39.47,
+            1.0 + (a["axles"] - 1) * 0.76,
+            a["width"] * 0.23 if four else 0.0,
+            -0.09 * a["length"],
+        )
+
     def refresh(self, dt):
         w, h = self.layout()
         self.elapsed += dt
@@ -258,12 +396,16 @@ class Hangar(DesktopWindow, ShowBase):
         radius = self.dist * max(w / (w - W * self.scale), w / (2 * h))
         self.camera.setPos(self.target + Vec3(sin(a) * cos(b), cos(a) * cos(b), sin(b)) * radius)
         self.camera.lookAt(self.target)
+        self.studio_shadows()
         self.lighting.update(Vec3(0, 0, 4), self.camera.getPos(), self.elapsed)
         key = (
             w,
             h,
             self.jet.reg,
             self.applied,
+            self.browse,
+            self.query,
+            self.page,
             self.index,
             self.anim,
             *(round(getattr(self.f, v[1]), 3) for v in SLIDERS),
@@ -313,13 +455,24 @@ def main(capture=False, size=None):
         g.preset(5)
         g.f.gear = 0
         g.snapshot("wells")
+        g.f.gear = 1
+        g.snapshot("main-gear")
+        g.f.gear = 0
         g.preset(8)
         g.snapshot("nosegear")
+        g.f.gear = 1
+        g.snapshot("nose-gear-down")
         g.switch()
         g.preset(1)
         g.f.gear = 1
         g.f.flaps = 30
         g.snapshot("southern")
+        g.preset(3)
+        g.snapshot("southern-nose")
+        g.choose("A6-EOQ")
+        g.preset(0)
+        g.toggle_list()
+        g.snapshot("fleet")
         g.destroy()
 
 

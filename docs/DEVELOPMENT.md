@@ -77,7 +77,7 @@ $env:OPENBLAS_NUM_THREADS='1'
 
 - 打开 assets/B-5487.blend，帧 1 为中立姿态，54 至 90 为舵面检查姿态，144 回中。此动作仅供检查各轴和联动。运动中会同时演示收轮、方向舵、配平与襟翼，并非实际飞行程序。
 - 编辑已有网格时保留父级、节点名与 sw_index。在编辑模式调整顶点，材质沿用 srgb 属性。运行时轴心由 airframe.py 定义，涂装由 paint.py 生成。编辑了 Blender 内的位置、纹理或关键帧后需同步对应运行时参数。
-- 保存手调结果后执行下方第一条命令，仅从现有 .blend 重新烘焙。程序检查节点名与层级顺序。运行时保留舵面驱动，载入 110 个网格、53,082 个三角面。完整重建会覆盖 .blend 和网格包，仅在确认要采用生成脚本时执行最后两条命令。
+- 保存手调结果后执行下方第一条命令，仅从现有 .blend 重新烘焙。程序检查节点名与层级顺序。运行时保留舵面驱动，载入 111 个网格、66,310 个三角面。完整重建会覆盖 .blend 和网格包，仅在确认要采用生成脚本时执行最后两条命令。
 
 ```powershell
 .\.local\bpy\Scripts\python.exe tools\rebake.py
@@ -85,6 +85,29 @@ $env:OPENBLAS_NUM_THREADS='1'
 .\.venv\Scripts\python.exe -m tools.stage
 .\.local\bpy\Scripts\python.exe tools\blender_build.py
 ```
+
+## 机队维护
+
+[支持的注册号](FLEET.md)由数据文件生成。新增机号时先在 `assets/fleet.json` 写明具体型号、系列、涂装键和可核对的来源。机身配置在 `assets/types.json`，涂装及航司名称在 `assets/airlines.json`。同一系列可在机号条目覆盖翼梢形式和翼展。需要新外形时同步调整 `src/transport.py` 和 `src/liveries.py`，更新代表机型的测试。
+
+```powershell
+# 已激活游戏虚拟环境。扫描只写文件名、摘要和 Markdown，原片留在本地。
+python -m tools.catalog --scan D:\photos\planes
+# 从已提交索引更新表格，无需原片
+python -m tools.catalog
+# 单独渲染一架或省略机号批量渲染全部飞机
+python -m tools.fleet_preview B-659K
+python -m tools.catalog --check
+# 按注册号导出中立姿态和层级
+python -m tools.export B-659K
+# 导出可编辑的 C919 场景到 dist，不会改动 737-800 源文件
+python -m tools.stage B-659K
+.\.local\bpy\Scripts\python.exe tools\blender_build.py B-659K
+```
+
+扫描会把同一机号的编号后缀和大小写归并。遇到新机号或缺图会中止，供人工核对。用 `--scan` 与 `--check` 组合可以对照原片重新计算散列，不改动索引。主机 B-5487 按上节流程处理，其他机号的 Blender 文件导出到 `dist`，供检查和编辑。运行时不会自动读入这些独立场景。
+
+本次用 Panda3D 逐机执行收轮、半行程和放轮，检查发动机数、机轮接地和模型长宽高，并输出 80 张预览。单元测试另覆盖 6、10、14、18、22 轮布局、737 前轮折叠后与舱壁的间隙、涂装切换、机号检索、输入和飞行任务。尺寸测试只比较游戏网格与配置值，无法证明实机精度。
 
 ## 代码与素材规范
 

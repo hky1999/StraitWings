@@ -17,6 +17,7 @@ from .paint import (
     tail_texture,
     winglet_texture,
 )
+from .wheels import bogie
 
 METAL = (157, 172, 184)
 ALLOY = (204, 212, 219)
@@ -188,16 +189,27 @@ def cabin(root, m):
     for side in [-1, 1]:
         body = Mesh()
         rows, uv = [], []
-        for y, *_ in STATIONS:
+        stations = sorted({p[0] for p in STATIONS} | {-0.855, 0.805, 15.03, 16.85})
+        for y in stations:
             rows.append([shell(y, pi * i / 56, side) for i in range(57)])
             uv.append([(0.5 + side * y / (2 * HALF), 1 - i / 56) for i in range(57)])
-        rear = next(i for i, p in enumerate(STATIONS) if p[0] == HALF - 3.75)
-        front = next(i for i, p in enumerate(STATIONS) if p[0] == HALF - 0.9)
-        body.grid(rows[: rear + 1], WHITE, uv[: rear + 1])
+        rear = stations.index(HALF - 3.75)
+        front = stations.index(HALF - 0.9)
+        # Apertures cut into the pressure shell. The rims and bulkheads below
+        # cover the cut edges but never cross the path of the wheels.
+        for start, end, first in ((0, rear, 0), (rear, front, 28)):
+            for j in range(start, end):
+                y = (stations[j] + stations[j + 1]) * 0.5
+                spans = [(first, 57)]
+                if -0.855 < y < 0.805:
+                    spans = [(first, 32), (51, 57)]
+                elif 15.03 < y < 16.85:
+                    spans = [(first, 53)]
+                for a, b in spans:
+                    body.grid(
+                        [p[a:b] for p in rows[j : j + 2]], WHITE, [p[a:b] for p in uv[j : j + 2]]
+                    )
         body.grid(rows[front:], WHITE, uv[front:])
-        body.grid(
-            [p[28:] for p in rows[rear : front + 1]], WHITE, [p[28:] for p in uv[rear : front + 1]]
-        )
         windscreen(body, root, m, side)
         body.finish(root, "pressure hull", body_texture(side, DEFAULT)).setTag("side", str(side))
         for i in range(36):
@@ -363,78 +375,6 @@ def engine(root, m, x):
     return node
 
 
-def gear(root, x, y, main):
-    m = Mesh()
-    z = 1.69 if main else 1.53
-    r = 0.56 if main else 0.365
-    width = 0.37 if main else 0.21
-    for s in (-1, 1):
-        xc = s * width * 0.74
-        profile = [
-            (-0.51, 0.48),
-            (-0.5, 0.85),
-            (-0.37, 0.97),
-            (0, 1),
-            (0.37, 0.97),
-            (0.5, 0.85),
-            (0.51, 0.48),
-        ]
-        m.grid(
-            [
-                [
-                    (xc + d * width, r * rr * cos(tau * j / 28), r * rr * sin(tau * j / 28) + r - z)
-                    for j in range(29)
-                ]
-                for d, rr in profile
-            ],
-            TIRE,
-            loop=True,
-        )
-        for k in (-0.26, -0.09, 0.09, 0.26):
-            m.tube(
-                (xc + width * k - 0.008, 0, r - z),
-                (xc + width * k + 0.008, 0, r - z),
-                r * (1.004 - abs(k) * 0.07),
-                (12, 15, 20),
-                32,
-                caps=False,
-            )
-        m.tube((xc - width * 0.52, 0, r - z), (xc + width * 0.52, 0, r - z), r * 0.52, ALLOY, 24)
-        m.tube((xc - width * 0.54, 0, r - z), (xc + width * 0.54, 0, r - z), r * 0.21, DARK, 20)
-        for j in range(8):
-            cy, cz = 0.37 * r * cos(j * pi / 4), 0.37 * r * sin(j * pi / 4) + r - z
-            m.tube((xc, cy, cz), (xc + s * 0.54 * width, cy, cz), r * 0.06, DARK, 6)
-    m.tube((0, 0, r - z), (0, 0, 0), 0.092, METAL)
-    m.tube((0, 0, r - z + 0.44), (0, 0, 0), 0.14, ALLOY)
-    m.tube((0, 0, r - z + 0.4), (0, -0.7 if main else -0.33, 0), 0.052, DARK)
-    m.tube((0, 0, r - z + 0.55), (-x * 0.23, 0.14, 0), 0.063, METAL)
-    m.tube((0, 0, r - z + 0.25), (0, 0.22, r - z + 0.55), 0.035, DARK)
-    node = m.finish(root, "main gear" if main else "nose gear")
-    node.setPos(x, y, z)
-    if main:
-        # The outboard hub face becomes the exposed lower face after retraction.
-        s = 1 if x > 0 else -1
-        cover = Mesh()
-        cover.tube((s * 0.471, 0, r - z), (s * 0.50, 0, r - z), 0.29, ALLOY, 40, 0.264)
-        cover.tube((s * 0.50, 0, r - z), (s * 0.513, 0, r - z), 0.23, BODY, 40, 0.2)
-        cover.tube((s * 0.512, 0, r - z), (s * 0.519, 0, r - z), 0.042, METAL, 20)
-        for i in range(10):
-            a = i * tau / 10
-            cover.tube(
-                (s * 0.5, 0.181 * sin(a), r - z + 0.181 * cos(a)),
-                (s * 0.518, 0.181 * sin(a), r - z + 0.181 * cos(a)),
-                0.011,
-                DARK,
-                6,
-            )
-        cover.finish(node, "outer hub cover")
-        cover = Mesh()
-        cover.box((s * 0.22, -0.02, -0.24), (0.052, 0.7, 0.54), ALLOY)
-        cover.box((s * 0.184, -0.02, -0.24), (0.035, 0.56, 0.43), METAL)
-        cover.finish(node, "strut door")
-    return node
-
-
 def wells(root):
     # Circular main wheel apertures and wing/body fillets surround the hub faces.
     m = Mesh()
@@ -447,15 +387,17 @@ def wells(root):
                 for i in range(65)
             ]
 
-        m.grid([ring(0.583, 1.41), ring(0.583, 0.926), ring(0.606, 0.916)], TIRE, loop=True)
-        m.tube((s * 1.34, -0.025, 1.24), (s * 1.34, -0.025, 1.26), 0.585, DARK, 48)
+        m.grid([ring(0.583, 1.96), ring(0.583, 0.926), ring(0.606, 0.916)], TIRE, loop=True)
+        m.tube((s * 1.34, -0.025, 1.93), (s * 1.34, -0.025, 1.95), 0.585, DARK, 48)
         m.grid([ring(0.606, 0.916), ring(0.638, 0.923), ring(0.656, 0.94)], METAL, loop=True)
         square = []
         for i in range(65):
             a = i * tau / 64
             dx, dy = cos(a), sin(a)
             k = 0.83 / max(abs(dx), abs(dy))
-            square.append((s * (1.34 + k * dx), -0.025 + k * dy, 1.05 + 0.16 * max(dx, 0)))
+            square.append(
+                (s * (1.34 + k * dx), -0.025 + k * dy, 1.05 + 0.15 * max(k * dx / 0.83, 0))
+            )
         m.grid([ring(0.656, 0.94), square], ALLOY, loop=True)
         for sign in (-1, 1):
             y = -0.025 + sign * 0.83
@@ -463,32 +405,72 @@ def wells(root):
                 [
                     [(s * x, y + sign * dy, h) for x, h in profile]
                     for dy, profile in [
-                        (0, [(0.51, 1.05), (1.34, 1.05), (2.17, 1.20), (2.5, 1.86)]),
-                        (1.35, [(0.51, 1.09), (1.34, 1.23), (2.04, 1.46), (2.27, 1.99)]),
-                        (3.5, [(0.51, 1.1), (1.25, 1.43), (1.64, 1.86), (1.68, 2.38)]),
+                        (
+                            0,
+                            [
+                                (0.51, 1.05),
+                                (1.34, 1.05),
+                                (2.17, 1.20),
+                                (2.49, 1.30),
+                                (2.70, 1.52),
+                                (2.81, 1.98),
+                            ],
+                        ),
+                        (
+                            0.46,
+                            [
+                                (0.51, 1.052),
+                                (1.34, 1.077),
+                                (2.13, 1.23),
+                                (2.43, 1.36),
+                                (2.62, 1.56),
+                                (2.74, 2.0),
+                            ],
+                        ),
+                        (
+                            1.35,
+                            [
+                                (0.51, 1.09),
+                                (1.34, 1.23),
+                                (2.04, 1.46),
+                                (2.25, 1.59),
+                                (2.36, 1.78),
+                                (2.4, 1.99),
+                            ],
+                        ),
+                        (
+                            3.5,
+                            [
+                                (0.51, 1.1),
+                                (1.25, 1.43),
+                                (1.64, 1.86),
+                                (1.67, 1.99),
+                                (1.68, 2.15),
+                                (1.68, 2.38),
+                            ],
+                        ),
                     ]
                 ],
                 ALLOY,
             )
+        # Inner wheel well ceiling and ribs.
+        for i in range(-2, 3):
+            m.box((s * 1.34, -0.025 + i * 0.16, 1.90), (0.89, 0.026, 0.07), METAL)
+        for z in (1.06, 1.13):
+            m.grid([ring(0.577, z), ring(0.575, z + 0.024)], METAL, loop=True)
         # Hinged strut recess, kept inside the fillet even at full extension.
         m.grid(
             [
-                [(s * x, y, h) for x, h in [(2.17, 1.20), (2.55, 1.22), (2.76, 1.45), (2.81, 1.98)]]
+                [(s * x, y, h) for x, h in [(2.17, 1.20), (2.49, 1.30), (2.70, 1.52), (2.81, 1.98)]]
                 for y in (-0.855, 0.805)
             ],
             ALLOY,
         )
-        for y in (-0.855, 0.805):
-            m.face(
-                [(s * x, y, h) for x, h in [(2.17, 1.20), (2.55, 1.22), (2.76, 1.45), (2.5, 1.86)]],
-                ALLOY,
-            )
-            m.face([(s * x, y, h) for x, h in [(2.76, 1.45), (2.81, 1.98), (2.5, 1.86)]], ALLOY)
         # Independent doors follow their own hinge, never turn with the nose wheels.
         rail = 0.322 * s
 
         def base(y):
-            return 0.986 + 0.028 * (y - 15.03)
+            return 1.04 + 0.036 * (y - 15.03)
 
         hinge = Hinge(
             root, "nose door hinge", (rail, 15.03, base(15.03)), (rail, 16.87, base(16.87))
@@ -513,11 +495,13 @@ def wells(root):
             )
         lining.finish(hinge.content, "door reinforcement")
         doors.append(hinge)
+        seams = sorted({15.03, 16.85} | {y for y, *_ in STATIONS if 15.03 < y < 16.85})
+        m.grid([[shell(y, 52 * pi / 56, s), (rail, y, base(y))] for y in seams], BODY)
         m.tube((rail, 15.03, base(15.03)), (rail, 16.85, base(16.85)), 0.012, DARK, 8)
         m.face(
             [
                 (rail, y, base(y) + h)
-                for y, h in [(15.03, 0), (16.85, 0), (16.85, 0.13), (15.03, 0.13)]
+                for y, h in [(15.03, 0), (16.85, 0), (16.85, 0.89), (15.03, 0.89)]
             ],
             ALLOY,
         )
@@ -525,13 +509,13 @@ def wells(root):
         m.face(
             [
                 (x, y, base(y) + h)
-                for x, h in [(-0.322, 0), (0.322, 0), (0.322, 0.13), (-0.322, 0.13)]
+                for x, h in [(-0.322, 0), (0.322, 0), (0.322, 0.89), (-0.322, 0.89)]
             ],
             DARK,
         )
     m.face(
         [
-            (x, y, base(y) + 0.012)
+            (x, y, base(y) + 0.88)
             for x, y in [(-0.322, 15.03), (0.322, 15.03), (0.322, 16.85), (-0.322, 16.85)]
         ],
         TIRE,
@@ -743,8 +727,22 @@ class Wing:
 
 class Airframe:
     def __init__(self, parent, use_blender=True, reg=DEFAULT):
+        self.spec = FLEET[reg]
+        self.variant = None
         self.reg = DEFAULT
         self.root = parent.attachNewNode(SPEC["registration"])
+        if self.spec["series"] != "737-800":
+            from .transport import Transport
+
+            self.reg = reg
+            self.root.setName(reg)
+            self.variant = Transport(self.root, self.spec)
+            self.fans = self.variant.fans
+            self.axles = self.variant.axles
+            self.gear = self.variant.gear
+            self.nose = self.variant.nose
+            self.rotation = 0
+            return
         m = Mesh()
         cabin(self.root, m)
         self.fin = fin(self.root)
@@ -756,8 +754,12 @@ class Airframe:
             self.fans.append(engine(mount, nacelle, 4.76 * side))
             nacelle.finish(mount, "nacelle")
             mount.setY(1.12)
-        self.gear = [gear(self.root, s * 2.86, HALF - 4.09 - 15.60, True) for s in (-1, 1)]
-        self.nose = gear(self.root, 0, HALF - 4.09, False)
+        self.gear = []
+        self.nose, self.axles = bogie(self.root, 0, HALF - 4.09, 1.53, 0.365, 1, True)
+        for s in (-1, 1):
+            joint, rolls = bogie(self.root, s * 2.86, -0.025, 1.69, 0.56, 1, True)
+            self.gear.append(joint)
+            self.axles.extend(rolls)
         self.doors = wells(self.root)
         m.finish(self.root, "fixed details")
         self.rotation = 0
@@ -769,38 +771,69 @@ class Airframe:
                 apply_blender(self.root, model)
         self.paint(reg, initial=True)
 
+    def switch(self, reg):
+        """Repaint compatible geometry and replace an incompatible rig as a unit."""
+        if self.spec["mesh"] == FLEET[reg]["mesh"]:
+            self.paint(reg)
+            return self
+        replacement = Airframe(self.root.getParent(), reg=reg)
+        self.root.removeNode()
+        return replacement
+
     def paint(self, reg, initial=False):
         if self.reg == reg:
             return
         if not initial and FLEET[self.reg]["mesh"] != FLEET[reg]["mesh"]:
             raise ValueError("A different mesh requires a new Airframe")
+        from .liveries import cowling_texture
+
         for name, fn in [
+            ("cowling", cowling_texture),
             ("pressure hull", body_texture),
             ("vertical fin", tail_texture),
             ("nose doors", door_texture),
             ("winglet", winglet_texture),
         ]:
             for node in self.root.findAllMatches("**/" + name):
+                if name == "pressure hull":
+                    node.setShaderInput(
+                        "kind",
+                        10.0
+                        if FLEET[reg]["paint"] == "southern" and FLEET[reg]["series"] == "737-800"
+                        else 0.0,
+                    )
                 side = node.getTag("side")
                 node.setTexture(fn(int(side), reg) if side else fn(reg), 1)
         self.reg = reg
+        self.spec = FLEET[reg]
+        if self.variant:
+            self.variant.reg = reg
+            self.variant.spec = self.spec
         self.root.setName(reg)
 
     def update(self, f, dt):
         self.root.setPos(f.x, f.y, f.z + 0.005)
         self.root.setHpr(-f.yaw, f.pitch, f.bank)
-        self.fin.set(f.rudder * 27)
-        for w in self.wings:
-            w.animate(f)
+        if not f.airborne and f.gear > 0.99:
+            for axle, r in self.axles:
+                axle.setP((axle.getP() - dt * f.v * 180 / (pi * r)) % 360)
         self.rotation = (self.rotation + dt * (110 + 2270 * f.power)) % 360
         for fan in self.fans:
             fan.setR(self.rotation)
+        if self.variant:
+            self.variant.update(f)
+            return
+        self.fin.set(f.rudder * 27)
+        for w in self.wings:
+            w.animate(f)
         u = 1 - f.gear
         for s, g, door in zip((-1, 1), self.gear, self.doors, strict=True):
             g.setR(s * u * 90)
             g.setX(s * (2.86 - 0.39 * u))
             g.setZ(1.69 - 0.246 * u)
-            door.set(s * 90 * max(0, (u - 0.71) / 0.29))
-        self.nose.setP(90 * min(1, u / 0.86))
+            door.set(s * 90 * max(0, (u - 0.82) / 0.18))
+        self.nose.setP(90 * min(1, u / 0.80))
         self.nose.setH(-f.rudder * 26 if not f.airborne and u == 0 else 0)
-        self.nose.setZ(1.53 + 0.08 * u)
+        # Keep the folded tyre inside the forward bulkhead as the leg swings up.
+        self.nose.setY(HALF - 4.09 - 0.39 * min(1, u / 0.8) ** 2)
+        self.nose.setZ(1.53 + 0.035 * u)

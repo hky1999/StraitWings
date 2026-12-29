@@ -1,14 +1,36 @@
 # 海峡之翼 · Strait Wings
 
-在海岬湾的 05 跑道驾驶厦航 B-5487 或南航 B-5699。游戏有起飞和五边进近两个入口，起飞后可自由飞行。沿海机场为虚构场景。供娱乐和开发调试使用，不能用作真实飞行或训练依据。
+一款 Windows 上的中文民航飞行游戏。从海岬湾 05 跑道起飞，沿海岸自由飞行，或直接从五边进近开始，尝试把飞机平稳停在跑道上。游戏内可切换六个视角，另有独立的三维航模查看器，可以近看涂装、机轮和飞行控制面。
+
+**[机队清单与全部 80 架预览](docs/FLEET.md)** · [快速起飞](#第一次起飞) · [降落和按键](#进近与着陆) · [航模查看与换机](#独立航模窗口) · [开发说明](docs/DEVELOPMENT.md)
+
+首次启动默认驾驶厦门航空 **B-5487**。机队按 136 张参考照片整理，覆盖 **17 家航司、17 个机型系列、80 个注册号**。场景为虚构机场，所有操作说明仅适用于游戏。
 
 ![B-5487 实机渲染](docs/previews/main.png)
 
 [机鼻近景](docs/previews/nose.png) · [驾驶舱](docs/previews/cockpit.png) · [放下襟翼](docs/previews/wing.png) · [外部追尾](docs/previews/depart.png) · [海上进近](docs/previews/airborne.png)
 
+## 支持的飞机
+
+| 机型系列 | 可选机号数 | 点击查看游戏渲染 |
+|---|---:|---|
+| Boeing 737-700 / 737-800 / 737 MAX 8 | 33 | [厦航 B-5487](docs/fleet/B-5487.png) · [南航 B-5699](docs/fleet/B-5699.png) · [国航 B-1395](docs/fleet/B-1395.png) |
+| Boeing 747-8 / 777-300ER / 787-8 / 787-9 | 13 | [国航 B-2486](docs/fleet/B-2486.png) · [阿联酋航空 A6-ECM](docs/fleet/A6-ECM.png) · [厦航 B-1566](docs/fleet/B-1566.png) |
+| Airbus A319 / A320 / A320neo / A321 / A321neo | 22 | [亚航 9M-AFE](docs/fleet/9M-AFE.png) · [英航 G-TTNW](docs/fleet/G-TTNW.png) · [厦航 B-32CU](docs/fleet/B-32CU.png) |
+| Airbus A330-200 / A330-300 / A350-900 / A380-800 | 11 | [马航 9M-MTA](docs/fleet/9M-MTA.png) · [东航 B-305X](docs/fleet/B-305X.png) · [南航 B-6136](docs/fleet/B-6136.png) |
+| 中国商飞 C919 | 1 | [国航 B-659K](docs/fleet/B-659K.png) |
+
+所有机号均可选入游戏。31 架 737-800 共用 Blender 机身和关节，其他 49 架按机型参数生成外形，区分机身比例、翼梢、客舱层数、发动机和起落架布局。各机号使用一种代表涂装，部分标志和特殊彩绘仍为简化版本。**全机队共用 B738W 游戏飞行参数、驾驶舱、操作档位和预测模型**。切换机型会改变外观和相机位置，操纵性能没有逐型号校准。模型精度和来源见[建模说明](docs/MODELING.md)。
+
 ## 在 Windows 上运行
 
-双击 **play.cmd**。本机的 Python 3.12 虚拟环境已配置好。重新克隆时需有 Python 3.12，脚本会在项目内建虚拟环境并从 requirements.txt 安装依赖。使用系统的微软雅黑、Arial 和 Consolas 字体。游戏无需联网或原始照片即可运行。
+安装 Windows 版 Python 3.12（64 位），确保 `python` 可从命令行启动。下载仓库后双击 **play.cmd** 进入游戏，或双击 **hangar.cmd** 查看航模。首次运行会创建项目内的虚拟环境，并联网安装 requirements.txt 中的依赖。此后可离线运行，无需提供照片。需要支持 OpenGL 3.3 的显卡驱动，以及系统的微软雅黑、Arial、Times New Roman 和 Consolas 字体。
+
+```powershell
+git clone https://github.com/hky1999/StraitWings.git
+cd StraitWings
+.\play.cmd
+```
 
 默认打开带标题栏的 Windows 窗口，支持拖动缩放、最大化和最小化。F11 在当前窗口与主屏幕无边框全屏之间切换，返回时恢复窗口位置与大小。最小化后飞行自动暂停，恢复窗口后按 Esc 继续。本机已实测 Intel Arc 渲染 2880 × 1800，场景缓冲区启用 4× MSAA。若需减轻显卡负担，可以从 PowerShell 执行 `.\play.cmd --size 1920x1200`。在无 NPU 时预测会切回 CPU，亦可执行 `.\play.cmd --cpu`。
 
@@ -18,8 +40,17 @@
 
 - 左键拖动环视，右键拖动平移，滚轮缩放。数字 1–9 对应全机、侧面、正面、机鼻、发动机、机腹、机翼、尾翼、前轮。
 - 拖动右侧滑块可连续检查八项运动。起落架 0% 为收上，100% 为放下。空格播放或停止收放动画，R 复位。查看器中的角度与行程只用于检查模型。
-- 点“切换机型 / 涂装”或按 Tab 预览另一架，点“用于飞行”或按 Enter 保存。游戏会同步机号和涂装，不改变飞行状态。选择保存在 `.local/aircraft.txt`。
-- 厦门航空 B-5487 和中国南方航空 B-5699 是两架 737-800，使用同一个带翼梢小翼的 Blender 机身与飞行模型。尚未加入其他机身长度的机型。
+- 点 **机队** 或按 **F2** 打开清单。直接键入注册号、机型或航司英文名，例如 `B659K`、`A380`、`Xiamen`。退格删除，滚轮或 Page Up / Page Down 翻页，Esc 返回模型。输入时建议使用英文输入法。
+- 点击条目预览，或按 Enter 选中本页第一项。回到航模面板后点 **用于飞行** 或再按 Enter 保存。Tab 可直接预览下一架。选择记在 `.local/aircraft.txt`，飞行窗口会同步换机并保留飞行状态。
+
+![按注册号或机型查找航模](docs/previews/fleet.png)
+
+| 局部检查 | 放下 | 收起 |
+|---|---|---|
+| 737 主起落架 | [双轮与刹车组件](docs/previews/main-gear.png) | [机腹轮窝与外侧轮面](docs/previews/wells.png) |
+| 737 前起落架 | [前轮与舱门](docs/previews/nose-gear-down.png) | [舱门闭合](docs/previews/nosegear.png) |
+
+[南航机鼻色带近景](docs/previews/southern-nose.png) · [南航 A380 侧面](docs/fleet/B-6136.png)
 
 [航模窗口](docs/previews/studio.png) · [风挡](docs/previews/quarter.png) · [发动机](docs/previews/engine.png) · [收起主轮](docs/previews/wells.png) · [前轮舱门](docs/previews/nosegear.png) · [南航涂装](docs/previews/southern.png) · [机场上空](docs/previews/apron.png)
 
@@ -53,11 +84,11 @@
 
 ### AI 辅助起飞
 
-默认手动飞行。本机可双击 `.local\pilot-lab\pilot.cmd` 启动本地模型服务及游戏，在主菜单或起飞任务中按 **I**。再次按 I，或操作油门、舵面、刹车、起落架等，即切回手动。按 R 重开时也会切回手动。进近任务保持手动。
+默认手动飞行。若本地另外部署了配套模型实验环境，可双击 `.local\pilot-lab\pilot.cmd` 启动本地模型服务及游戏，在主菜单或起飞任务中按 **I**。再次按 I，或操作油门、舵面、刹车、起落架等，即切回手动。按 R 重开时也会切回手动。进近任务保持手动。
 
 Game2Player 在本机 Arc GPU 上读取单独绘制的游戏提示条。它只决定开始加油门和离地后收轮。游戏控制器用实时空速和姿态完成抬轮、爬升与收轮保护。达到任务目标后交还操纵。状态条会显示模型延迟、离线或实时辅助状态。模型未连接时也可用规则辅助。手动和航模查看均不依赖模型服务。
 
-模型文件与服务脚本仅保存在本机，没有纳入 Git。已有服务时直接运行 `play.cmd` 即可使用。用 `.local\pilot-lab\pilot.cmd fly` 测试实时集成，`pilot.cmd step` 为早期逐步离屏试验。
+公开仓库未附带大模型权重、服务脚本或 `pilot.cmd`。游戏客户端连接本机 `http://127.0.0.1:18157/v1/chat/completions`，使用兼容 OpenAI 接口的 `game2player-4b` 视觉模型。已有服务时直接运行 `play.cmd` 即可使用。用 `.local\pilot-lab\pilot.cmd fly` 测试实时集成，`pilot.cmd step` 为早期逐步离屏试验。
 
 ### 右上角的预测
 
@@ -72,7 +103,9 @@ Game2Player 在本机 Arc GPU 上读取单独绘制的游戏提示条。它只�
 | src/game.py、hud.py、sound.py | Panda3D 主循环、相机、输入、界面、合成音效 |
 | src/flight.py、fdm.py、assets/fdm | 固定 120 Hz、JSBSim 空中积分、地面滑跑、舵面和起降判定 |
 | [Blender 源文件](assets/B-5487.blend)、src/model_io.py | [Blender 渲染预览](docs/previews/blender-preview.png)及运行时网格导入 |
-| src/airframe.py、mesh.py、paint.py | 截面放样、舵面铰链、参数化涂装 |
+| src/airframe.py、transport.py、wheels.py | 737-800 机身、其他机系放样、起落架与轮组 |
+| src/paint.py、liveries.py | 机身、垂尾、翼梢与舱门涂装 |
+| [机队清单](docs/FLEET.md)、tools/catalog.py、tools/fleet_preview.py | 机号、照片索引核对与实机渲染图生成 |
 | tools/vision.py、survey.py | NPU 识别与分割、标准涂装色彩取样 |
 | src/cockpit.py | 机长视角和动态仪表 |
 | src/airport.py、light.py、shaders | 跑道、航站楼、塔台、海面、天空和阴影 |
@@ -80,4 +113,4 @@ Game2Player 在本机 Arc GPU 上读取单独绘制的游戏提示条。它只�
 | [建模与来源记录](docs/MODELING.md) | 照片取样、参考图纸、资产判断与精度边界 |
 | [开发与性能记录](docs/DEVELOPMENT.md) | 重建环境、测试、NPU 实测和维护规范 |
 
-修改后在仓库根运行 `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`。执行 `.\.venv\Scripts\python.exe -m tools.export` 可生成带纹理与舵面层级的 Panda3D 模型 `dist/B-5487.bam`。运行时由程序建立机体节点与铰链，再加载 Blender 产出的网格。BAM 为可重建的导出物。
+修改后在仓库根运行 `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`。执行 `.\.venv\Scripts\python.exe -m tools.export` 可生成带纹理与舵面层级的 Panda3D 模型 `dist/B-5487.bam`。可在命令末尾加注册号导出其他飞机，例如 `python -m tools.export B-659K`。按机号重建 Blender 文件、更新清单及预览的方法见[开发说明](docs/DEVELOPMENT.md)。

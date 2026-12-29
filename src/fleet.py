@@ -7,13 +7,33 @@ from .mesh import ROOT
 
 ASSETS = ROOT / "assets"
 DEFAULT = "B-5487"
-FLEET = json.loads((ASSETS / "fleet.json").read_text(encoding="utf8"))
+
+
+def read(name):
+    return json.loads((ASSETS / f"{name}.json").read_text(encoding="utf-8-sig"))
+
+
+TYPES = read("types")
+AIRLINES = read("airlines")
 SELECTION = ROOT / ".local" / "aircraft.txt"
-for reg, entry in FLEET.items():
-    data = json.loads((ASSETS / f"{reg}.json").read_text(encoding="utf-8-sig"))
-    if data["registration"] != reg or data["series"] != "737-800":
-        raise ValueError(f"{reg} requires a compatible rig and flight model")
-    entry.update(data)
+
+
+def build():
+    result = {}
+    for reg, row in read("fleet").items():
+        series = row["series"]
+        plane = {**TYPES[series], **AIRLINES[row["paint"]], **row}
+        plane["registration"] = reg
+        plane["label"] = plane["title"].upper()
+        plane["mesh"] = "B-5487.mesh.npz" if series == "737-800" else f"{series}-{plane['tip']}"
+        plane["manufacturer"] = (
+            "AIRBUS" if series.startswith("A") else "COMAC" if series == "C919" else "BOEING"
+        )
+        result[reg] = plane
+    return result
+
+
+FLEET = build()
 
 
 def selected():
