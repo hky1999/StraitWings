@@ -83,6 +83,7 @@ def verify(g, fly_routes=False):
             break
     assert "擦尾" in g.f.end
     g.refresh(0.18)
+    assert g.jet.damage.kind == "tail" and g.jet.damage.amount > 0
     g.snapshot("tail-strike")
     assert abs(g.jet.root.getTightBounds(g.render)[0].z - 0.026) < 0.002
     assert g.activate(700, 180) and not g.f.end and not g.scrape
@@ -91,9 +92,21 @@ def verify(g, fly_routes=False):
     g.f.step(Controls())
     assert "翼触地" in g.f.end, g.f.end
     g.refresh(0.3)
+    assert g.jet.damage.kind == "wing" and g.jet.damage.amount > 0.4
     g.snapshot("wing-contact")
+    g.reset(True)
+    g.f.z, g.f.y, g.f.pitch, g.f.w, g.f.gear = 3.1, 470, -24, -28, 0
+    g.f.gear_down = False
+    g.f.step(Controls())
+    assert "机鼻撞地" in g.f.end
+    for _ in range(18):
+        g.refresh(0.05)
+    assert g.jet.damage.kind == "nose" and g.jet.damage.amount > 0.7
+    g.snapshot("nose-crush")
     assert abs(g.jet.root.getTightBounds(g.render)[0].z - 0.026) < 0.002
     assert g.activate(159, 180) and g.menu
+    g.refresh(0.05)
+    assert g.jet.damage is None
     g.change_aircraft(reg)
     print("Flight buttons, pause, take-over, tail and wing contact OK", flush=True)
     if fly_routes:

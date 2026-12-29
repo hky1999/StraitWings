@@ -2,7 +2,8 @@ import * as T from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { D, clamp } from './flight.mjs';
 import { displayHeight } from './contact.mjs';
-import { crumple, fireball } from './damage.mjs';
+import { fireball } from './damage.mjs';
+import { skin } from './skin.mjs';
 import { drawTexture } from './airfield.mjs';
 
 async function rigBytes(url) {
@@ -144,7 +145,7 @@ export async function aircraft(scene, spec) {
             : 0.56);
   }
   const particles = effects(scene),
-    deform = crumple(model, spec.length),
+    deform = skin(model, spec),
     blast = fireball(scene, drawTexture);
   const chunks = [];
   function detach(node, f) {
@@ -169,7 +170,7 @@ export async function aircraft(scene, spec) {
   function update(f, dt) {
     animate(f);
     const c = f.crash;
-    deform.update(c);
+    deform.update(f);
     blast(c);
     if (c?.broken && !chunks.length && (f.h < 2.5 || c.time > 0.4)) {
       model.updateMatrixWorld(true);

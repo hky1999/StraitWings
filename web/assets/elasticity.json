@@ -1,0 +1,8 @@
+{
+  "wing":   {"refKg": 5600,  "omega": 12, "yieldM": 0.215, "shear": 0.158, "hardening": 0.18, "limitM": 3.90},
+  "nose":   {"refKg": 12500, "omega": 19, "yieldM": 0.105, "shear": 0.280, "hardening": 0.11, "limitM": 3.55},
+  "tail":   {"refKg": 23000, "omega": 21, "yieldM": 0.040, "shear": 0.038, "hardening": 0.12, "limitM": 0.69},
+  "engine": {"refKg": 26000, "omega": 19, "yieldM": 0.080, "shear": 0.110, "hardening": 0.16, "limitM": 1.14},
+  "gear":   {"refKg": 48000, "omega": 23, "yieldM": 0.115, "shear": 0.000, "hardening": 0.08, "limitM": 0.94},
+  "belly":  {"refKg": 60000, "omega": 23, "yieldM": 0.085, "shear": 0.040, "hardening": 0.15, "limitM": 0.98}
+}

@@ -5,6 +5,7 @@ from math import cos, pi, sin
 from PIL import Image, ImageDraw
 
 from .cabin import cabin_marks, marking_bays, place_mark
+from .design import HALF
 from .fleet import resolve
 from .insignia import SUN, fin_chart, flag, hna, outline, slope_text
 from .mesh import font, texture
@@ -357,8 +358,8 @@ def cowling_texture(reg):
 
 def nose_insignia(d, at, length, operator, series):
     """Small alliance marks sketched from the local B-2486 and B-2760 views."""
-    if operator == "china" and series == "747-8":
-        x, y = at(7.68 / length, 200)
+    if operator == "china" and series in ("747-8", "737 MAX 8"):
+        x, y = at(7.68 / length, 200) if series == "747-8" else at(3.94 / length, 279)
         for j in range(5):
             a = j * 2 * pi / 5 - 0.36
 
@@ -392,6 +393,39 @@ def underwing_titles(side, reg):
     return texture(pic)
 
 
+def china_max_bands(draw, x, station):
+    """Maintain the waterlines over the shrinking nose instead of painting constant UV rows."""
+    y = max(-12.8, min(HALF - 0.008, station))
+    run = max(0, HALF - y)
+    ratio = min(1, run / 5.8)
+    spread = min(1, (run / 2.95) ** 0.72)
+    z = window_height(y) - 0.324 - 0.63 * (1 - ratio) ** 2
+    edges = [round(768 * ng_chart(y, z - offset * spread)) for offset in (0, 0.060, 0.245, 0.515)]
+    for start, end, color in (
+        (edges[0], edges[1], NAVY),
+        (edges[2], edges[3], "#143b69"),
+        (edges[3], 767, (230, 232, 232)),
+    ):
+        draw.line((x, start, x, end), color)
+
+
+def national_flag(draw, x, y):
+    draw.rectangle((x - 40, y - 27, x + 40, y + 27), "#dc1d2a")
+    for dx, dy, r, angle in [
+        (-26, -13, 8, 0),
+        (-13, -22, 3, 0.4),
+        (-8, -16, 3, -0.3),
+        (-8, -9, 3, 0.3),
+        (-13, -4, 3, -0.4),
+    ]:
+        points = []
+        for i in range(10):
+            a = angle + pi * i / 5
+            radius = r * (0.382 if i % 2 else 1)
+            points.append((x + dx + radius * sin(a), y + dy - radius * cos(a)))
+        draw.polygon(points, GOLD)
+
+
 def fuselage(s, reg):
     a = resolve(reg)
     p = a["paint"]
@@ -401,6 +435,7 @@ def fuselage(s, reg):
     wide = a["width"] > 5
     jumbo = series == "747-8"
     double = series == "A380-800"
+    ca_max = p == "china" and series == "737 MAX 8"
     im = Image.new("RGB", (4096, 768), BODY)
     d = ImageDraw.Draw(im)
 
@@ -483,6 +518,8 @@ def fuselage(s, reg):
                     line(x, edge + 11, 22, root)
                     line(x, edge + 34, 9, a["accent"])
                     line(x, edge + 44, 19, root)
+        elif ca_max:
+            china_max_bands(d, x, 2 * HALF * (0.5 - t))
         elif p == "china":
             top = 331 if jumbo else 380 if series == "C919" else 375
             if series in ("737-800", "737 MAX 8"):
@@ -547,7 +584,14 @@ def fuselage(s, reg):
         ty = 281
     elif p == "china" and not wide:
         ty = 266
-    if p == "airasia":
+    if ca_max:
+        mark, _ = place_mark(bays, 0.159, 82 / 4095)
+        reserve(mark, 82 / 4095)
+        national_flag(d, *at(mark, 251))
+        en, cn = (0.242, 0.38) if s < 0 else (0.38, 0.242)
+        title(en, 253, a["title"], 62, "#172331", "arialbd.ttf", 0.134)
+        title(cn, 253, " ".join(a["operator"]), 65, "#172331", "STXINGKA.TTF", 0.141)
+    elif p == "airasia":
         title(0.37, 290, "airasia.com", 225, BODY, limit=0.54)
     elif p == "emirates":
         if series == "777-300ER":
@@ -640,7 +684,10 @@ def fuselage(s, reg):
         "arialbd.ttf",
         0.085,
     )
-    title(0.86, 318, series.upper(), 17, INK, "ariali.ttf", 0.085)
+    if ca_max:
+        title(3.17 / length, 488, "737-8", 21, INK, "arialbi.ttf", 0.035)
+    else:
+        title(0.86, 318, series.upper(), 17, INK, "ariali.ttf", 0.085)
     nose_insignia(d, at, length, p, series)
     cabin_marks(im, series, length, wide, s)
     tex = texture(im)

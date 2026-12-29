@@ -351,7 +351,7 @@ class Game(DesktopWindow, ShowBase):
     def zoom(self, k):
         if not self.menu:
             self.view = 4
-        self.orbit[2] = min(150, max(23, self.orbit[2] * k))
+        self.orbit[2] = min(150, max(5 if self.f.impact else 23, self.orbit[2] * k))
 
     def destroy(self):
         self.taskMgr.remove("simulation")
@@ -430,8 +430,16 @@ class Game(DesktopWindow, ShowBase):
         f = self.f
         if not self.scrape:
             self.view = 4
-            self.orbit = [-130, 5, 58] if "擦尾" in f.end else [144, 14, 106]
-            point = self.jet.root.getMat(self.render).xformPoint(Vec3(*f.impact))
+            side = 1 if f.impact[0] >= 0 else -1
+            self.orbit = {
+                "tail": [-116, 3, 23],
+                "nose": [-62, 8, 15],
+                "wing": [side * 164, 9, 21],
+                "engine": [side * 53, 7, 18],
+                "gear": [side * 118, 3, 19],
+                "belly": [107, 3, 23],
+            }[self.jet.damage.kind]
+            point = self.jet.root.getMat(self.render).xformPoint(self.jet.damage.focus())
             point.z = 0.055
             self.scrape = self.world.attachNewNode("contact")
             self.scrape.setPos(point)
@@ -473,11 +481,11 @@ class Game(DesktopWindow, ShowBase):
             self.coach.update(f, self.t)
         if f.end and self.pilot.enabled:
             self.pilot.stop()
-        self.jet.update(f, 0 if self.pause or self.help_open or f.end else dt)
+        self.jet.update(f, 0 if self.pause or self.help_open else dt)
         if not f.end and f.z < 2:
             self.jet.root.setZ(self.jet.root.getZ() + 0.021 * (1 - max(f.z, 0) / 2))
         if f.impact:
-            self.contact_effect(dt)
+            self.contact_effect(0 if self.pause or self.help_open else dt)
         self.jet.root.show(BitMask32.bit(1))
         self.cockpit.root.hide()
         pos = self.jet.root.getPos()
@@ -502,11 +510,30 @@ class Game(DesktopWindow, ShowBase):
         if self.menu or self.view == 4:
             a, b, r = self.orbit
             d = r * cos(radians(b))
-            frame(
-                (sin(radians(a)) * d, cos(radians(a)) * d, 3.35 + sin(radians(b)) * r),
-                (0, 0, 0 if f.impact and abs(f.bank) > 30 else 5.15),
-                52,
-            )
+            if f.impact:
+                # Orbit the damaged region, blending back to the whole jet when zoomed out.
+                target = self.jet.root.getMat(self.render).xformPoint(self.jet.damage.focus())
+                blend = min(1, max(0, (r - 25) / 45))
+                target = target * (1 - blend) + (pos + Vec3(0, 0, 3.25 * sz)) * blend
+                target.z += min(2.5, r * 0.11) * sz * (1 - blend)
+                cam.setPos(
+                    target
+                    + Vec3(
+                        sin(radians(a + f.yaw)) * d,
+                        cos(radians(a + f.yaw)) * d,
+                        sin(radians(b)) * r,
+                    )
+                    * sz
+                )
+                cam.setZ(max(0.72, cam.getZ()))
+                cam.lookAt(target)
+                self.field(52)
+            else:
+                frame(
+                    (sin(radians(a)) * d, cos(radians(a)) * d, 3.35 + sin(radians(b)) * r),
+                    (0, 0, 5.15),
+                    52,
+                )
         elif self.view == 0:
             frame((0, -57, 14.5), (0, 4, 6.65), 58)
         elif self.view == 1:

@@ -13,6 +13,7 @@ import { runway, onIsland, obstacle, SEA, END } from './terrain.mjs';
 const rad = (v) => v * D;
 import { handling } from './handling.mjs';
 import { geometry, support } from './contact.mjs';
+import { bend, response } from './structure.mjs';
 import rollout from './assets/rollout.json' with {type: 'json'};
 export function newFlight(mode = 'departure', spec) {
   const type = handling(spec);
@@ -50,6 +51,8 @@ export function newFlight(mode = 'departure', spec) {
     rudder: 0,
     elevator: 0,
     aileron: 0,
+    flex: 0,
+    flexRate: 0,
     rollRate: 0,
     pitchRate: 0,
     airborne: inbound,
@@ -93,7 +96,7 @@ export function pilot(f) {
   }
   return c;
 }
-function impact(f, cause, surface, normalSpeed, side = 0) {
+function impact(f, cause, surface, normalSpeed, side = 0, zone = null, hit = null) {
   const frontal = surface === 'structure';
   const water = surface === 'water';
   const severity = clamp(
@@ -109,7 +112,18 @@ function impact(f, cause, surface, normalSpeed, side = 0) {
   const catastrophic = !water && f.v > 35 && (vertical > 17 || (nose && (frontal || vertical > 10)));
   // Resolve forward and lateral momentum independently after the initial impulse.
   const primary = side || Math.sign(f.bank || f.rudder || f.x || 0.1);
+  let damage = null;
+  if (frontal) {
+    damage=response(f,'nose',[0,f.type.length*.5,f.type.noseHeight],f.v);
+  } else if (!water && zone) {
+    const [x,y,z]=hit;
+    const pitch=f.pitch*D, bank=f.bank*D;
+    const descent = -f.w - D*f.pitchRate*(y*Math.cos(pitch)+(x*Math.sin(bank)-z*Math.cos(bank))*Math.sin(pitch))
+      + D*f.rollRate*Math.cos(pitch)*(x*Math.cos(bank)+z*Math.sin(bank));
+    damage=response(f,zone,hit,descent);
+  }
   f.crash = {
+    damage,
     cause,
     surface,
     side: primary,
@@ -207,7 +221,8 @@ function groundContact(f) {
   const water = !strip && !runway(f.x, f.s) && !onIsland(f.x, f.s);
 
   const sink = Math.max(0, -f.w);
-  const {body, wheel, point, pivot} = support(f);
+  const {body, wheel, point, pivot, axle} = support(f);
+  const hit=[f.bank<0?-point[0]:point[0],point[1],point[2]];
   const tire = f.gear < .98 ? -Infinity : Math.abs(f.bank) > 7 || f.pitch < -3 ? wheel : pivot;
   const origin = f.h + pivot;
   if (origin > Math.max(body, tire) + (water ? SEA : 0)) return;
@@ -218,27 +233,27 @@ function groundContact(f) {
   const onRunway = !!strip || (f.s >= 0 && runway(f.x, f.s));
   const surface = onRunway ? 'pavement' : 'soil';
   if (body >= origin && point[0] > .56*f.type.halfSpan) {
-    impact(f, f.bank > 0 ? '右翼触地' : '左翼触地', surface, sink + 5, Math.sign(f.bank));
+    impact(f, f.bank > 0 ? '右翼触地' : '左翼触地', surface, sink + 5, Math.sign(f.bank), 'wing', hit);
     return;
   }
   if (body >= origin && (point[1] > .6*f.type.noseArm || point[1] < -.45*f.type.tailArm)) {
-    impact(f, point[1] > 0 ? '机鼻撞地' : '尾部擦地', surface, sink + 3);
+    impact(f, point[1] > 0 ? '机鼻撞地' : '尾部擦地', surface, sink + 3, 0, point[1]>0?'nose':'tail',hit);
     return;
   }
   if (f.gear < 0.98) {
-    impact(f, '起落架未锁定 · 机腹擦地', surface, sink);
+    impact(f, '起落架未锁定 · 机腹擦地', surface, sink, 0, point[0]>.2*f.type.halfSpan?'engine':'belly',hit);
     return;
   }
   if (body >= origin) {
-    impact(f, point[0] > .2*f.type.halfSpan ? '发动机触地' : '机身触地', surface, sink + 2);
+    impact(f, point[0] > .2*f.type.halfSpan ? '发动机触地' : '机身触地', surface, sink + 2, 0, point[0]>.2*f.type.halfSpan?'engine':'belly',hit);
     return;
   }
   if (!onRunway) {
-    impact(f, f.s < 0 ? '接地过早' : '跑道外接地', surface, sink + 2);
+    impact(f, f.s < 0 ? '接地过早' : '跑道外接地', surface, sink + 2, 0,'gear',axle);
     return;
   }
   if (sink > 4.5 || Math.abs(f.bank) > 7 || f.pitch < -3 || f.pitch > 11) {
-    impact(f, sink > 4.5 ? '重着陆 · 起落架损坏' : '接地姿态超限', surface, sink);
+    impact(f, sink > 4.5 ? '重着陆 · 起落架损坏' : '接地姿态超限', surface, sink, 0,'gear',axle);
     return;
   }
   f.h = 0;
@@ -299,6 +314,7 @@ export function step(f, c = {}, dt = STEP) {
   const aoa = f.pitch - gamma / D;
   let lift = 0.39 + 0.016 * f.flaps + 0.092 * clamp(aoa, -11, 14);
   lift *= clamp(1 - Math.max(0, aoa - 14) * 0.052, 0.33, 1) * (1 - 0.63 * f.spoilers);
+  bend(f,.716*v2*lift,dt);
   const accel = 9.81 * (0.716 * v2 * lift * Math.cos(rad(f.bank)) - 1);
   const drag =
     f.type.drag * v2 * (0.41 + 0.245 * lift * lift + 0.16 * f.gear + 0.009 * f.flaps + 1.05 * f.spoilers);
@@ -313,7 +329,7 @@ export function step(f, c = {}, dt = STEP) {
     f.pitchRate = control * rate * f.type.response * f.elevator - f.pitch * (1 - Math.abs(f.elevator)) * 1.05;
     f.pitch = clamp(f.pitch + dt * f.pitchRate, 0, limit);
     if (f.pitch >= limit) {
-      impact(f, landed ? '滑跑擦尾' : '起飞擦尾', 'pavement', 3);
+      impact(f, landed ? '滑跑擦尾' : '起飞擦尾', 'pavement', 3, 0, 'tail',f.type.contact.tail);
       return;
     }
     f.bank = slew(f.bank, 0, dt * 6);

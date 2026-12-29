@@ -1,6 +1,7 @@
 import numpy as np
 from panda3d.core import (
     BitMask32,
+    Mat4,
     OrthographicLens,
     RenderState,
     SamplerState,
@@ -20,6 +21,8 @@ class Daylight:
         self.root = game.render
         self.root.setTexture(texture(Image.new("RGB", (2, 2), "white")))
         self.root.setShaderInput("kind", 0.0)
+        self.root.setShaderInput("wingBend", 0.0, 1.0, 1.0, 0.0)
+        self.root.setShaderInput("bodyFromWorld", Mat4.identMat())
         self.root.setShaderInput("studioGear", 0.0, 0.0, 0.0, 0.0)
         self.root.setShaderInput("studioBody", 1.0, 0.0, 0.0, 0.0)
         self.root.setShaderInput("siteShade", self.root.getTexture())

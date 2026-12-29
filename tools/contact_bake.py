@@ -64,6 +64,8 @@ def measure(mesh, reg):
     points = [[round(float(c), 4) for c in xyz[i]] for i in sorted(indices)]
     print(mesh, round(low, 2), xyz[idx], axle, len(points), flush=True)
     return {
+        "massKg": f.spec.mass,
+        "pitchRadius": f.spec.pitch_radius,
         "wheels": wheels,
         "limit": round(low, 3),
         "tail": points[sorted(indices).index(idx)],

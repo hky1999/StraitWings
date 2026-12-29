@@ -7,6 +7,8 @@ from functools import lru_cache
 import numpy as np
 
 from .mesh import ROOT
+from .performance import performance
+from .structure import beam
 
 
 @lru_cache(None)
@@ -41,12 +43,21 @@ def pivot(f):
     return wheel_plane(f.mesh, f.pitch) * (1 - max(0, f.z) / 6) * min(1, (f.gear - 0.90) * 10)
 
 
-def support(mesh, pitch, bank):
+@lru_cache(None)
+def bending_weights(mesh):
+    p = performance(mesh)
+    x, y, _ = geometry(mesh)["hull"].T
+    return beam(x, y, p.span, p.length)
+
+
+def support(mesh, pitch, bank, flex=0):
     # Vertical row of Panda's heading / pitch / roll transform. Mirror port side.
     a, b = math.radians(pitch), math.radians(bank)
     ca = math.cos(a)
     hull = geometry(mesh)["hull"]
     heights = hull @ (abs(math.sin(b)) * ca, -math.sin(a), -math.cos(b) * ca)
+    if flex:
+        heights -= bending_weights(mesh) * (flex * math.cos(b) * ca)
     index = heights.argmax()
     x, y, z = hull[index]
     return float(heights[index]), (math.copysign(x, bank), float(y), float(z))

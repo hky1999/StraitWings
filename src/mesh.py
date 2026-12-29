@@ -24,7 +24,10 @@ UV = ((0, 0), (1, 0), (1, 1), (0, 1))
 
 @lru_cache(None)
 def font(size, face="msyhbd.ttc"):
-    return ImageFont.truetype(str(Path("C:/Windows/Fonts") / face), size)
+    fonts = Path("C:/Windows/Fonts")
+    if face == "STXINGKA.TTF" and not (fonts / face).is_file():
+        face = "simkai.ttf" if (fonts / "simkai.ttf").is_file() else "msyhbd.ttc"
+    return ImageFont.truetype(str(fonts / face), size)
 
 
 def texture(pic, mip=True):

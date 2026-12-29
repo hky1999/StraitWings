@@ -158,10 +158,10 @@ def windscreen(body, root, m, side):
     for (a, p), (b, q) in zip(keys, keys[1:], strict=False):
         edge.extend(lerp(p, q, (j - a) / (b - a)) for j in range(a, b))
     edge.append(high[0])
-    rows, uvs = [], []
+    rows = []
     for j in range(9):
         t = j / 8
-        row, uv = [], []
+        row = []
         for point, (d, angle) in zip(edge, boundary, strict=True):
             # Interpolate in the hull's coordinates so the transition stays convex.
             y = point.y * (1 - t) + (HALF - d) * t
@@ -174,9 +174,7 @@ def windscreen(body, root, m, side):
             a = a0 * (1 - t) + angle * t
             offset = point - Vec3(*shell(y0, a0, side))
             row.append(Vec3(*shell(y, a, side)) + offset * ((1 - t) ** 1.4 * (1 + 0.85 * t)))
-            uv.append((0.5 + side * y / (2 * HALF), 1 - a / pi))
         rows.append(row)
-        uvs.append(uv)
     # Relax the intermediate control rings without moving any rim or loft seam.
     for _ in range(14):
         out = [r.copy() for r in rows]
@@ -189,6 +187,9 @@ def windscreen(body, root, m, side):
                 )
         rows = out
     # Share the glass perimeter samples so the skin meets the posts without T joints.
+    # Relaxation changes both the longitudinal station and the height. Reproject
+    # the paint afterwards or straight cheatlines kink under the windscreen.
+    uvs = [[(0.5 + side * p.y / (2 * HALF), 1 - ng_chart(p.y, p.z)) for p in row] for row in rows]
     body.grid(rows, WHITE, uvs)
     for i in range(3):
         pts = [low[i], low[i + 1], high[i + 1], high[i]]
@@ -248,7 +249,9 @@ def cabin(root, m):
                 y = (stations[j] + stations[j + 1]) * 0.5
                 spans = [(first, 57)]
                 if -0.855 < y < 0.805:
-                    spans = [(first, 32), (51, 57)]
+                    # Stop below the wing saddle. The old cut removed the painted
+                    # skin up to the exit sill and exposed the folded tyre.
+                    spans = [(first, 39), (51, 57)]
                 elif 15.03 < y < 16.85:
                     spans = [(first, 53)]
                 for a, b in spans:
@@ -449,10 +452,13 @@ def wells(root):
             y = -0.025 + sign * 0.83
             m.grid(
                 [
-                    [(s * x, y + sign * dy, h) for x, h in profile]
-                    for dy, profile in [
+                    # Keep the aft skirt under the fixed shoulder, clear of the flap carriage.
+                    [(s * min(x, limit), y + sign * dy, min(h, roof)) for x, h in profile]
+                    for dy, limit, roof, profile in [
                         (
                             0,
+                            2.255 if sign < 0 else 2.81,
+                            1.84 if sign < 0 else 1.98,
                             [
                                 (0.51, 1.05),
                                 (1.34, 1.05),
@@ -464,6 +470,8 @@ def wells(root):
                         ),
                         (
                             0.46,
+                            2.225 if sign < 0 else 2.74,
+                            1.86 if sign < 0 else 2.0,
                             [
                                 (0.51, 1.052),
                                 (1.34, 1.077),
@@ -475,6 +483,8 @@ def wells(root):
                         ),
                         (
                             1.35,
+                            2.19 if sign < 0 else 2.40,
+                            1.88 if sign < 0 else 1.99,
                             [
                                 (0.51, 1.09),
                                 (1.34, 1.23),
@@ -486,6 +496,8 @@ def wells(root):
                         ),
                         (
                             3.5,
+                            1.42,
+                            2.05,
                             [
                                 (0.51, 1.1),
                                 (1.25, 1.43),
@@ -507,8 +519,15 @@ def wells(root):
         # Hinged strut recess, kept inside the fillet even at full extension.
         m.grid(
             [
-                [(s * x, y, h) for x, h in [(2.17, 1.20), (2.49, 1.30), (2.70, 1.52), (2.81, 1.98)]]
-                for y in (-0.855, 0.805)
+                [
+                    (s * min(x, limit), y, min(h, roof))
+                    for x, h in [(2.17, 1.20), (2.49, 1.30), (2.70, 1.52), (2.81, 1.98)]
+                ]
+                for y, limit, roof in (
+                    (-0.855, 2.255, 1.84),
+                    (-0.32, 2.81, 1.98),
+                    (0.805, 2.81, 1.98),
+                )
             ],
             ALLOY,
         )
@@ -624,6 +643,70 @@ def foil(x, t, side, tail=False, face=1):
     return (side * x, front + (back - front) * t, z + face * h + 0.14 * (1 - t))
 
 
+FLAP_ROOT = 2.34
+
+
+def saddle(root, side):
+    """Fixed wing/body fairing around the gear opening, independent of flap travel."""
+    mesh = Mesh()
+    # Longitudinal station, crown next to the body, outer shoulder, top and bottom.
+    # End stations tuck into the barrel. The aft wall backs the sliding root seal.
+    stations = (
+        (-4.55, 2.16, 1.59, 2.04, 1.92),
+        (-3.85, 2.22, 1.85, 2.06, 1.77),
+        (-2.95, 2.33, 2.15, 2.07, 1.55),
+        (-2.44, 2.39, 2.25, 2.10, 1.43),
+        (-1.76, 2.43, 2.275, 2.145, 1.34),
+        (-1.0, 2.46, 2.28, 2.23, 1.38),
+        (-0.855, 2.47, 2.28, 2.26, 1.45),
+        (-0.42, 2.49, 2.285, 2.315, 1.91),
+        (0, 2.52, 2.29, 2.38, 1.92),
+        (0.805, 2.57, 2.30, 2.49, 1.91),
+        (1.46, 2.635, 2.36, 2.55, 1.62),
+        (2.4, 2.70, 2.38, 2.605, 1.75),
+        (3.35, 2.69, 2.33, 2.594, 1.86),
+        (4.20, 2.61, 2.26, 2.48, 1.89),
+        (4.95, 2.47, 2.15, 2.29, 1.94),
+        (5.33, 2.33, 1.94, 2.18, 1.95),
+        (5.73, 2.16, 1.59, 2.06, 1.94),
+    )
+    rows = []
+    for y, crown, edge, top, foot in stations:
+        x = abs(shell(y, pi * ng_chart(y, crown), 1)[0])
+        x = min(x, edge - 0.21)
+        row = [
+            (x - 0.055, crown + 0.048),
+            (x + 0.018, crown - 0.023),
+            (x + 0.09, top + 0.20 * (crown - top)),
+            (edge - 0.06, top + 0.008),
+            (edge - 0.012, top - 0.009),
+            (edge, top - 0.052),
+            (edge, foot + 0.08),
+            (edge - 0.037, foot),
+            (1.48, foot + 0.01),
+            (0.99, foot + 0.20),
+        ]
+        rows.append([(side * u, y, v) for u, v in row])
+    mesh.grid(rows, (204, 212, 220))
+    for row in (rows[0], rows[-1]):
+        for a, b in zip(row[1:-1], row[2:], strict=True):
+            mesh.face([row[0], a, b], METAL)
+    # A closed end rib and a narrow graphite strip bridge the end of the
+    # fixed wing box; no part of this fence moves with the Fowler carriage.
+    seal = []
+    for y, _, x, z, base in stations[3:10]:
+        seal.append(
+            [
+                (side * (x + 0.002), y, z - 0.038),
+                (side * (x + 0.025), y, z - 0.058),
+                (side * (x + 0.025), y, base + 0.095),
+                (side * (x + 0.002), y, base + 0.076),
+            ]
+        )
+    mesh.grid(seal, (92, 105, 114))
+    mesh.finish(root, "wing root fairing")
+
+
 def panel(parent, side, tail, start, end, a, b, name, color, moving=False):
     def at(x, t, f=1):
         return foil(x, t, side, tail, f)
@@ -634,17 +717,38 @@ def panel(parent, side, tail, start, end, a, b, name, color, moving=False):
         h = Hinge(parent, name, at(start, pivot, 0), at(end, pivot, 0))
         parent = h.content
     m = Mesh()
+    # Short strips keep the moving edges and the fixed wing on the same
+    # section, and give the outer wing enough spanwise stations to bend.
+    count = max(1, round((end - start) / 0.46))
+    xs = [start + (end - start) * i / count for i in range(count + 1)]
     for f in (-1, 1):
         m.grid(
-            [[at(x, a + (b - a) * (i / 14) ** 1.5, f) for i in range(15)] for x in (start, end)],
+            [[at(x, a + (b - a) * (i / 14) ** 1.5, f) for i in range(15)] for x in xs],
             color,
         )
+    if name in ("main flap", "aft flap"):
+        # Rounded noses slide out of the cove. The leading point retreats
+        # under the skin when stowed, keeping a fine slot when extended.
+        def nose(x):
+            _, y, z = at(x, a, 0)
+            radius = at(x, a)[2] - z
+            depth = min(0.205 if name == "main flap" else 0.074, radius * 1.04)
+            return [
+                (side * x, y + depth * sin(pi * j / 14), z + 0.965 * radius * cos(pi * j / 14))
+                for j in range(15)
+            ]
+
+        m.grid([nose(x) for x in xs], (161, 174, 186))
+        for x in (start, end):
+            ring = nose(x)
+            for p, q in zip(ring, ring[1:], strict=False):
+                m.face([at(x, a, 0), p, q], METAL)
     for x in (start, end):
         for i in range(10):
             lo, hi = a + (b - a) * i / 10, a + (b - a) * (i + 1) / 10
             m.face([at(x, lo), at(x, hi), at(x, hi, -1), at(x, lo, -1)], METAL)
     for t in (a, b):
-        m.face([at(start, t), at(end, t), at(end, t, -1), at(start, t, -1)], METAL)
+        m.grid([[at(x, t), at(x, t, -1)] for x in xs], METAL)
     m.finish(parent, name)
     return h
 
@@ -653,6 +757,7 @@ class Wing:
     def __init__(self, rig, s, m):
         root = rig.root
         self.side = s
+        saddle(root, s)
         self.trim = Hinge(root, "stabilizer", (0, -14.4, 4.6), (1, -14.4, 4.6))
         panel(self.trim.content, s, True, 0.35, 7.175, 0, 0.70, "horizontal stabilizer", ALLOY)
         self.elevator = panel(
@@ -668,8 +773,11 @@ class Wing:
         for a, b in [(1.33, 5.7), (5.7, 12.95), (12.95, tip)]:
             panel(root, s, False, a, b, 0.13, 0.727, "wing box", (193, 202, 213))
             if b <= 12.95:
-                f = panel(root, s, False, a, b - 0.015, 0.732, 0.89, "main flap", ALLOY, True)
-                aft = panel(f.content, s, False, a, b - 0.015, 0.895, 1, "aft flap", BODY, True)
+                inside = max(a, FLAP_ROOT)
+                f = panel(root, s, False, inside, b - 0.015, 0.732, 0.89, "main flap", ALLOY, True)
+                aft = panel(
+                    f.content, s, False, inside, b - 0.015, 0.895, 1, "aft flap", BODY, True
+                )
                 self.flaps.append((f, aft))
             else:
                 self.aileron = panel(root, s, False, a, b, 0.735, 1, "aileron", BODY, True)
@@ -686,10 +794,20 @@ class Wing:
             M.face([p(a, 0.516), p(b, 0.516), p(b, 0.719), p(a, 0.719)], (185, 195, 207))
             M.finish(h.content, "spoiler")
             self.spoilers.append(h)
-        for a in (3.7, 6.8, 9.53, 12.6):
+        for a in (2.48, 3.7, 6.8, 9.53, 12.6):
+            # Main guide and telescoping carriage stay overlapped as the
+            # flap follows its track. The inboard guide sits in the fillet.
+            arm = self.flaps[0 if a < 5 else 1][0]
+            x, y, z = foil(a, 0.732, s, False, 0)
+            m.tube((x, y + 0.18, z - 0.045), (x, y - 0.50, z - 0.181), 0.043, METAL, 10)
+            rail = Mesh()
+            rail.tube((x, y + 0.21, z - 0.063), (x, y - 0.16, z - 0.07), 0.065, DARK, 12)
+            rail.tube((x - 0.084, y, z - 0.067), (x + 0.084, y, z - 0.067), 0.044, ALLOY, 12)
+            rail.finish(arm.content, "flap carriage")
+            if a < 3:
+                continue
             _, y, _, _ = plan(a, False)
             fairing = Mesh()
-            arm = self.flaps[0 if a < 5 else 1][0]
             p = foil(a, 0.76, s, False, -1)
             z0 = p[2] - 0.129
             fairing.tube((a * s, p[1], z0), (a * s, y + 0.14, z0), 0.149, ALLOY, 18, 0.141)
@@ -753,8 +871,8 @@ class Wing:
             h.set(-s * k * 22, (0, 0.19 * k, -0.09 * k))
         ratio = (f.flaps / 40) ** 0.66
         for h, aft in self.flaps:
-            h.set(s * f.flaps * 0.78, (0, -0.47 * ratio, -0.15 * ratio))
-            aft.set(s * f.flaps * 0.3, (0, -0.16 * ratio, -0.045 * ratio))
+            h.set(s * f.flaps * 0.78, (0, -0.32 * ratio, -0.143 * ratio))
+            aft.set(s * f.flaps * 0.3, (0, -0.115 * ratio, -0.045 * ratio))
 
 
 class Narrowbody:

@@ -136,12 +136,13 @@ def kapok(d, x, y, w, h):
 
 @lru_cache(8)
 def door_texture(reg=DEFAULT):
-    cz = resolve(reg)["paint"] == "southern"
+    a = resolve(reg)
+    short = a["paint"] == "southern" or (a["paint"] == "china" and a["series"] == "737 MAX 8")
     white = resolve(reg)["paint"] != "xiamen"
     im = Image.new("RGB", (256, 64), BODY if white else BLUE)
     ImageDraw.Draw(im).text(
         (128, 32),
-        resolve(reg)["registration"][-3:] if cz else resolve(reg)["registration"].split("-")[-1],
+        resolve(reg)["registration"][-3:] if short else resolve(reg)["registration"].split("-")[-1],
         INK if white else BODY,
         font=font(44),
         anchor="mm",

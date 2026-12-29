@@ -9,7 +9,7 @@
 | 在飞行中切换驾驶者 | 桌面训练点左上角 **AI 接管** 或 **手动接管**，厦门场景点左侧同名按钮 | **I** 切换，操作飞行按键直接接管 |
 | 返回主菜单 | 点击 **主菜单**，或暂停后点 **返回主菜单** | **M** 直接返回，**Esc** 暂停或继续 |
 
-[选机预览](docs/previews/hangar-action.png) · [飞行按钮](docs/previews/flight-controls.png) · [暂停菜单](docs/previews/pause-controls.png) · [擦尾与机翼触地](docs/Dynamics.md#机体接地)
+[选机预览](docs/previews/hangar-action.png) · [飞行按钮](docs/previews/flight-controls.png) · [暂停菜单](docs/previews/pause-controls.png) · [擦尾与机翼触地](docs/Dynamics.md#机体接地) · [结构变形及 737 翼根对比](docs/Dynamics.md#弹性与永久变形)
 
 **让 AI 从一座机场飞到另一座**　主菜单按 **U**，再按 **1** 飞厦门翔安或 **2** 飞金门尚义。也可以直接点击目的地。飞机从厦门高崎 05 起飞，进近、落地并滑跑到停稳。按 **I** 接管或恢复，点左上角 **返回主菜单** 退出航线。先按 **L** 选机，点击 **选用并回主菜单**，即可带上选中的注册号。模型未连接时会标明使用规则驾驶。[查看目的地选择画面](docs/previews/ai-destinations.png) · [两个机场的试飞记录](docs/rollout-trials.csv)
 

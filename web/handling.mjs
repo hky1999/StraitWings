@@ -37,6 +37,8 @@ export function handling(spec = {}) {
     gearTime,
     drag,
     approachPower: (1.315 * drag - 0.5155) / thrust,
+    width: spec.width ?? 3.76,
+    length,
     halfSpan: span / 2,
     noseArm: length * 0.456,
     tailArm: length * 0.405,

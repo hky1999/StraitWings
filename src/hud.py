@@ -313,7 +313,11 @@ class HUD:
         d.rounded_rectangle((1895, 0, 2759, 84), 10, DARK)
         advice = g.coach.advice(f)
         if f.impact:
-            msg = f"碰撞瞬间   /   {f.end}     ·     拖动查看接触点"
+            msg = (
+                f"{f.end}   /   形变 {g.jet.damage.amount * 100:.0f} cm   ·   滚轮缩放"
+                if g.jet.damage
+                else f.end
+            )
         elif advice:
             dz, stick, power = advice
             msg = f"{g.coach.status}    4s {dz * FT:+.0f} FT    杆 {stick:+.2f}    油门 {power:.0%}"
