@@ -52,6 +52,7 @@ DESTINATIONS = (
 )
 ROUTE_BACK = (2340, 2772)
 SELECT_PLANE = (1690, 75, 2772, 262)
+DISPLAY_HANGAR = (2184, 341, 2772, 456)
 
 
 def flight_buttons(g):
@@ -117,7 +118,17 @@ def menu_image(h, device, reg, status="", choosing=False):
     if not choosing:
         d.rounded_rectangle((2410, 112, 2736, 225), 13, ICE)
         label(d, (2573, 169), "选择飞机  L", 42, "#092a3b", "mm")
-    mono(d, (2772, 312), f"FLIGHT PREVIEW    {device} ", 29, ICE, "rm")
+        d.rounded_rectangle(DISPLAY_HANGAR, 16, DARK, ICE, 2)
+        label(d, (2222, 397), "军机机库", 42, ICE)
+        mono(d, (2734, 397), "F4", 38, ICE, "rm")
+    mono(
+        d,
+        (2772, 302),
+        "AIRSHOW    /    JSBSIM" if spec.get("military") else f"FLIGHT PREVIEW    {device} ",
+        29,
+        ICE,
+        "rm",
+    )
     y = h - 214
     if choosing:
         d.rounded_rectangle((74, y - 206, 2806, y + 180), 27, (6, 24, 38, 229))
@@ -146,8 +157,8 @@ def menu_image(h, device, reg, status="", choosing=False):
     label(d, (662, y), "五边进近", 46)
     mono(d, (996, y), "T", 36, ICE, "rm")
     d.rounded_rectangle((1097, y - 65, 1545, y + 65), 13, (9, 27, 45, 175), MUTED, 2)
-    label(d, (1149, y), "机库选机", 46)
-    mono(d, (1483, y), "L", 36, ICE, "rm")
+    label(d, (1149, y), "民航机库", 46)
+    mono(d, (1483, y), "L" if not spec.get("military") else "›", 36, ICE, "rm")
     d.rounded_rectangle((1584, y - 65, 2032, y + 65), 13, (9, 27, 45, 183), MUTED, 2)
     label(d, (1632, y), "厦门自由飞", 46)
     mono(d, (1982, y), "X", 36, ICE, "rm")
@@ -318,6 +329,8 @@ class HUD:
                 if g.jet.damage
                 else f.end
             )
+        elif g.jet.military:
+            msg = "航展飞行    /    JSBSim    ·    F4  军机机库"
         elif advice:
             dz, stick, power = advice
             msg = f"{g.coach.status}    4s {dz * FT:+.0f} FT    杆 {stick:+.2f}    油门 {power:.0%}"

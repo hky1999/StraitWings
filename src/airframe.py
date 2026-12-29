@@ -3,6 +3,7 @@
 from math import pi
 
 from . import reverser
+from .airshow import AIRSHOW
 from .contact import pivot, wheel_plane
 from .deformation import Damage
 from .design import SHAPES
@@ -15,20 +16,28 @@ from .transport import Transport
 
 class Airframe:
     def __init__(self, parent, use_blender=True, reg=DEFAULT):
-        self.shape = SHAPES[resolve(reg)["mesh"]]
+        mesh = resolve(reg)["mesh"]
+        self.shape = AIRSHOW.get(mesh) or SHAPES[mesh]
+        self.military = mesh in AIRSHOW
         self.root = parent.attachNewNode(self.shape["mesh"])
         self.use_blender = use_blender
         self.rotation = 0
         self.damage = None
         self.settled = None
         self.key = None
-        if self.shape["series"] in ("737-800", "737 MAX 8"):
+        if self.military:
+            from .military import DisplayRig
+
+            self.rig = DisplayRig(self.root, self.shape)
+            self.variant = None
+        elif self.shape["series"] in ("737-800", "737 MAX 8"):
             self.rig = Narrowbody(self.root, self.shape)
             self.variant = None
             cabin_glazing(self.root)
         else:
             self.variant = self.rig = Transport(self.root, self.shape)
-        reverser.install(self)
+        if not self.military:
+            reverser.install(self)
         # Stage and runtime must enumerate the same mesh hierarchy, including
         # the cabin glazing, wing saddle and deployable parts.
         if use_blender and self.shape["series"] == "737-800":
@@ -60,7 +69,12 @@ class Airframe:
         info = resolve(reg)
         if self.shape["mesh"] != info["mesh"]:
             raise ValueError("A different mesh requires a new Airframe")
-        apply_finish(self.root, reg)
+        if self.military:
+            from .milpaint import finish
+
+            finish(self.root, reg)
+        else:
+            apply_finish(self.root, reg)
         self.key = reg
         self.spec = info
         self.reg = info["registration"]
@@ -85,7 +99,8 @@ class Airframe:
         for fan in self.fans:
             fan.setR(self.rotation)
         self.rig.update(f)
-        reverser.deploy(self, f)
+        if not self.military:
+            reverser.deploy(self, f)
         if f.impact:
             if not self.damage:
                 self.damage = Damage(self.root, f)

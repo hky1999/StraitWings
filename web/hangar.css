@@ -61,7 +61,21 @@ main {
 #back:hover {
   text-decoration: underline;
 }
+#section {
+  padding: .7em 1.12em;
+  border: 1px solid #6ec9ca;
+  border-radius: 8px;
+  color: #9ae9e6;
+  white-space: nowrap;
+  font-size: 15px;
+  text-decoration: none;
+}
+#section:hover, #section:focus-visible {
+  background: #9ae9e6;
+  color: #092330;
+}
 .heading {
+  flex-wrap: wrap;
   margin: 32px 0 24px;
   justify-content: flex-start;
   gap: 26px;

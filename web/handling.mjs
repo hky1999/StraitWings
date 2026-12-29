@@ -22,13 +22,14 @@ const profiles = {
 };
 export function handling(spec = {}) {
   const series = spec.series ?? '737-800';
-  if (!Object.hasOwn(profiles, series)) throw Error('No flight profile: ' + series);
-  const [rotation, ref, thrust, response, spool, gearTime, drag] = profiles[series];
+  if (!spec.military && !Object.hasOwn(profiles, series)) throw Error('No flight profile: ' + series);
+  const [rotation, ref, thrust, response, spool, gearTime, drag] = spec.military ? spec.profile : profiles[series];
   const length = spec.length ?? 39.47,
     span = spec.span ?? 35.79;
   const clearance = spec.clearance ?? 1.01;
   return {
     series,
+    military:!!spec.military,
     rotation,
     ref,
     thrust,

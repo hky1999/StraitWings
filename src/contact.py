@@ -19,6 +19,7 @@ def geometry(mesh):
 @lru_cache(1)
 def _catalogue():
     data = json.loads((ROOT / "web/assets/contacts.json").read_text("utf8"))
+    data.update(json.loads((ROOT / "assets/airshow-contacts.json").read_text("utf8")))
     for shape in data.values():
         shape["hull"] = np.array(shape["hull"])
     return data

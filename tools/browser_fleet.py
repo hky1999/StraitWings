@@ -18,17 +18,17 @@ from .browser_export import main as export
 DEST = OUT / "fleet"
 
 
-def save_image(image, name=None):
+def save_image(image, name=None, destination=DEST):
     out = io.BytesIO()
     image.convert("RGB").save(out, format="WEBP", quality=89, method=3)
     payload = out.getvalue()
     file = (name or sha256(payload).hexdigest()[:24]) + ".webp"
-    if not (DEST / file).exists() or name:
-        (DEST / file).write_bytes(payload)
+    if not (destination / file).exists() or name:
+        (destination / file).write_bytes(payload)
     return file
 
 
-def finish(root):
+def finish(root, destination=DEST):
     slots = {}
     for node, _ in walk(root):
         texture = node.getTexture()
@@ -40,7 +40,7 @@ def finish(root):
         image = Image.frombytes(
             "RGBA", (texture.getXSize(), texture.getYSize()), bytes(texture.getRamImageAs("RGBA"))
         ).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-        slots[key] = save_image(image)
+        slots[key] = save_image(image, destination=destination)
     return slots
 
 

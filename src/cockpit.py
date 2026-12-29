@@ -93,7 +93,7 @@ def readouts(f, layout=None):
     d.polygon([(711, 317), (695, 345), (711, 340), (727, 345)], WHITE)
     txt(711, 396, f"VS {f.w * 197:+.0f} FPM", 21, GREEN)
     n = f.spec.engines
-    if n == 4 or airbus or style == "COMAC":
+    if n == 4 or airbus or style in ("COMAC", "AIRSHOW"):
         label = "ECAM" if airbus else "EICAS"
         txt(1190, 23, f"{label}   {f.spec.series}", 22, CYAN)
         for i in range(n):

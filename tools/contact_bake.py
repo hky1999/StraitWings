@@ -16,6 +16,8 @@ from .airframe_review import SAMPLES
 def vertices(root):
     rows = []
     for path in root.findAllMatches("**/+GeomNode"):
+        if path.isHidden():
+            continue
         mat = np.asarray(path.getMat(root), dtype=np.float32)
         for i in range(path.node().getNumGeoms()):
             data = path.node().getGeom(i).getVertexData()

@@ -9,6 +9,7 @@ from panda3d.core import BitMask32, ClockObject, Filename, Vec3, loadPrcFileData
 from PIL import Image, ImageDraw
 
 from .airframe import Airframe
+from .airshow import AIRSHOW, MILITARY, UNITS, find, options
 from .fleet import AIRLINES, DEFAULT, FLEET, TYPES, repaint_key, select, selected
 from .flight import Flight, clamp, flap_settings
 from .hud import ICE, MUTED, WHITE, Strip, label, mono
@@ -80,6 +81,7 @@ def matches(query, series=None, carrier=None):
 
 class Inspection:
     host = None
+    airshow = False
     cursor = 0
     offset = 0
     hover = None
@@ -93,6 +95,7 @@ class Inspection:
 
     def setup(self, capture):
         self.capture = capture
+        self.airshow = self.jet.military
         self.f = Flight(y=0, flaps=0, airborne=True, mesh=self.jet.shape["mesh"])
         self.drag = None
         self.buttons = []
@@ -109,6 +112,7 @@ class Inspection:
         self.accept("escape", self.escape)
         self.accept("f2", self.toggle_list)
         self.accept("f3", self.open_picker, ["livery"])
+        self.accept("f4", self.section)
         self.accept("f5", self.fly)
         self.accept("backspace", self.type_key, ["backspace"])
         self.accept("page_up", self.turn_page, [-1])
@@ -131,15 +135,34 @@ class Inspection:
             self.accept(key, self.type_key, [key])
         self.refresh(0)
 
+    def section(self, military=None):
+        self.airshow = not self.airshow if military is None else military
+        self.clear_filters()
+        self.close_picker()
+        if self.airshow != self.jet.military:
+            fallback = "054" if self.airshow else DEFAULT
+            previous = self.applied if (self.applied in MILITARY) == self.airshow else fallback
+            self.choose(previous)
+            self.reset()
+        self.browse = True
+        self.last_paint = -1
+
     def results(self):
-        return matches(self.query, self.series, self.carrier)
+        return (find if self.airshow else matches)(self.query, self.series, self.carrier)
 
     def choices(self):
+        if self.airshow:
+            return [None, *list(AIRSHOW if self.picker == "series" else UNITS)]
         if self.picker == "livery":
             return list(AIRLINES)
         return [None, *list(TYPES if self.picker == "series" else AIRLINES)]
 
     def open_picker(self, kind):
+        if kind == "livery" and (self.airshow or self.jet.military):
+            if not self.browse and self.jet.military:
+                keys = options(self.jet.key)
+                self.choose(keys[(keys.index(self.jet.key) + 1) % len(keys)])
+            return
         if kind == self.picker:
             self.close_picker()
             return
@@ -171,7 +194,7 @@ class Inspection:
         count = len(self.choices())
         height = ROW * VISIBLE
         thumb = round(height * VISIBLE / count)
-        top = DROP_TOP + round((height - thumb) * self.offset / (count - VISIBLE))
+        top = DROP_TOP + round((height - thumb) * self.offset / max(1, count - VISIBLE))
         return top, thumb
 
     def close_picker(self):
@@ -224,6 +247,9 @@ class Inspection:
     def toggle_list(self):
         self.last_paint = -1
         self.browse = not self.browse
+        if self.airshow != getattr(self.jet, "military", False):
+            self.airshow = self.jet.military
+            self.clear_filters()
         self.picker = None
         self.query = ""
         reg = getattr(self.jet, "key", self.jet.reg).split("@")[0]
@@ -257,8 +283,9 @@ class Inspection:
         self.saved = True
 
     def switch(self):
-        regs = list(FLEET)
-        reg = regs[(regs.index(self.jet.key.split("@")[0]) + 1) % len(regs)]
+        regs = list(MILITARY if self.airshow else FLEET)
+        key = self.jet.key.split("@")[0]
+        reg = regs[(regs.index(key) + 1) % len(regs)] if key in regs else regs[0]
         self.choose(reg)
 
     def choose(self, reg):
@@ -266,7 +293,11 @@ class Inspection:
         self.query = ""
         self.picker = None
         old = self.jet
+        if self.airshow != (reg in MILITARY):
+            self.clear_filters()
+        self.airshow = reg in MILITARY
         self.jet = old.switch(reg)
+        self.f.flex = 0
         self.f.mesh = self.jet.shape["mesh"]
         self.f.flaps = min(self.f.flaps, flap_settings(self.f.mesh)[-1])
         if self.jet is not old:
@@ -277,6 +308,29 @@ class Inspection:
         _, point, self.az, self.el, self.dist = VIEWS[index]
         self.target = Vec3(*point)
         v = self.jet.variant
+        if self.jet.military:
+            m = self.jet.rig
+            a = m.spec
+            scale = max(m.L / 39.47, a["span"] / 35.79)
+            self.dist *= scale
+            self.target = Vec3(0, 0, m.Z + a["height"] * 0.055)
+            if index == 3:
+                self.target = Vec3(0, m.y(sum(a["canopy"]) * 0.5), m.Z + 0.56 * m.R)
+                self.dist = 0.40 * m.L
+            elif index == 4:
+                self.target = Vec3(*m.engine_pos)
+                self.dist = 4.7 * a["diameter"]
+            elif index == 5:
+                self.target = Vec3(0, -0.05 * m.L, m.Z - 0.52)
+                self.dist = 2.3 * a["track"]
+            elif index == 6:
+                self.target = Vec3(0.46 * m.S, -0.074 * m.L, m.Z)
+            elif index == 7:
+                self.target = Vec3(0, -0.323 * m.L, 0.61 * a["height"])
+            elif index == 8:
+                self.target = Vec3(0, m.L * 0.5 - a["nose"], m.Z * 0.36)
+                self.dist = 2.22 * m.Z
+            return
         if not v and index == 4:
             self.target = Vec3(*self.jet.engine_pos)
         if v:
@@ -395,6 +449,8 @@ class Inspection:
 
     def slide(self, i, x):
         _, key, lo, hi = SLIDERS[i]
+        if self.f.mesh in AIRSHOW and key == "reverse":
+            key = "flex"
         if key == "flaps":
             hi = flap_settings(self.f.mesh)[-1]
         v = clamp((x - 52) / (W - 104), 0, 1)
@@ -409,7 +465,7 @@ class Inspection:
                 _, thumb = self.scrollbar()
                 last = len(self.choices()) - VISIBLE
                 self.offset = clamp(
-                    round(last * (y - a - DROP_TOP) / (VISIBLE * ROW - thumb)), 0, last
+                    round(last * (y - a - DROP_TOP) / max(1, VISIBLE * ROW - thumb)), 0, last
                 )
                 self.cursor = clamp(self.cursor, self.offset, self.offset + VISIBLE - 1)
                 self.hover = None
@@ -447,7 +503,12 @@ class Inspection:
         im = Image.new("RGBA", (825, 324))
         d = ImageDraw.Draw(im)
         mono(d, (0, 25), "S T R A I T    W I N G S     /     STUDIO", 24, ICE)
-        label(d, (0, 98), "机库选机" if self.browse else "航模查看", 62)
+        label(
+            d,
+            (0, 98),
+            ("军机机库" if self.airshow else "民航机库") if self.browse else "航模查看",
+            62,
+        )
         mono(d, (305, 104), self.jet.reg, 44, MUTED)
         if self.host:
             d.rounded_rectangle((0, 156, 318, 228), 11, fill=PANEL, outline=RULE, width=2)
@@ -468,7 +529,11 @@ class Inspection:
             d,
             (0, 35),
             (
-                "在右侧筛选机型和航司，点击机号，再点「驾驶」即可起飞"
+                (
+                    "按机型或队伍筛选   ·   F4 切换机库   ·   F5 起飞"
+                    if self.airshow
+                    else "在右侧筛选机型和航司，点击机号，再点「驾驶」即可起飞"
+                )
                 if self.browse
                 else (
                     "已保存这架飞机   ·   F5 进入游戏   ·   1–9 视角"
@@ -485,11 +550,12 @@ class Inspection:
         if self.browse:
             found = self.results()
             pages = max(1, (len(found) + PAGE - 1) // PAGE)
-            mono(d, (46, 59), f"FLEET   /   {len(found):02d} MATCHES", 26, ICE)
+            btn(46, 27, 176, 61, "民航机库", lambda: self.section(False), not self.airshow)
+            btn(236, 27, 180, 61, "军机机库", lambda: self.section(True), self.airshow)
             btn(442, 27, 142, 61, "返回", self.toggle_list)
             d.rounded_rectangle((46, 115, 584, 205), 11, PANEL, outline=ICE, width=2)
             mono(d, (69, 160), self.query + "_", 36, ICE)
-            label(d, (46, 246), "键入机号或关键词", 26, MUTED)
+            label(d, (46, 246), f"输入机号或机型    ·    {len(found)} 架", 26, MUTED)
             btn(432, 219, 152, 54, "清空", self.clear_filters)
             btn(
                 46,
@@ -505,7 +571,12 @@ class Inspection:
                 292,
                 259,
                 84,
-                (AIRLINES[self.carrier]["operator"] if self.carrier else "全部航司") + "   ",
+                (
+                    (UNITS[self.carrier][0] if self.carrier else "全部队伍")
+                    if self.airshow
+                    else (AIRLINES[self.carrier]["operator"] if self.carrier else "全部航司")
+                )
+                + "   ",
                 lambda: self.open_picker("carrier"),
                 bool(self.carrier),
             )
@@ -527,12 +598,18 @@ class Inspection:
                 self.sidebar.draw(im, self.x0, 0)
                 return
             for i, r in enumerate(found[self.page * PAGE : (self.page + 1) * PAGE]):
-                a = FLEET[r]
+                a = (MILITARY if self.airshow else FLEET)[r]
                 y = 419 + i * 104
-                active = r == self.jet.reg
+                active = r == self.jet.key
                 btn(46, y, 538, 89, "", lambda r=r: self.choose(r), active)
-                mono(d, (65, y + 45), r, 35, INK if active else ICE)
-                label(d, (257, y + 25), a["type"], 28, INK if active else WHITE)
+                mono(
+                    d,
+                    (65, y + 45),
+                    a["number"] or "—" if self.airshow else r,
+                    31 if len(r) > 6 else 35,
+                    INK if active else ICE,
+                )
+                label(d, (257, y + 25), a.get("display", a["type"]), 28, INK if active else WHITE)
                 label(d, (257, y + 62), a["operator"], 25, INK if active else MUTED)
             if not found:
                 label(d, (46, 525), "没有匹配项，试试清空筛选", 29)
@@ -549,7 +626,10 @@ class Inspection:
         if spec.get("custom"):
             label(d, (578, 132), "试涂", 27, ICE, "rm")
         btn(45, 256, 162, 76, "选机 F2", self.toggle_list)
-        btn(218, 256, 160, 76, "涂装 F3", lambda: self.open_picker("livery"))
+        if self.airshow and len(options(self.jet.key)) == 1:
+            btn(218, 256, 160, 76, "民航 F4", self.section)
+        else:
+            btn(218, 256, 160, 76, "涂装 F3", lambda: self.open_picker("livery"))
         btn(390, 256, 195, 76, "进入游戏", self.fly, True)
         mono(d, (46, 398), "02    /    CAMERA", 26, ICE)
         for i, (text, *_) in enumerate(VIEWS):
@@ -565,10 +645,14 @@ class Inspection:
         mono(d, (46, 713), "03    /    RIG", 26, ICE)
         for i, (name, key, lo, hi) in enumerate(SLIDERS):
             y = 757 + i * SLIDER_STEP
+            if self.f.mesh in AIRSHOW and key == "reverse":
+                name, key = "翼尖挠度", "flex"
             if key == "flaps":
                 hi = flap_settings(self.f.mesh)[-1]
             value = getattr(self.f, key)
             txt = f"{value:.1f}°" if key in ("flaps", "trim") else f"{value:.0%}"
+            if key == "flex":
+                txt = f"{value:.2f} m"
             if key == "gear":
                 txt = ("放下  " if value == 1 else "收上  " if value == 0 else "行程  ") + txt
             label(d, (50, y), name, 28)
@@ -601,18 +685,23 @@ class Inspection:
             if i == active:
                 d.rounded_rectangle((51, y + 4, 533, y + ROW - 4), 9, fill="#245367")
             text = (
-                (("A320ceo" if key == "A320" else key) if planes else AIRLINES[key]["operator"])
+                (
+                    ("A320ceo" if key == "A320" else key)
+                    if planes
+                    else (UNITS[key][0] if self.airshow else AIRLINES[key]["operator"])
+                )
                 if key
-                else ("全部机型" if planes else "全部航司")
+                else ("全部机型" if planes else "全部队伍" if self.airshow else "全部航司")
             )
             if paint:
                 code = repaint_key(self.jet.key, key)
                 note = "创意试涂" if "@" in code else code
             else:
+                search = find if self.airshow else matches
                 count = len(
-                    matches(self.query, key, self.carrier)
+                    search(self.query, key, self.carrier)
                     if planes
-                    else matches(self.query, self.series, key)
+                    else search(self.query, self.series, key)
                 )
                 note = f"{count} 架"
             if key == current:
@@ -628,7 +717,7 @@ class Inspection:
     def studio_shadows(self):
         a = self.jet.spec
         v = self.jet.variant
-        four = a["engines"] == 4
+        four = a["engines"] == 4 and not self.jet.military
         self.lighting.sky.setShaderInput(
             "studioGear",
             a["track"] * 0.5,
@@ -666,6 +755,7 @@ class Inspection:
             w,
             h,
             self.jet.key,
+            self.airshow,
             self.series,
             self.carrier,
             self.picker,

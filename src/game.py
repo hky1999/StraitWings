@@ -20,7 +20,16 @@ from .cockpit import Cockpit
 from .fleet import select as save_selection
 from .fleet import selected
 from .flight import STEP, Controls, Flight, flap_settings
-from .hud import DESTINATIONS, HUD, ROUTE_BACK, SELECT_PLANE, flight_buttons, hit, pause_buttons
+from .hud import (
+    DESTINATIONS,
+    DISPLAY_HANGAR,
+    HUD,
+    ROUTE_BACK,
+    SELECT_PLANE,
+    flight_buttons,
+    hit,
+    pause_buttons,
+)
 from .launcher import Routes
 from .light import Daylight
 from .mesh import Mesh
@@ -51,7 +60,7 @@ class Game(DesktopWindow, ShowBase):
         self.enable_samples()
         self.jet = Airframe(self.render, reg="B-5487" if capture else selected())
         airport(self.world)
-        self.cockpit = Cockpit(self.world, self.jet.shape["mesh"])
+        self.cockpit = self.make_deck()
         self.f = Flight(mesh=self.jet.shape["mesh"])
         self.t = 0
         self.scrape = None
@@ -68,6 +77,13 @@ class Game(DesktopWindow, ShowBase):
         self.refresh(0)
         self.taskMgr.add(self.update, "simulation")
 
+    def make_deck(self):
+        if self.jet.military:
+            from .display_deck import DisplayDeck
+
+            return DisplayDeck(self.world, self.jet.shape)
+        return Cockpit(self.world, self.jet.shape["mesh"])
+
     def bind_flight(self):
         self.inputs.accept("n", self.mute)
         self.inputs.accept("x", self.regional, [False])
@@ -81,6 +97,7 @@ class Game(DesktopWindow, ShowBase):
         self.inputs.accept("p", self.paused)
         self.inputs.accept("h", self.help_toggle)
         self.inputs.accept("l", self.hangar)
+        self.inputs.accept("f4", self.hangar, [True])
         self.inputs.accept("i", self.toggle_pilot)
         for key in ("w", "s", "a", "d", "q", "e", "j", "k", "space", "arrow_up", "arrow_down"):
             self.inputs.accept(key, self.takeover)
@@ -225,7 +242,7 @@ class Game(DesktopWindow, ShowBase):
         if not self.pause and not self.help_open and not self.f.end:
             self.f.select_flap(inc)
 
-    def hangar(self):
+    def hangar(self, airshow=None):
         if self.studio is not None or self.routes.active:
             return
         from .hangar import Studio
@@ -245,6 +262,8 @@ class Game(DesktopWindow, ShowBase):
         self.camLens.setNearFar(0.032, 74000)
         self.studio = Studio(self)
         self.studio.toggle_list()
+        if airshow is not None:
+            self.studio.section(airshow)
         self.studio.refresh(0)
 
     def leave_hangar(self, fly=False):
@@ -315,12 +334,14 @@ class Game(DesktopWindow, ShowBase):
                         return True
                 if ROUTE_BACK[0] <= x <= ROUTE_BACK[1]:
                     self.route_selected()
+        elif self.menu and hit(DISPLAY_HANGAR, x, y):
+            self.hangar(True)
         elif self.menu and hit(SELECT_PLANE, x, y):
             self.hangar()
         elif self.menu and h - 279 <= y <= h - 149 and (1584 <= x <= 2032 or 2071 <= x <= 2772):
             self.regional(x >= 2071)
         elif self.menu and h - 279 <= y <= h - 149 and 1097 <= x <= 1545:
-            self.hangar()
+            self.hangar(False)
         elif self.menu and h - 279 <= y <= h - 149 and (108 <= x <= 571 or 610 <= x <= 1058):
             self.reset(x >= 610)
         elif not self.menu:
@@ -368,7 +389,7 @@ class Game(DesktopWindow, ShowBase):
             return
         # A new mass and trim point cannot inherit the previous integrator.
         self.cockpit.root.removeNode()
-        self.cockpit = Cockpit(self.world, mesh)
+        self.cockpit = self.make_deck()
         menu, pause = self.menu, self.pause
         self.reset(self.f.approach and not menu)
         self.menu, self.pause = menu, pause
@@ -477,7 +498,7 @@ class Game(DesktopWindow, ShowBase):
     def refresh(self, dt):
         f = self.f
         self.t += dt
-        if not self.pause and not self.help_open and not f.end:
+        if not self.pause and not self.help_open and not f.end and not self.jet.military:
             self.coach.update(f, self.t)
         if f.end and self.pilot.enabled:
             self.pilot.stop()
@@ -492,6 +513,8 @@ class Game(DesktopWindow, ShowBase):
         cam = self.camera
         spec = self.jet.spec
         sz = max(spec["span"] / 35.79, spec["length"] / 39.47)
+        if self.jet.military:
+            sz = max(spec["span"] / 35.79, spec["length"] / 39.47)
         cabin = spec["width"] / 3.76
         length = spec["length"] / 39.47
 
@@ -540,7 +563,11 @@ class Game(DesktopWindow, ShowBase):
             self.jet.root.hide(BitMask32.bit(1))
             self.cockpit.root.show()
             eye = self.cockpit.position(f)
-            if self.jet.variant:
+            if self.jet.military:
+                eye = self.jet.root.getMat(self.render).xformPoint(
+                    Vec3(0, self.jet.y(spec["canopy"][0] + 0.059), spec["z"] + spec["width"] * 0.49)
+                )
+            elif self.jet.variant:
                 v = self.jet.variant
                 eye = self.jet.root.getMat(self.render).xformPoint(
                     Vec3(
@@ -560,6 +587,15 @@ class Game(DesktopWindow, ShowBase):
             cam.setQuat(self.cockpit.root.getQuat())
             cam.setP(cam, -15)
             self.field(self.cockpit.layout["fov"])
+        elif self.view == 2 and self.jet.military:
+            cam.setPos(
+                self.jet.root,
+                0.08 * spec["span"],
+                -0.32 * spec["length"],
+                spec["z"] + 0.152 * spec["span"],
+            )
+            cam.lookAt(self.jet.root, 0.29 * spec["span"], -0.10 * spec["length"], spec["z"])
+            self.field(68)
         elif self.view == 2:
             cam.setPos(
                 self.jet.root,
@@ -674,14 +710,15 @@ def main():
                 time.sleep(0.004)
             game.hud.update(force=True)
             game.snapshot("apron")
+            from .airshow import AIRSHOW
             from .design import SHAPES
 
-            for mesh in SHAPES:
+            for mesh in (*SHAPES, *AIRSHOW):
                 sample = Flight.inbound(mesh)
                 sample.step(Controls())
                 if sample.dynamics.spec.mesh != mesh:
                     raise RuntimeError(f"Incorrect airframe for {mesh}")
-            print("Checked flight models:", len(SHAPES), flush=True)
+            print("Checked flight models:", len(SHAPES), "+", len(AIRSHOW), flush=True)
             game.destroy()
         else:
             game.run()

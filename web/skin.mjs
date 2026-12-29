@@ -98,7 +98,7 @@ export function skin(model, spec) {
     // accurate support plane. Project the actual remaining vertices onto up.
     model.updateMatrixWorld(true);
     let low=Infinity;
-    model.traverse(node => {
+    model.traverseVisible(node => {
       if (!node.isMesh) return;
       const m=node.matrixWorld.elements;
       const p=node.geometry.attributes.position.array;

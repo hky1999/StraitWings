@@ -43,7 +43,7 @@ function simulate(mode, model, spec) {
   assert(Math.abs(f.landing.x) < 6);
   assert(f.landing.s > 80 && f.landing.s < 1100);
   assert(f.gear > 0.99);
-  assert.equal(f.landing.peakReverse, 1);
+  assert.equal(f.landing.peakReverse, spec?.military ? 0 : 1);
   assert.equal(f.landing.peakSpoilers, 1);
   assert(f.landing.peakBrake > .15 && f.landing.peakBrake < .95);
   assert.equal(f.reverse, 0);
@@ -86,6 +86,7 @@ test('Every registered airframe completes both routes on its own handling profil
     readFileSync(new URL('../web/assets/fleet/catalog.json', import.meta.url), 'utf8'),
   );
   assert(Object.keys(fleet).length >= 80);
+  Object.assign(fleet,JSON.parse(readFileSync(new URL('../web/assets/airshow/catalog.json',import.meta.url),'utf8')));
   for (const [registration, spec] of Object.entries(fleet)) {
     for (const route of ['xiang', 'kinmen']) {
       try {

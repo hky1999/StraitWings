@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from .airshow import MILITARY
 from .design import SHAPES, read
 from .design import TYPES as TYPES
 from .session import STATE
@@ -59,6 +60,8 @@ def repaint_key(current, paint):
 
 def resolve(key):
     """Only the presentation layer combines a physical variant and a finish."""
+    if key in MILITARY:
+        return MILITARY[key]
     if key in FLEET:
         return FLEET[key]
     base, sep, paint = key.partition("@")

@@ -9,7 +9,7 @@ export function bend(f, load, dt) {
   const half = f.type.halfSpan;
   const omega = 10.4 * Math.sqrt(17.9 / half);
   const soft = /^(787|A350)/.test(f.type.series);
-  const target = half * (soft ? .071 : .042) * Math.max(-.55, Math.min(2.2, load));
+  const target = half * (f.type.military && f.type.length<30 ? .016 : soft ? .071 : .042) * Math.max(-.55, Math.min(2.2, load));
   f.flexRate += dt*(omega**2*(target-f.flex) - 1.1*omega*f.flexRate);
   f.flex += dt*f.flexRate;
 }

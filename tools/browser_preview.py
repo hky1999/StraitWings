@@ -6,15 +6,28 @@ import webbrowser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from re import fullmatch
 from threading import BoundedSemaphore
 
 
+class GameServer(ThreadingHTTPServer):
+    # WebView opens many module and texture connections on entering a route.
+    request_queue_size = 64
+
+
 class GameHandler(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
     extensions_map = {
         **SimpleHTTPRequestHandler.extensions_map,
         ".mjs": "text/javascript",
         ".glb": "model/gltf-binary",
     }
+
+    def send_response(self, code, message=None):
+        super().send_response(code, message)
+        # Only content-addressed paint can be reused across aircraft changes.
+        if code == 200 and fullmatch(r"/assets/(?:fleet|airshow)/[0-9a-f]{24}\.webp", self.path):
+            self.send_header("Cache-Control", "private, max-age=86400, immutable")
 
     def do_POST(self):
         port = self.server.server_port
@@ -68,7 +81,7 @@ PROMPTS = {
 def game_server(port=0, *, pilot=False):
     root = Path(__file__).resolve().parents[1] / "web"
     handler = partial(GameHandler, directory=str(root))
-    server = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server = GameServer(("127.0.0.1", port), handler)
     server.with_pilot = pilot
     return server
 

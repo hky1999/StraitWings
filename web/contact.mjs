@@ -5,6 +5,7 @@ import {beam} from "./structure.mjs";
 
 const deg = Math.PI / 180;
 export function geometry(spec = {}) {
+  if (spec.military) return spec.contact;
   const mesh = spec.rig?.split('/').pop().replace(/\.bin$/, '');
   return contacts[mesh] ?? contacts[spec.series ?? '737-800'];
 }

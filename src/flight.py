@@ -4,6 +4,7 @@ import json
 import math
 from dataclasses import dataclass, field
 
+from .airshow import AIRSHOW
 from .contact import cause, geometry, pivot, support, wheel_plane
 from .fdm import Dynamics
 from .mesh import ROOT
@@ -11,6 +12,7 @@ from .performance import performance
 from .structure import bending, up
 
 ROLLOUT = json.loads((ROOT / "web/assets/rollout.json").read_text("utf8"))
+DISPLAY_ROLLOUT = (2.6, 0.52, 0.8, 0, 0, 0.46)
 
 FLAPS = (0, 1, 2, 5, 10, 15, 25, 30, 40)
 
@@ -195,7 +197,9 @@ class Flight:
         p = self.spec
         self.flaps = slew(self.flaps, self.flap_target, dt * 1.6 * math.sqrt(p.response))
         self.gear = slew(self.gear, float(self.gear_down), dt / p.gear_time)
-        target, spoiler_time, sleeve_time, strength, idle_kt, delay = ROLLOUT[p.series]
+        target, spoiler_time, sleeve_time, strength, idle_kt, delay = (
+            DISPLAY_ROLLOUT if self.mesh in AIRSHOW else ROLLOUT[p.series]
+        )
         landed = self.touchdown is not None and not self.airborne and self.gear > 0.99
         idle = landed and self.lever < 0.06
         if landed:
@@ -208,7 +212,13 @@ class Flight:
         self.spoilers = slew(
             self.spoilers, float(self.speedbrake), dt / (spoiler_time if landed else 0.9)
         )
-        release = idle and self.reverse_armed and self.ground_time > 0.38 and self.v * KT > 32
+        release = (
+            strength > 0
+            and idle
+            and self.reverse_armed
+            and self.ground_time > 0.38
+            and self.v * KT > 32
+        )
         self.reverse = slew(self.reverse, float(release), dt / sleeve_time)
         demand = (
             clamp((self.v * KT - idle_kt + 14) / 14, 0.08, 1)

@@ -7,6 +7,7 @@ import numpy as np
 from panda3d.core import Filename, GeomNode, NodePath
 
 from src.airframe import Airframe
+from src.airshow import MILITARY
 from src.fleet import DEFAULT, FLEET
 from src.flight import Flight
 from src.mesh import ROOT
@@ -24,7 +25,7 @@ def main(reg=DEFAULT):
     stage = STAGE if reg == DEFAULT else STAGE / reg
     stage.mkdir(exist_ok=True, parents=True)
     jet = Airframe(NodePath("stage"), use_blender=False, reg=reg)
-    jet.update(Flight(flaps=0, flap_index=0, y=0), 0)
+    jet.update(Flight(mesh=jet.shape["mesh"], flaps=0, flap_index=0, y=0), 0)
     jet.root.setPos(0, 0, 0)
     nodes = walk(jet.root)
     scene = []
@@ -56,7 +57,19 @@ def main(reg=DEFAULT):
                         raise RuntimeError("UV image conversion failed")
                 item["texture"] = maps[tex]
         scene.append(item)
-    jet.update(Flight(y=0, flaps=30, aileron=0.75, elevator=0.55, trim=1, rudder=0.6, gear=0), 0)
+    jet.update(
+        Flight(
+            mesh=jet.shape["mesh"],
+            y=0,
+            flaps=30,
+            aileron=0.75,
+            elevator=0.55,
+            trim=1,
+            rudder=0.6,
+            gear=0,
+        ),
+        0,
+    )
     jet.root.setPos(0, 0, 0)
     for entry, (path, _) in zip(scene, nodes, strict=True):
         entry["pose2"] = pose(path)
@@ -66,5 +79,5 @@ def main(reg=DEFAULT):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("reg", choices=list(FLEET), nargs="?", default=DEFAULT)
+    parser.add_argument("reg", choices=[*FLEET, *MILITARY], nargs="?", default=DEFAULT)
     main(parser.parse_args().reg)

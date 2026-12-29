@@ -65,7 +65,7 @@ def main(airframe=None, target=None):
 
     def material(path):
         t = path.getTexture()
-        key = t or ("glass" if path.getName() == "windscreen" else "metal")
+        key = t or ("glass" if path.getName() in ("windscreen", "canopy") else "metal")
         if t and target:
             key = ("slot", path.getName(), path.getTag("side"))
         if key in textures:
@@ -94,7 +94,7 @@ def main(airframe=None, target=None):
         doc["materials"].append(mat)
         return idx
 
-    jet.update(Flight(y=0, flaps=0, airborne=True), 0)
+    jet.update(Flight(y=0, flaps=0, airborne=True, mesh=jet.shape["mesh"]), 0)
     for i, (path, parent) in enumerate(nodes):
         name = path.getName()
         tr = pose(path)
@@ -168,13 +168,16 @@ def main(airframe=None, target=None):
     }.items():
         frames = []
         for value in samples:
-            f = Flight(y=0, flaps=0, airborne=key != "spoilers")
+            f = Flight(y=0, flaps=0, airborne=key != "spoilers", mesh=jet.shape["mesh"])
             setattr(f, key, value)
             jet.update(f, 0)
             frames.append([pose(p) for p, _ in nodes])
         for j, series in enumerate(zip(*frames, strict=True)):
             if any(x != series[0] for x in series):
                 extra = doc["nodes"][j]["extras"]
+                if jet.military and extra.get("drive"):
+                    extra.setdefault("mix", {})[key] = list(zip(samples, series, strict=True))
+                    continue
                 if extra.get("drive") == "flaps" and key == "aileron":
                     extra["droop"] = extra["curve"]
                 extra["drive"] = key

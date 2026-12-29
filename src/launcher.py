@@ -171,9 +171,10 @@ class Routes:
                     reg = self.panel.aircraft
                     self.leave()
                     if reg and reg != self.game.jet.key.split("@")[0]:
+                        from .airshow import MILITARY
                         from .fleet import FLEET, select
 
-                        if reg in FLEET:
+                        if reg in FLEET or reg in MILITARY:
                             self.game.change_aircraft(reg)
                             if not self.game.capture:
                                 select(reg)

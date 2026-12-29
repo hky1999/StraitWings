@@ -286,7 +286,7 @@ export function step(f, c = {}, dt = STEP) {
   f.flaps = slew(f.flaps, f.detents[f.flapIndex], dt * 2.3 * Math.sqrt(f.type.response));
   f.trim = clamp(f.trim + (c.trim || 0) * dt, -4, 6);
   f.gear = slew(f.gear, +f.gearDown, dt / f.type.gearTime);
-  const [target, spoilerTime, sleeveTime, strength, idleKt, delay] = rollout[f.type.series];
+  const [target, spoilerTime, sleeveTime, strength, idleKt, delay] = f.type.military ? [2.6,.52,.8,0,0,.46] : rollout[f.type.series];
   const landed = !f.airborne && f.landing && f.gear > .99;
   const idle = landed && f.lever < .06;
   if (idle && !f.landing.deployed && f.v > 12 && f.groundTime >= .12) {
@@ -294,7 +294,7 @@ export function step(f, c = {}, dt = STEP) {
   }
   if (landed && f.lever > .16) f.speedbrake = f.landing.deployed = false;
   f.spoilers = slew(f.spoilers, +f.speedbrake, dt / (landed ? spoilerTime : .90));
-  const reverse = idle && f.reverseArmed && f.groundTime > .38 && f.v * KT > 32;
+  const reverse = strength>0 && idle && f.reverseArmed && f.groundTime > .38 && f.v * KT > 32;
   f.reverse = slew(f.reverse, +!!reverse, dt / sleeveTime);
   const demand = reverse && f.reverse >= .96 ? clamp((f.v * KT - idleKt + 14) / 14, .08, 1) : 0;
   f.reversePower = slew(f.reversePower, demand, dt / (demand > f.reversePower ? 1.65 : .88));

@@ -670,7 +670,14 @@ async function start() {
     requestAnimationFrame(frame);
   } catch (err) {
     console.error(err);
-    $('loading').textContent = '加载失败。请检查浏览器的 WebGL 2 支持并刷新。';
+    const loading = $('loading');
+    loading.hidden = false;
+    loading.dataset.error = String(err?.message || err);
+    loading.textContent = '机体或场景加载失败。';
+    const retry = document.createElement('button');
+    retry.textContent = '重新加载';
+    retry.onclick = () => location.reload();
+    loading.append(retry);
   }
 }
 start();

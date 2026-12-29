@@ -283,10 +283,18 @@ def main(reg="B-5487"):
     global STAGE
     primary = reg == "B-5487"
     fleet = json.loads((ASSET / "fleet.json").read_text(encoding="utf-8"))
-    if reg not in fleet:
-        raise ValueError(reg)
-    series = fleet[reg]["series"]
-    spec = json.loads((ASSET / "types.json").read_text(encoding="utf-8"))[series]
+    if reg in fleet:
+        series = fleet[reg]["series"]
+        expected_name = reg
+        specs = "types.json"
+    else:
+        military = json.loads((ASSET / "military.json").read_text(encoding="utf-8"))
+        if reg not in military:
+            raise ValueError(reg)
+        series, _, number, _ = military[reg]
+        expected_name = number or series
+        specs = "airshow.json"
+    spec = json.loads((ASSET / specs).read_text(encoding="utf-8"))[series]
     size = max(spec["span"] / 35.79, spec["length"] / 39.47)
     output = (ASSET if primary else ROOT / "dist") / f"{reg}.blend"
     output.parent.mkdir(exist_ok=True)
@@ -301,7 +309,7 @@ def main(reg="B-5487"):
     objs = []
     for i, item in enumerate(src):
         objs.append(build_source(i, item, objs))
-    if src[0]["name"] != reg:
+    if src[0]["name"] != expected_name:
         raise ValueError("Run tools.stage for this registration first")
     if series == "737-800":
         detail_pass(objs)

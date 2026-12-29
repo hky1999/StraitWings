@@ -2,6 +2,7 @@
 
 from xml.etree.ElementTree import Element, SubElement, indent, tostring
 
+from src.airshow import AIRSHOW
 from src.design import engine_stations
 from src.performance import FDM, SHAPES, performance
 
@@ -38,7 +39,14 @@ def render(p):
     ):
         tag(m, item, round(n, 5), unit=unit)
     point(m, "AERORP")
-    point(m, "EYEPOINT", -0.5 * p.length + 0.85 * SHAPES[p.mesh]["nose"], -0.51, 0.8)
+    shape = AIRSHOW.get(p.mesh) or SHAPES[p.mesh]
+    point(
+        m,
+        "EYEPOINT",
+        -0.5 * p.length + 0.85 * shape["nose"],
+        0 if p.mesh in AIRSHOW else -0.51,
+        0.8,
+    )
     point(m, "VRP")
     mass = tag(doc, "mass_balance")
     for axis, i in zip(("ixx", "iyy", "izz"), p.inertia, strict=True):
@@ -48,10 +56,11 @@ def render(p):
     tag(doc, "ground_reactions")
     ext = tag(doc, "external_reactions")
     # Separate engine thrust lines. Symmetric power, no artificial pitch couple.
-    arms = engine_stations(SHAPES[p.mesh])
-    if 2 * len(arms) != p.engines:
+    arms = shape.get("stations") or engine_stations(shape)
+    mounts = sorted({s * a for a in arms for s in (-1, 1)})
+    if len(mounts) != p.engines:
         raise ValueError(f"Engine count mismatch for {p.mesh}")
-    for index, arm in enumerate(sorted([s * a for a in arms for s in (-1, 1)])):
+    for index, arm in enumerate(mounts):
         force = tag(ext, "force", frame="BODY", name=f"fan{index}")
         point(force, None, 0, arm)
         direction = tag(force, "direction")
@@ -114,7 +123,7 @@ def render(p):
 
 
 def main():
-    for mesh in SHAPES:
+    for mesh in (*SHAPES, *AIRSHOW):
         p = performance(mesh)
         folder = FDM / p.model
         folder.mkdir(exist_ok=True)

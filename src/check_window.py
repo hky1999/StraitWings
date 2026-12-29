@@ -19,6 +19,38 @@ def verify(g, fly_routes=False):
 
     print("Game window", handle, flush=True)
     g.snapshot("home-unified")
+    prior = "B-5487" if g.jet.military else g.jet.key
+    g.capture = True
+    assert g.activate(2432, 386)
+    display = g.studio
+    assert display.airshow and display.jet.military and len(display.results()) == 16
+    display.snapshot("airshow-list")
+    display.open_picker("carrier")
+    display.pick(display.choices().index("knights"))
+    assert len(display.results()) == 2
+    display.choose("RF-81706")
+    display.snapshot("airshow-knights")
+    display.choose("054")
+    display.fly()
+    assert not g.menu and g.jet.key == "054"
+    g.reset(True)
+    for _ in range(24):
+        g.f.step(Controls())
+    g.view = 1
+    g.refresh(0.06)
+    g.snapshot("airshow-deck")
+    g.view = 0
+    g.refresh(0.06)
+    g.snapshot("airshow-flight")
+    g.home()
+    g.hangar(False)
+    assert not g.studio.airshow and "054" not in g.studio.results()
+    g.studio.choose(prior)
+    g.studio.fly()
+    g.capture = False
+    g.home()
+    assert g.win.getWindowHandle().getIntHandle() == handle
+    print("Separate military hangar, Su-30SM, Su-57, controls and flight OK", flush=True)
     g.regional(True)
     assert g.choosing_route and not g.routes.pending
     g.hud.update(force=True)
@@ -109,10 +141,12 @@ def verify(g, fly_routes=False):
     assert g.jet.damage is None
     g.change_aircraft(reg)
     print("Flight buttons, pause, take-over, tail and wing contact OK", flush=True)
-    if fly_routes:
-        g.change_aircraft("B-5487")
-        reg = g.jet.key
     for destination in (None, "xiang", "kinmen"):
+        if fly_routes:
+            reg = "B-5487"
+        else:
+            reg = "054" if destination == "xiang" else "A6-ECM"
+        g.change_aircraft(reg)
         pilot = destination is not None
         if pilot:
             g.regional(True)
@@ -139,16 +173,20 @@ def verify(g, fly_routes=False):
             until(lambda: task.IsCompleted, "script")
             return json.loads(task.Result) if task.Result.startswith('"') else task.Result
 
-        until(
-            lambda: (
-                evaluate(
-                    'Boolean(document.querySelector("iframe")?.contentDocument?.getElementById("loading")?.hidden)'
-                )
-                == "true"
-            ),
-            "rendered route",
-            45,
-        )
+        def rendered(evaluate=evaluate):
+            status = evaluate(
+                """(() => {
+                    const loading = document.querySelector('iframe')?.contentDocument
+                        ?.getElementById('loading');
+                    if (loading?.hidden) return 'ready';
+                    return loading?.dataset.error || 'loading';
+                })()"""
+            )
+            if status not in ("loading", "ready"):
+                raise RuntimeError(f"Route failed to load: {status}")
+            return status == "ready"
+
+        until(rendered, "rendered route", 45)
         assert (
             evaluate(
                 'document.querySelector("iframe").contentDocument.getElementById("registration").textContent'

@@ -9,6 +9,7 @@ from math import cos, hypot, radians, sin, sqrt
 
 import numpy as np
 
+from .airshow import AIRSHOW
 from .design import SHAPES
 from .mesh import ROOT
 
@@ -27,7 +28,11 @@ def bending(f, lift_g, dt):
     half = p.span * 0.5
     soft = p.series.startswith(("787", "A350"))
     omega = 10.4 * sqrt(17.9 / half)
-    target = half * (0.071 if soft else 0.042) * max(-0.55, min(2.2, lift_g))
+    target = (
+        half
+        * (0.016 if f.mesh in AIRSHOW and p.length < 30 else 0.071 if soft else 0.042)
+        * max(-0.55, min(2.2, lift_g))
+    )
     f.flex_rate += dt * (omega**2 * (target - f.flex) - 1.10 * omega * f.flex_rate)
     f.flex += dt * f.flex_rate
 
@@ -59,7 +64,7 @@ def compression(f):
     prop = MODES[kind]
     p = f.spec
     x, y, z = f.impact
-    width = SHAPES[f.mesh]["width"]
+    width = (AIRSHOW.get(f.mesh) or SHAPES[f.mesh])["width"]
     scale = width / 3.76
     # Effective mass along the contact normal: inverse mass plus inverse
     # rotational inertia about the contact point. Body axes are right, forward, up.
@@ -98,7 +103,7 @@ def displacement(f, xyz):
     x, y, z = xyz.T
     a, b, c = f.impact
     side = 1 if a >= 0 else -1
-    width = SHAPES[f.mesh]["width"]
+    width = (AIRSHOW.get(f.mesh) or SHAPES[f.mesh])["width"]
     p = f.spec
     dx, dy, dz = (x - a) / width, (y - b) / width, (z - c) / width
     kind = mode(f)

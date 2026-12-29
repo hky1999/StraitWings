@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import records from '../web/assets/airshow/catalog.json' with {type:'json'};
+import {newFlight,step} from '../web/flight.mjs';
+import {selection,filterFleet} from '../web/fleet.mjs';
+
+const asset = name=>readFileSync(new URL('../web/assets/airshow/'+name,import.meta.url));
+test('Airshow roster, operator filters and equipment are independent',()=>{
+  assert.equal(new Set(Object.values(records).map(x=>x.rig)).size,16);
+  assert.equal(selection(records,'?section=airshow'),'054');
+  assert.equal(filterFleet(records,'','俄罗斯勇士','').length,2);
+  assert.equal(filterFleet(records,'','','F18').length,1);
+  assert.equal(records['RF-81706'].series,'Su-30SM');
+  assert.equal(records['SG-18'],undefined);
+  assert.equal(records['677'].series,'F-16D');
+  assert.equal(records['677'].operator,'新加坡空军');
+  assert.equal(records['M45-07'].operator,'马来西亚空军');
+  for(const [key,s] of Object.entries(records)){
+    assert(s.military);
+    assert(s.contact.massKg>10000);
+    const b=gunzipSync(asset(s.rig));
+    const doc=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));
+    const slots=doc.materials.flatMap(m=>m.extras?.slot?[m.extras.slot]:[]).sort();
+    assert.deepEqual(slots,Object.keys(s.slots).sort());
+    for(const t of [key+'.webp',...Object.values(s.slots)]) assert(asset(t).length>30);
+    for(const control of ['gear','flaps','aileron','rudder','elevator']){
+      assert(doc.nodes.some(n=>n.extras.drive===control||n.extras.mix?.[control]),key+control);
+    }
+  }
+});
+
+for (const mode of ['departure','approach']) test('Each airshow aircraft completes '+mode,()=>{
+  const failed=[];
+  for(const [id,aircraft] of Object.entries(records)){
+    const f=newFlight(mode,aircraft);
+    f.auto=true;
+    while (!f.success && !f.finished && f.t<115) step(f);
+    if (!f.success || f.crash) failed.push([id,f.crash?.cause,f.finished]);
+    assert.equal(f.reverse,0);
+  }
+  assert.deepEqual(failed,[]);
+});

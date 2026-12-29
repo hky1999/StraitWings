@@ -6,6 +6,7 @@ from functools import cached_property, lru_cache
 from math import cos, pi, radians, sin, tan
 from pathlib import Path
 
+from .airshow import AIRSHOW
 from .design import SHAPES
 
 FDM = Path(__file__).resolve().parents[1] / "assets" / "fdm"
@@ -137,11 +138,11 @@ class Performance:
 
 @lru_cache(None)
 def performance(mesh="737-800"):
-    spec = SHAPES[mesh]
+    spec = AIRSHOW.get(mesh) or SHAPES[mesh]
     base = Performance(
         mesh,
         **{k: spec[k] for k in ("series", "span", "length", "engines")},
-        **DATA[spec["series"]],
+        **(spec.get("training") or DATA[spec["series"]]),
     )
     if mesh not in OPTIONS:
         return base

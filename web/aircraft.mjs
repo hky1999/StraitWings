@@ -33,14 +33,33 @@ function orientSkin(geometry) {
   geometry.index.needsUpdate = true;
 }
 
+async function loadPaint(loader, url) {
+  // Discard a stalled image request when re-entering the embedded simulator.
+  // A second failure propagates to the loading screen and its retry button.
+  for (let attempt = 0; attempt < 2; ++attempt) {
+    let timeout;
+    try {
+      const fallback = new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('贴图加载超时')), 10000);
+      });
+      return await Promise.race([loader.loadAsync(url.href), fallback]);
+    } catch (error) {
+      if (attempt) throw new Error('贴图加载失败 ' + url.pathname, { cause: error });
+      url.searchParams.set('retry', '1');
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+}
+
 export async function aircraft(scene, spec) {
-  const base = new URL('./assets/fleet/', import.meta.url);
+  const base = new URL(spec.military?'./assets/airshow/':'./assets/fleet/', import.meta.url);
   const loader = new T.TextureLoader();
   const textures = new Map();
   const [{ scene: model }] = await Promise.all([
     rigBytes(new URL(spec.rig, base)).then((data) => new GLTFLoader().parseAsync(data, base.href)),
     ...Object.entries(spec.slots).map(async ([name, file]) => {
-      const tex = await loader.loadAsync(new URL(file, base).href);
+      const tex = await loadPaint(loader, new URL(file, base));
       tex.flipY = false;
       tex.colorSpace = T.SRGBColorSpace;
       tex.anisotropy = 8;
@@ -83,11 +102,11 @@ export async function aircraft(scene, spec) {
     const { part, drive } = n.userData;
     if (drive) controls.push(n);
     if (part === 'rolling axle') wheels.push(n);
-    if (part === 'CFM56 fan' || part === 'fan') fans.push(n);
+    if (part === 'CFM56 fan' || part === 'fan' || part==='turbine') fans.push(n);
     if (part === 'CFM56-7B' || part === 'engine mount') engines.push(n);
     if (part === 'winglet') tips.push(n);
     if (part === 'pressure hull' && n.isMesh) orientSkin(n.geometry);
-    if (part === 'windscreen') {
+    if (part === 'windscreen' || part==='canopy') {
       n.material.color.setRGB(0.62, 0.81, 0.96);
       n.material.emissive.setHex(0x142738);
     }
@@ -122,6 +141,17 @@ export async function aircraft(scene, spec) {
         t = clamp((val - x) / (y - x), 0, 1);
       node.position.lerpVectors(a.fromArray(l), b.fromArray(r), t);
       node.quaternion.fromArray(l, 3).slerp(temp.fromArray(r, 3), t);
+      if (spec.military && (part==='main landing gear'||part==='nose landing gear')) node.visible=f.gear>=.026;
+      if (node.userData.mix) {
+        for(const [channel,curve] of Object.entries(node.userData.mix)){
+          const value=f[channel]||0;
+          let k=1;
+          while(k<curve.length-1 && curve[k][0]<value) k++;
+          const [u,m]=curve[k-1], [v,n]=curve[k];
+          droop.fromArray(m,3).slerp(temp.fromArray(n,3),clamp((value-u)/(v-u),0,1));
+          node.quaternion.multiply(droop);
+        }
+      }
       const flap = node.userData.droop;
       if (flap) {
         let k = 1;
@@ -136,7 +166,7 @@ export async function aircraft(scene, spec) {
     for (const n of wheels)
       n.rotation.x =
         -f.taxi /
-        (n.parent.userData.part === 'nose gear'
+        (n.parent.userData.part === 'nose gear' || n.parent.userData.part==='nose landing gear'
           ? spec.width > 5
             ? 0.49
             : 0.365
