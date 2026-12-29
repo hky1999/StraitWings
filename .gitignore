@@ -8,4 +8,7 @@ __pycache__/
 .idea/
 reference/raw/
 dist/
+.ruff_cache/
+*.blend[0-9]
+*.blend@
 build/

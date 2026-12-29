@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fdm_config name="B738W" version="2.0" release="ALPHA">
+  <fileheader>
+    <author>Strait Wings</author>
+    <description>Original 737-800W game approximation. See docs/MODELING.md.</description>
+  </fileheader>
+  <metrics>
+    <wingarea unit="M2">124.6</wingarea>
+    <wingspan unit="M">35.79</wingspan>
+    <chord unit="M">3.96</chord>
+    <htailarea unit="M2">32.8</htailarea>
+    <htailarm unit="M">15.5</htailarm>
+    <vtailarea unit="M2">26.5</vtailarea>
+    <vtailarm unit="M">14.8</vtailarm>
+    <location name="AERORP" unit="M"><x>0</x><y>0</y><z>0</z></location>
+    <location name="EYEPOINT" unit="M"><x>-16</x><y>-.5</y><z>.74</z></location>
+    <location name="VRP" unit="M"><x>0</x><y>0</y><z>0</z></location>
+  </metrics>
+  <mass_balance>
+    <!-- Effective fixed loaded mass. Inertias estimated for this load. -->
+    <ixx unit="KG*M2">1840000</ixx>
+    <iyy unit="KG*M2">3230000</iyy>
+    <izz unit="KG*M2">4730000</izz>
+    <ixz unit="KG*M2">0</ixz>
+    <emptywt unit="KG">62000</emptywt>
+    <location name="CG" unit="M"><x>0</x><y>0</y><z>0</z></location>
+  </mass_balance>
+  <ground_reactions/>
+  <propulsion/>
+  <flight_control name="Game control forces">
+    <property>sw/cl</property>
+    <property>sw/cd</property>
+    <property>sw/thrust-lb</property>
+    <property>sw/roll-rate</property>
+    <property>sw/pitch-rate</property>
+    <property>sw/yaw-rate</property>
+  </flight_control>
+  <aerodynamics>
+    <axis name="DRAG">
+      <function name="aero/coefficient/net-drag">
+        <difference><product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>sw/cd</property></product>
+        <property>sw/thrust-lb</property></difference>
+      </function>
+    </axis>
+    <axis name="LIFT">
+      <function name="aero/coefficient/lift">
+        <product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>sw/cl</property></product>
+      </function>
+    </axis>
+    <axis name="SIDE">
+      <function name="aero/coefficient/side">
+        <product><value>-1.4</value><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>aero/beta-rad</property></product>
+      </function>
+    </axis>
+    <axis name="ROLL">
+      <function name="aero/coefficient/roll">
+        <product><value>5400000</value><difference><property>sw/roll-rate</property>
+        <property>velocities/p-rad_sec</property></difference></product>
+      </function>
+    </axis>
+    <axis name="PITCH">
+      <function name="aero/coefficient/pitch">
+        <product><value>9500000</value><difference><property>sw/pitch-rate</property>
+        <property>velocities/q-rad_sec</property></difference></product>
+      </function>
+    </axis>
+    <axis name="YAW">
+      <function name="aero/coefficient/yaw">
+        <product><value>13950000</value><difference><property>sw/yaw-rate</property>
+        <property>velocities/r-rad_sec</property></difference></product>
+      </function>
+    </axis>
+  </aerodynamics>
+</fdm_config>

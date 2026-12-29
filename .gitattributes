@@ -1,6 +1,8 @@
 * text=auto eol=lf
 *.cmd text eol=crlf
 *.npz binary
+*.blend binary
+*.bam binary
 *.jpg binary
 *.png binary
 *.wav binary
