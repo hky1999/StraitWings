@@ -46,11 +46,13 @@ node tools/build_pages.mjs
 
 **独立项目站点**　[海峡之翼](https://hky1999.github.io/StraitWings/) 使用 GitHub Pages 项目路径，保留根路径供个人主页使用。参见 [GitHub Pages 站点类型](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)。
 
-1. 把改动合入 main。[手动部署工作流](../.github/workflows/pages.yml)将网站发布与普通代码推送分开。
+1. 把改动合入 main。[部署工作流](../.github/workflows/pages.yml)将网站发布与普通代码推送分开。
 2. 在仓库 Settings → Pages 将发布来源设为 GitHub Actions，参见 [GitHub 自定义发布工作流](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。
 3. 在 Actions 里手动运行 **Publish public web game**，选择 main 并勾选公开发布。构建任务先运行测试，仅上传 `dist/StraitWings/`，不上传 EXE、原始照片或模型服务。
 4. 从部署结果里的地址打开首页，搜索 B-1395，查看模型、进入航线再返回。再从机库筛选 B-32CU 和 B-32L6，核对翼上出口，试飞并刷新带机号的链接。检查模型缓存、模块 MIME 和手机端表现。
 5. 需要回退时，使用 Git 的 revert 恢复上一版静态资源，再对 main 执行同一工作流。也可在 Settings → Pages 取消发布。
+
+也可以通过 Git 显式发版。先将待发布的内容推送到 main 并核对远端，随后把远端 main 完整的提交号写入 `.github/pages-release.txt`，单独提交这次发版记录，提交标题以 `[publish-pages] ` 开头，再推送 main。工作流会核对记录中的提交号与此次推送前的远端 main 一致，并测试和发布新提交的内容。没有更新发版记录的常规推送不会启动此流程。
 
 **已有个人网站**　也可以仅把静态包内容放到个人网站的 `StraitWings/` 目录，保留原来的首页，加一个入口即可。
 

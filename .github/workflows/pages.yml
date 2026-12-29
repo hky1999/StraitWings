@@ -1,5 +1,8 @@
 name: Publish public web game
 on:
+  push:
+    branches: [main]
+    paths: ['.github/pages-release.txt']
   workflow_dispatch:
     inputs:
       confirm_public:
@@ -15,12 +18,20 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' && inputs.confirm_public
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.confirm_public) ||
+       (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[publish-pages] ')))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Verify the release references the previous main commit
+        if: github.event_name == 'push'
+        env:
+          PREVIOUS_MAIN: ${{ github.event.before }}
+        run: test "$(cat .github/pages-release.txt)" = "$PREVIOUS_MAIN"
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
