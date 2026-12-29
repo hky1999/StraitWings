@@ -6,14 +6,14 @@ is an intermediate to speed up iteration. It is keyed to the PBF's mtime.
 
 import json
 import math
-from pathlib import Path
 import sys
+from pathlib import Path
+from random import Random
 
 import osmium
-from shapely.geometry import LineString, Polygon, Point, box
-from shapely.ops import unary_union, polygonize
-from shapely import get_parts, STRtree
-from random import Random
+from shapely import STRtree, get_parts
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import polygonize, unary_union
 
 SITE = Path("web/assets/gaoqi.mjs")
 ROADS = set(
@@ -91,12 +91,15 @@ def flat(line):
 def coastlines(local, extent):
     # OSM coastlines run with land on their left. Projecting into runway axes
     # preserves orientation, even though rendering uses z = -station.
-    lines = [l.intersection(extent) for t, l in local if t.get("natural") == "coastline"]
+    lines = [line.intersection(extent) for t, line in local if t.get("natural") == "coastline"]
     faces = list(polygonize(unary_union([*lines, extent.boundary])))
     seeds = []
     for g in lines:
         for line in get_parts(g):
-            a, b = max(zip(line.coords, list(line.coords)[1:]), key=lambda seg: math.dist(*seg))
+            a, b = max(
+                zip(line.coords, list(line.coords)[1:], strict=False),
+                key=lambda seg: math.dist(*seg),
+            )
             d = math.dist(a, b)
             seeds.append(
                 Point((a[0] + b[0]) / 2 + (a[1] - b[1]) / d, (a[1] + b[1]) / 2 + (b[0] - a[0]) / d)
@@ -104,9 +107,9 @@ def coastlines(local, extent):
     shore = unary_union([p for p in faces if any(p.contains(pt) for pt in seeds)])
     assert shore.contains(Point(0, 30)) and not shore.contains(Point(-2710, 3200))
     ponds = []
-    for t, l in local:
-        if t.get("natural") == "water" and l.is_ring:
-            pg = Polygon(l)
+    for t, line in local:
+        if t.get("natural") == "water" and line.is_ring:
+            pg = Polygon(line)
             if pg.area > 22000 and pg.is_valid:
                 ponds.append(pg)
     shore = shore.difference(unary_union(ponds)).simplify(5)
@@ -140,7 +143,7 @@ def fill_neighbourhoods(result):
     # Illustrative low-rise infill only inside mapped residential districts.
     # The synthetic footprints carry type 4 so they can be omitted downstream.
     def points(flattened):
-        return list(zip(flattened[::2], flattened[1::2]))
+        return list(zip(flattened[::2], flattened[1::2], strict=True))
 
     occupied = [Polygon(points(p)).buffer(5) for _, _, p in result["blocks"]]
     occupied.extend(LineString(points(p)).buffer(w * 0.5 + 5) for w, _, _, p in result["roads"])
@@ -158,8 +161,8 @@ def fill_neighbourhoods(result):
                 if abs(x) < 220 and -900 < s < 4000 or rng.random() < 0.23:
                     continue
                 a, b = x + rng.randint(-6, 6), s + rng.randint(-4, 4)
-                w, l = rng.randint(9, 17), rng.randint(6, 12)
-                footprint = box(a - w, b - l, a + w, b + l)
+                w, half_length = rng.randint(9, 17), rng.randint(6, 12)
+                footprint = box(a - w, b - half_length, a + w, b + half_length)
                 if not area.contains(footprint) or len(
                     index.query(footprint, predicate="intersects")
                 ):
@@ -189,19 +192,19 @@ def build(src):
         stands=[],
         districts=[],
     )
-    for t, l in local:
-        x, s = l.centroid.coords[0]
+    for t, line in local:
+        x, s = line.centroid.coords[0]
         air = t.get("aeroway", "")
         if air == "taxiway":
-            result["taxi"].append(flat(l.simplify(1)))
+            result["taxi"].append(flat(line.simplify(1)))
         if air == "apron":
-            result["aprons"].append(flat(l.simplify(1)))
+            result["aprons"].append(flat(line.simplify(1)))
         if air in ("jet_bridge", "parking_position"):
-            result["jetways" if air == "jet_bridge" else "stands"].append(flat(l.simplify(1)))
+            result["jetways" if air == "jet_bridge" else "stands"].append(flat(line.simplify(1)))
         if "building" in t or air == "terminal":
-            if len(l.coords) < 4 or not l.is_ring:
+            if len(line.coords) < 4 or not line.is_ring:
                 continue
-            p = Polygon(l)
+            p = Polygon(line)
             airport = -110 < x < 1000 and -180 < s < 3400
             if p.area < (70 if airport or abs(x) + abs(s - 1400) < 3600 else 310):
                 continue
@@ -216,12 +219,12 @@ def build(src):
                     flat(p.simplify(0.65 if special else 1.7).exterior),
                 ]
             )
-        if t.get("landuse") in ("industrial", "residential", "forest") and l.is_ring:
-            if Polygon(l).area > 18500:
+        if t.get("landuse") in ("industrial", "residential", "forest") and line.is_ring:
+            if Polygon(line).area > 18500:
                 result["districts"].append(
                     [
                         {"forest": 0, "industrial": 1, "residential": 2}[t["landuse"]],
-                        flat(l.simplify(6)),
+                        flat(line.simplify(6)),
                     ]
                 )
         road = t.get("highway")
@@ -246,7 +249,7 @@ def build(src):
         layer = t.get("layer", "1")
         layer = max(1, min(4, int(layer) if layer.isdigit() else 1))
         altitude = (13 if cross else 5.3 * layer) if bridge else 0
-        for segment in get_parts(l.intersection(extent)):
+        for segment in get_parts(line.intersection(extent)):
             if segment.length < 2:
                 continue
             result["roads"].append(

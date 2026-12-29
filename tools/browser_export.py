@@ -3,9 +3,11 @@
 import io
 import json
 import struct
+
 import numpy as np
+from panda3d.core import GeomNode, NodePath
 from PIL import Image
-from panda3d.core import NodePath, GeomNode
+
 from src.airframe import Airframe
 from src.flight import Flight
 from src.mesh import ROOT
