@@ -1,13 +1,16 @@
 """Protect the boundary between paint, geometry and dynamics."""
 
 import unittest
+from unittest.mock import patch
 
 from panda3d.core import NodePath
 
+from src.cabin import marking_bays
 from src.cockpit import LAYOUTS, Cockpit
 from src.design import SHAPES, TYPES, structure
 from src.fleet import FLEET
 from src.flight import Controls, Flight
+from src.liveries import fuselage
 from src.loft import DECKS, openings
 from src.performance import FDM, performance
 from src.predict import airframe_features, features
@@ -33,6 +36,33 @@ class AircraftModels(unittest.TestCase):
                         for d, w in windows:
                             skin = abs(x - d) - (w + width) / 2 - 0.014 - 0.032
                             self.assertGreaterEqual(skin, 0.17 if k == "door" else 0.115)
+
+    def test_wordmarks_leave_room_for_exit_frames(self):
+        from PIL import ImageDraw
+
+        for reg in ("B-32CU", "B-309G", "B-32L6", "B-1395", "A6-EOQ", "B-301E"):
+            bays = list(marking_bays(FLEET[reg]))
+            for side in (-1, 1):
+                with (
+                    self.subTest(reg=reg, side=side),
+                    patch.object(ImageDraw.ImageDraw, "text") as draw,
+                ):
+                    fuselage(side, reg)
+                    checked = 0
+                    for call in draw.call_args_list:
+                        if call.kwargs.get("anchor") != "mm":
+                            continue
+                        (x, y), txt = call.args[:2]
+                        if y >= 400:
+                            continue
+                        left, _, right, _ = call.kwargs["font"].getbbox(txt, anchor="mm")
+                        center = 0.5 - side * (x - 2048) / 4095
+                        half = max(-left, right) / 4095
+                        self.assertTrue(
+                            any(lo <= center - half and center + half <= hi for lo, hi in bays), txt
+                        )
+                        checked += 1
+                    self.assertGreaterEqual(checked, 3)
 
     def test_different_a321neo_cabins(self):
         for reg, counts in {"B-301E": (4, 0), "B-32CU": (3, 2), "B-32L6": (3, 1)}.items():

@@ -4,7 +4,7 @@ from math import cos, sin
 
 from PIL import Image, ImageDraw
 
-from .cabin import cabin_marks
+from .cabin import cabin_marks, marking_bays, place_mark
 from .fleet import resolve
 from .mesh import font, texture
 from .ng import ng_chart, window_height
@@ -291,10 +291,29 @@ def fuselage(s, reg):
             (x - w / 2, y - b / 2, x + w / 2, y + b / 2), r, fill=c, outline=outline, width=pen
         )
 
+    bays = list(marking_bays(a))
+
+    def reserve(t, width):
+        lo, hi = t - width / 2 - 0.009, t + width / 2 + 0.009
+        bays[:] = [
+            (x1, x2)
+            for left, right in bays
+            for x1, x2 in ((left, min(right, lo)), (max(left, hi), right))
+            if x2 - x1 > 0.01
+        ]
+
     def title(t, y, txt, px, clr, face="arialbi.ttf", limit=0.33):
         if not txt:
             return
         size = min(px, int(px * limit * 4096 / max(1, font(px, face).getlength(txt))))
+        # Oversized wraparound paint and underbelly URLs are separate from the
+        # main-deck lettering. Reserve actual glyph bounds on each side.
+        if y < 400 and txt != "airasia.com":
+            left, _, right, _ = font(size, face).getbbox(txt, anchor="mm")
+            width = (2 * max(-left, right) + 6) / 4095
+            t, scale = place_mark(bays, t, width)
+            size = max(1, int(size * scale + 1e-6))
+            reserve(t, width * scale)
         d.text(at(t, y), txt, clr, font=font(size, face), anchor="mm")
 
     def line(x, y, b, c):
@@ -400,13 +419,16 @@ def fuselage(s, reg):
         en = a["title"]
         cn = a["operator"]
         if p == "china":
-            flag = 0.157 if jumbo else 0.169
+            flag, _ = place_mark(bays, 0.157 if jumbo else 0.169, 91 / 4095)
+            reserve(flag, 91 / 4095)
             rect(flag, ty - 3, 91, 50, RED)
             rect(flag + 0.006 * s, ty - 12, 13, 13, GOLD)
             for dx, dy in [(0.003, -21), (0.0016, -15), (0.0016, -8), (0.003, -2)]:
                 rect(flag + s * dx, ty + dy, 4, 4, GOLD)
         if p == "xiamen":
-            egret(d, *at(0.156, ty), 134, 55, BLUE, s)
+            mark, _ = place_mark(bays, 0.156, 134 / 4095)
+            reserve(mark, 134 / 4095)
+            egret(d, *at(mark, ty), 134, 55, BLUE, s)
         first = 0.256 if p in ("china", "xiamen") else 0.221
         second = 0.444 if not wide else 0.41
         if s == 1 and not jumbo:

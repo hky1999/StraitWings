@@ -32,4 +32,5 @@
 
 - `src/loft.py` 从 `assets/structure.json` 和 `assets/decks.json` 读取站位。扣除窗框和密封条后，纵向净距至少为 0.17 米和 0.115 米，分别用于全高门和翼上小出口。这是游戏建模的留白值。
 - 737-800 与 MAX 8 使用 `src/ng.py` 的独立窗列与门区，测试按左右两侧计算净距。其余构型检查每层每扇窗到同层各门框的距离。
-- `python -m unittest discover -s tests` 检查净距与 A321neo 配置。发布模型前用 `python -m tools.fleet_preview` 和 `python -m tools.browser_fleet` 更新桌面预览与网页资源。
+- 航司文字按左右两侧分别排版。用字体的实际轮廓边界和同一套门、出口数据计算可用区间，A380 同时避开两层门框。亚航横跨窗带的大面积图案和腹部网址另行绘制。文字位置仍是近似值。
+- `python -m unittest discover -s tests` 检查净距、A321neo 配置和代表机型文字边界。发布模型前用 `python -m tools.fleet_preview` 和 `python -m tools.browser_fleet` 更新桌面预览与网页资源。仅更换涂装时可用 `python -m tools.browser_fleet --paint-only` 保留原有网格并刷新纹理。

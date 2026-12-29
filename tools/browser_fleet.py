@@ -2,7 +2,6 @@
 
 import io
 import json
-import sys
 from hashlib import sha256
 
 from panda3d.core import NodePath
@@ -45,10 +44,11 @@ def finish(root):
     return slots
 
 
-def main(only):
+def main(only, paint_only=False):
     DEST.mkdir(parents=True, exist_ok=True)
     manifest = DEST / "catalog.json"
-    records = json.loads(manifest.read_text("utf8")) if only and manifest.exists() else {}
+    previous = json.loads(manifest.read_text("utf8")) if manifest.exists() else {}
+    records = previous.copy() if only else {}
     variants = sorted({row["mesh"] for row in FLEET.values()})
     for shape in variants:
         regs = [key for key, row in FLEET.items() if row["mesh"] == shape]
@@ -56,7 +56,10 @@ def main(only):
             continue
         jet = Airframe(NodePath("browser"), reg=regs[0])
         file = shape.replace(" ", "-") + ".bin"
-        export(jet, DEST / file)
+        if not paint_only:
+            export(jet, DEST / file)
+        elif not (DEST / file).is_file():
+            raise FileNotFoundError(file)
         for key in regs:
             jet.paint(key)
             info = jet.spec
@@ -84,7 +87,12 @@ def main(only):
             with Image.open(ROOT / "docs" / "fleet" / (key + ".png")) as shot:
                 shot.thumbnail((824, 378))
                 save_image(shot, key)
-            records[key] = {**data, "rig": file, "slots": finish(jet.root)}
+            slots = finish(jet.root)
+            if paint_only and (
+                previous[key]["rig"] != file or previous[key]["slots"].keys() != slots.keys()
+            ):
+                raise ValueError(f"Regenerate the rig for {key} before refreshing paint")
+            records[key] = {**data, "rig": file, "slots": slots}
             print(key, shape, flush=True)
         jet.root.removeNode()
     manifest.write_text(
@@ -93,6 +101,26 @@ def main(only):
         newline="\n",
     )
 
+    # Retire only unreferenced output actually produced by save_image.
+    def textures(entries):
+        return {name for row in entries.values() for name in row["slots"].values()}
+
+    for name in textures(previous) - textures(records):
+        old = DEST / name
+        if (
+            old.parent == DEST
+            and old.is_file()
+            and not old.is_symlink()
+            and name == sha256(old.read_bytes()).hexdigest()[:24] + ".webp"
+        ):
+            old.unlink()
+
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--paint-only", action="store_true")
+    parser.add_argument("registrations", nargs="*")
+    args = parser.parse_args()
+    main(args.registrations, args.paint_only)
