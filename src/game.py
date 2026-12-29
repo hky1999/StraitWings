@@ -162,7 +162,7 @@ class Game(DesktopWindow, ShowBase):
     def hangar(self):
         if self.viewer is None or self.viewer.poll() is not None:
             self.viewer = subprocess.Popen(
-                [sys.executable, "-m", "src.hangar"],
+                [sys.executable, "-m", "src.hangar", "--linked"],
                 cwd=ROOT,
                 creationflags=subprocess.CREATE_NO_WINDOW,
             )
@@ -222,6 +222,15 @@ class Game(DesktopWindow, ShowBase):
                 self.sound.update(self.f, self.view == 1, True)
             time.sleep(0.04)
             return task.cont
+        if self.viewer is not None and self.viewer.poll() is not None:
+            code = self.viewer.returncode
+            self.viewer = None
+            if code == 42:
+                self.jet = self.jet.switch(selected())
+                if self.menu:
+                    self.start()
+                elif self.pause:
+                    self.paused()
         if not self.capture and self.t >= self.poll_plane:
             self.poll_plane = self.t + 0.5
             self.jet = self.jet.switch(selected())
@@ -312,6 +321,11 @@ class Game(DesktopWindow, ShowBase):
                         v.Z + v.R * (1.23 if v.jumbo else 0.45),
                     )
                 )
+                if v.structure:
+                    _, d, z = v.structure["lower"][0]
+                    eye = self.jet.root.getMat(self.render).xformPoint(
+                        Vec3(-0.49, v.L / 2 - d - 1.19, z + 0.33)
+                    )
             self.cockpit.update(f, self.t)
             self.cockpit.root.setPos(*eye)
             cam.setPos(*eye)
@@ -353,6 +367,7 @@ def main():
     p.add_argument("--capture", action="store_true")
     p.add_argument("--size", help="width x height, e.g. 1920x1080")
     p.add_argument("--hangar", action="store_true")
+    p.add_argument("--depart", action="store_true")
     p.add_argument("--cpu", action="store_true")
     args = p.parse_args()
     if args.hangar:
@@ -360,6 +375,8 @@ def main():
 
         return show(args.capture, args.size)
     game = Game(args.capture, "CPU" if args.cpu else "NPU", args.size)
+    if args.depart:
+        game.start()
     print(
         game.win.getGsg().getDriverRenderer(),
         game.win.getXSize(),

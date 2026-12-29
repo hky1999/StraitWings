@@ -6,7 +6,8 @@ import json
 import re
 from pathlib import Path
 
-from src.fleet import AIRLINES, ASSETS, FLEET, TYPES, read
+from src.design import ASSETS, TYPES, read
+from src.fleet import AIRLINES, FLEET
 from src.mesh import ROOT
 
 
@@ -51,11 +52,11 @@ def render(refs):
         "",
         f"共 **{len(FLEET)} 个注册号**，覆盖 **{len(AIRLINES)} 家航司、{len(TYPES)} 个机型系列**。按机号整理了 {total} 张参考照片，同一机号多张照片合并为一项。航司按参考时期记录，每个机号选用一种代表涂装。外部资料用来核对注册号和型号，可能拍摄于不同年份。",
         "",
-        "双击 `hangar.cmd`，按 **F2** 键入机号（可省略连字符）。点击结果预览，按 **Enter** 保存为飞行用机。下表点击机号打开游戏渲染图，点击具体型号查看外部资料。也可以用浏览器的 Ctrl+F 查找航司。",
+        "双击 `hangar.cmd`，按 **F2** 同时筛选机型和航司，支持机号搜索。点一架飞机后按 **F3** 换涂装，按 **F5** 直接进跑道，**Enter** 仅保存。没有对应实机记录的组合以 SW 开头，仅作试涂。点击下表机号看游戏渲染，具体型号链接到外部资料。",
         "",
         "所有条目都能查看、操纵可动部件和用于飞行。737-800 共享可编辑的 Blender 机体，其余机型按尺寸生成参数化外形。全机队沿用同一套游戏驾驶舱、B738W 飞行动力学和预测模型。子型号、个别彩绘、改装及拍摄日期的差异并未逐一复原。",
         "",
-        "[游戏与按键](../README.md) · [建模依据与精度](MODELING.md) · [机号数据](../assets/fleet.json) · [照片索引](../assets/references.json)",
+        "[设计草图和逐型核对](design/README.md) · [游戏与按键](../README.md) · [建模依据与精度](MODELING.md) · [机号数据](../assets/fleet.json) · [照片索引](../assets/references.json)",
         "",
         "| 机型系列 | 数量 | 注册号 |",
         "|---|---:|---|",

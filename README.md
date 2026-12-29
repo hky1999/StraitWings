@@ -2,11 +2,15 @@
 
 一款 Windows 上的中文民航飞行游戏。从海岬湾 05 跑道起飞，沿海岸自由飞行，或直接从五边进近开始，尝试把飞机平稳停在跑道上。游戏内可切换六个视角，另有独立的三维航模查看器，可以近看涂装、机轮和飞行控制面。
 
-**[机队清单与全部 80 架预览](docs/FLEET.md)** · [快速起飞](#第一次起飞) · [降落和按键](#进近与着陆) · [航模查看与换机](#独立航模窗口) · [开发说明](docs/DEVELOPMENT.md)
+**[机队清单与全部 80 架预览](docs/FLEET.md)** · **[设计草图、机型对照和 JetPhotos 索引](docs/design/README.md)** · [快速起飞](#第一次起飞) · [降落和按键](#进近与着陆) · [航模查看与换机](#独立航模窗口) · [开发说明](docs/DEVELOPMENT.md)
 
 首次启动默认驾驶厦门航空 **B-5487**。机队按 136 张参考照片整理，覆盖 **17 家航司、17 个机型系列、80 个注册号**。场景为虚构机场，所有操作说明仅适用于游戏。
 
-![B-5487 实机渲染](docs/previews/main.png)
+**直接开始**　双击 `play.cmd` 打开首页，按 **Enter** 或点 **开始飞行** 进入跑道，按住 **W** 加油门。按 **T** 可以直接练习进近。
+
+**先选飞机**　首页按 **L** 打开机库，按 **F2** 组合筛选机型和航司，点中机号，再点 **进入游戏** 或按 **F5**。双击 `hangar.cmd` 也能从机库直接开始飞行。
+
+![B-5487 游戏首页](docs/previews/main.png)
 
 [机鼻近景](docs/previews/nose.png) · [驾驶舱](docs/previews/cockpit.png) · [放下襟翼](docs/previews/wing.png) · [外部追尾](docs/previews/depart.png) · [海上进近](docs/previews/airborne.png)
 
@@ -22,6 +26,17 @@
 
 所有机号均可选入游戏。31 架 737-800 共用 Blender 机身和关节，其他 49 架按机型参数生成外形，区分机身比例、翼梢、客舱层数、发动机和起落架布局。各机号使用一种代表涂装，部分标志和特殊彩绘仍为简化版本。**全机队共用 B738W 游戏飞行参数、驾驶舱、操作档位和预测模型**。切换机型会改变外观和相机位置，操纵性能没有逐型号校准。模型精度和来源见[建模说明](docs/MODELING.md)。
 
+### 分辨相似机型
+
+| 在机库输入 | 机号示例 | 观察重点 |
+|---|---|---|
+| `737-800` | [厦航 B-5487](docs/design/B-5487-tip.png) | 上弯融合式小翼，底部较平的 CFM56-7B 短舱 |
+| `737-8` 或 `MAX8` | [国航 B-1395](docs/design/B-1395-tip.png) | 上下分叉翼梢，位置靠前、较高的 LEAP-1B，后缘锯齿 |
+| `A320ceo` | [亚航 9M-AFE](docs/design/9M-AFE-tip.png) · [国航 B-304F](docs/design/B-304F-tip.png) | 这组机号都用 CFM56-5B，前者为翼尖端板，后者为鲨鳍小翼 |
+| `A320neo` | [国航 B-309G](docs/design/B-309G-pod.png) · [英航 G-TTNW](docs/design/G-TTNW-pod.png) | 都有鲨鳍小翼，分别搭配 PW1127G-JM 和 LEAP-1A |
+
+同一机型的翼梢、发动机、出口、轮组和控制面由机体构型决定。**F3** 可以试换全部 17 家航司的涂装，不会更换机体或重置滑块。若新航司有同构型的机号，优先使用该记录。其他组合标为 **SW 试涂**，可进入游戏，不计入真实机号清单。
+
 ## 在 Windows 上运行
 
 安装 Windows 版 Python 3.12（64 位），确保 `python` 可从命令行启动。下载仓库后双击 **play.cmd** 进入游戏，或双击 **hangar.cmd** 查看航模。首次运行会创建项目内的虚拟环境，并联网安装 requirements.txt 中的依赖。此后可离线运行，无需提供照片。需要支持 OpenGL 3.3 的显卡驱动，以及系统的微软雅黑、Arial、Times New Roman 和 Consolas 字体。
@@ -36,12 +51,12 @@ cd StraitWings
 
 ### 独立航模窗口
 
-双击 **hangar.cmd** 或在游戏中按 **L**。飞行时打开会暂停当前任务。回到游戏窗口按 Esc 继续。
+双击 **hangar.cmd** 或在游戏中按 **L**。飞行时打开会暂停当前任务。按 F5 回到当前飞行，或关闭机库后回到游戏按 Esc 继续。
 
 - 左键拖动环视，右键拖动平移，滚轮缩放。数字 1–9 对应全机、侧面、正面、机鼻、发动机、机腹、机翼、尾翼、前轮。
 - 拖动右侧滑块可连续检查八项运动。起落架 0% 为收上，100% 为放下。空格播放或停止收放动画，R 复位。查看器中的角度与行程只用于检查模型。
-- 点 **机队** 或按 **F2** 打开清单。直接键入注册号、机型或航司英文名，例如 `B659K`、`A380`、`Xiamen`。退格删除，滚轮或 Page Up / Page Down 翻页，Esc 返回模型。输入时建议使用英文输入法。
-- 点击条目预览，或按 Enter 选中本页第一项。回到航模面板后点 **用于飞行** 或再按 Enter 保存。Tab 可直接预览下一架。选择记在 `.local/aircraft.txt`，飞行窗口会同步换机并保留飞行状态。
+- 点 **机库** 或按 **F2** 打开清单。[机型](docs/previews/series.png)与[航司](docs/previews/carrier.png)可同时筛选，结果实时显示匹配的飞机数。也可键入注册号、机型、发动机或航司英文名，例如 `B659K`、`A380`、`Xiamen`。退格删除，滚轮或 Page Up / Page Down 翻页，Esc 返回模型。输入时建议使用英文输入法。
+- 点击条目预览，或按 Enter 选中本页第一项。按 **F3** 打开[涂装面板](docs/previews/livery.png)。回到航模面板按 **F5** 直接飞行，按 Enter 仅保存。Tab 可直接预览下一架。选择记在 `.local/aircraft.txt`，飞行窗口会同步换机并保留飞行状态。
 
 ![按注册号或机型查找航模](docs/previews/fleet.png)
 
@@ -103,7 +118,10 @@ Game2Player 在本机 Arc GPU 上读取单独绘制的游戏提示条。它只�
 | src/game.py、hud.py、sound.py | Panda3D 主循环、相机、输入、界面、合成音效 |
 | src/flight.py、fdm.py、assets/fdm | 固定 120 Hz、JSBSim 空中积分、地面滑跑、舵面和起降判定 |
 | [Blender 源文件](assets/B-5487.blend)、src/model_io.py | [Blender 渲染预览](docs/previews/blender-preview.png)及运行时网格导入 |
-| src/airframe.py、transport.py、wheels.py | 737-800 机身、其他机系放样、起落架与轮组 |
+| src/airframe.py、design.py、ng.py、transport.py | 机体构型、737-800 与 MAX 8 共用结构、各系列装配 |
+| src/loft.py、cabin.py、gear.py、wheels.py | 机身截面、风挡和出口、轮舱开口、舱门与轮组 |
+| src/wing.py、power.py、joints.py | 舵面、翼梢、发动机与铰链 |
+| [设计档案](docs/design/README.md)、tools/studies.py | 从机体数据绘制草图、渲染局部图 |
 | src/paint.py、liveries.py | 机身、垂尾、翼梢与舱门涂装 |
 | [机队清单](docs/FLEET.md)、tools/catalog.py、tools/fleet_preview.py | 机号、照片索引核对与实机渲染图生成 |
 | tools/vision.py、survey.py | NPU 识别与分割、标准涂装色彩取样 |

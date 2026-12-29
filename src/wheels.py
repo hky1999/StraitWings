@@ -11,10 +11,10 @@ RIM = (212, 218, 223)
 BRAKE = (65, 66, 68)
 
 
-def pair(m, r, width, y=0, outer=0, segments=32):
+def pair(m, r, width, y=0, outer=0, segments=32, spacing=None):
     """Twin wheels, stepped hub flanges, recessed bolts, brake packs and treads."""
     for s in (-1, 1):
-        x = s * width * 0.74
+        x = s * (spacing * 0.5 if spacing else width * 0.74)
 
         def axle(a, b, rad, col, n=segments, x=x, s=s):
             m.tube((x + s * a * width, y, 0), (x + s * b * width, y, 0), r * rad, col, n)
@@ -70,7 +70,8 @@ def pair(m, r, width, y=0, outer=0, segments=32):
         m.box(
             (x + s * 0.534 * width, y + 0.70 * r, 0), (0.008, 0.057 * r, 0.018 * r), (229, 192, 84)
         )
-    m.tube((-width * 0.45, y, 0), (width * 0.45, y, 0), r * 0.174, STEEL, 16)
+    reach = spacing / 2 if spacing else width * 0.45
+    m.tube((-reach, y, 0), (reach, y, 0), r * 0.174, STEEL, 16)
 
 
 def strut(m, depth, radius, main=True):
@@ -106,7 +107,7 @@ def strut(m, depth, radius, main=True):
     m.tube((0, 0, z * 0.56), (0, -0.55 if main else -0.29, 0), r * 0.33, STEEL, 12)
 
 
-def bogie(parent, x, y, height, radius, count, ng=False):
+def bogie(parent, x, y, height, radius, count, ng=False, *, dimensions=None, pitch=0, truck=None):
     main = x != 0
     m = Mesh()
     depth = height - radius
@@ -114,22 +115,33 @@ def bogie(parent, x, y, height, radius, count, ng=False):
     if main:
         sign = 1 if x > 0 else -1
         m.tube((0, 0, -depth * 0.56), (-sign * 0.58, 0.14, 0), 0.048, STEEL)
-    if count > 1:
-        m.box((0, 0, -depth), (0.235, (count - 1) * radius * 2.35, 0.242), STEEL)
+    pitch = pitch or radius * 2.35
     joint = m.finish(parent, "main gear" if main else "nose gear")
     joint.setPos(x, y, height)
+    mount = joint
+    if count > 1:
+        beam = Mesh()
+        reach = (count - 1) * pitch * 0.5
+        beam.box((0, 0, 0), (0.235, 2 * reach, 0.242), STEEL)
+        for s in [-1, 1]:
+            beam.tube((0, s * reach, 0), (0, s * 0.19, 0.22), 0.105, RIM, 12)
+        mount = beam.finish(joint, "truck beam")
+        mount.setZ(-depth)
+        if truck is not None:
+            truck.append(mount)
     rolls = []
     for j in range(count):
         w = Mesh()
         pair(
             w,
             radius,
-            0.37 if ng and main else radius * 0.575,
+            dimensions[1] if dimensions else (0.37 if ng and main else radius * 0.575),
+            spacing=dimensions[2] if dimensions else None,
             outer=sign if main and ng else 0,
-            segments=36 if ng or not main else 22,
+            segments=36 if ng or not main else 28,
         )
-        axle = w.finish(joint, "rolling axle")
-        axle.setPos(0, (j - (count - 1) * 0.5) * radius * 2.35, -depth)
+        axle = w.finish(mount, "rolling axle")
+        axle.setPos(0, (j - (count - 1) * 0.5) * pitch, 0 if count > 1 else -depth)
         rolls.append((axle, radius))
     if main and ng:
         cover = Mesh()

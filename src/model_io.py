@@ -27,6 +27,8 @@ def apply_blender(root, model=MODEL):
     records = walk(root)
     with np.load(model, allow_pickle=False) as pack:
         meta = json.loads(pack["manifest"].item())
+        # Legacy archives stored the reference registration as the root node.
+        meta["tree"][0][0] = root.getName()
         if meta["tree"] != [[p.getName(), k] for p, k in records]:
             raise ValueError("Rebuild B-5487.mesh.npz after changing the rig")
         for k, record in enumerate(meta["meshes"]):

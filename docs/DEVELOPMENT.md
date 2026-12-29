@@ -76,7 +76,7 @@ $env:OPENBLAS_NUM_THREADS='1'
 本机已单独创建 .local/bpy，使用 Python 3.11 和 bpy 4.5.12。可直接执行下方的导出命令。其他机器可用 Python 3.11 创建同名虚拟环境，安装 `bpy==4.5.12` 和 `numpy==1.26.4`。游戏本身无须安装 Blender。
 
 - 打开 assets/B-5487.blend，帧 1 为中立姿态，54 至 90 为舵面检查姿态，144 回中。此动作仅供检查各轴和联动。运动中会同时演示收轮、方向舵、配平与襟翼，并非实际飞行程序。
-- 编辑已有网格时保留父级、节点名与 sw_index。在编辑模式调整顶点，材质沿用 srgb 属性。运行时轴心由 airframe.py 定义，涂装由 paint.py 生成。编辑了 Blender 内的位置、纹理或关键帧后需同步对应运行时参数。
+- 编辑已有网格时保留父级、节点名与 sw_index。在编辑模式调整顶点，材质沿用 srgb 属性。运行时轴心由 ng.py、gear.py 和 transport.py 等模块定义，涂装由 paint.py 和 liveries.py 生成。编辑了 Blender 内的位置、纹理或关键帧后需同步对应运行时参数。
 - 保存手调结果后执行下方第一条命令，仅从现有 .blend 重新烘焙。程序检查节点名与层级顺序。运行时保留舵面驱动，载入 111 个网格、66,310 个三角面。完整重建会覆盖 .blend 和网格包，仅在确认要采用生成脚本时执行最后两条命令。
 
 ```powershell
@@ -88,7 +88,11 @@ $env:OPENBLAS_NUM_THREADS='1'
 
 ## 机队维护
 
-[支持的注册号](FLEET.md)由数据文件生成。新增机号时先在 `assets/fleet.json` 写明具体型号、系列、涂装键和可核对的来源。机身配置在 `assets/types.json`，涂装及航司名称在 `assets/airlines.json`。同一系列可在机号条目覆盖翼梢形式和翼展。需要新外形时同步调整 `src/transport.py` 和 `src/liveries.py`，更新代表机型的测试。
+[支持的注册号](FLEET.md)由数据文件生成。新增机号时先在 `assets/fleet.json` 写明具体型号、系列、涂装键和可核对的来源。机身配置在 `assets/types.json`，涂装及航司名称在 `assets/airlines.json`。同一系列有不同发动机或翼尖时，在 `assets/variants.json` 定义物理构型，在机号条目中引用 `variant`。不要在涂装或机号条目覆盖任何几何尺寸。
+
+- `src/design.py` 读取与航空公司无关的机型和构型。`assets/structure.json` 保存以机鼻为原点向后的截面、玻璃角点、客舱、轮组和发动机站位。负站位从尾端计。机库和游戏通过 `Airframe` 装配同一套关节。
+- `src/fleet.py` 解析真实注册号和本地试涂键 `原机号@涂装键`。只有 `Airframe.paint` 切换材质和显示信息。换涂装不会改变翼梢构型、轮组、玻璃、舵面、轮舱和操纵姿态。同一构型下有多条记录时取清单中的第一条。小窗布局在 `src/cabin.py` 或 `src/loft.py` 内按机型定义。
+- F5 在独立机库保存选择并启动 `src.game --depart`。从游戏里打开的机库用退出码 42 通知原进程进入或恢复飞行。Enter 仅保存。背景预览可以使用自定义试涂，清单和统计仅包括注册号。
 
 ```powershell
 # 已激活游戏虚拟环境。扫描只写文件名、摘要和 Markdown，原片留在本地。
@@ -97,6 +101,8 @@ python -m tools.catalog --scan D:\photos\planes
 python -m tools.catalog
 # 单独渲染一架或省略机号批量渲染全部飞机
 python -m tools.fleet_preview B-659K
+# 重新生成原创截面图和局部图，保留手写设计索引
+python -m tools.studies
 python -m tools.catalog --check
 # 按注册号导出中立姿态和层级
 python -m tools.export B-659K

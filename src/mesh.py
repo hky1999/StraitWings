@@ -64,7 +64,7 @@ class Mesh:
         if len(points) == 4:
             self.tris.addVertices(i, i + 2, i + 3)
 
-    def grid(self, rows, col, uvs=None, loop=False):
+    def grid(self, rows, col, uvs=None, loop=False, normal_at=None):
         base = self.count
         w = len(rows[0])
         h = len(rows)
@@ -74,7 +74,7 @@ class Mesh:
                 right = (j + 1) % (w - 1) if loop else min(w - 1, j + 1)
                 across = Vec3(*row[right]) - Vec3(*row[left])
                 along = Vec3(*rows[min(i + 1, h - 1)][j]) - Vec3(*rows[max(0, i - 1)][j])
-                normal = across.cross(along).normalized()
+                normal = normal_at(p) if normal_at else across.cross(along).normalized()
                 self.vertex(p, normal, col, uvs[i][j] if uvs else (j / (w - 1), i / (h - 1)))
                 if i and j:
                     a = base + (i - 1) * w + j - 1

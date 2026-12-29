@@ -3,7 +3,7 @@
 from panda3d.core import CardMaker, TransparencyAttrib
 from PIL import Image, ImageDraw
 
-from .fleet import FLEET
+from .fleet import resolve
 from .flight import FLAPS, FT, KT
 from .mesh import font, texture
 
@@ -46,7 +46,8 @@ class Strip:
 
 
 def menu_image(h, device, reg):
-    spec = FLEET[reg]
+    spec = resolve(reg)
+    reg = spec["registration"]
     im = Image.new("RGBA", (2880, h))
     d = ImageDraw.Draw(im)
     for y in range(h):
@@ -69,13 +70,13 @@ def menu_image(h, device, reg):
     mono(d, (2772, 253), f"FLIGHT PREVIEW    {device} ", 29, ICE, "rm")
     y = h - 214
     d.rounded_rectangle((108, y - 65, 571, y + 65), 13, ICE)
-    label(d, (167, y), "起飞训练", 46, "#092a3b")
+    label(d, (167, y), "开始飞行", 46, "#092a3b")
     mono(d, (519, y), "ENTER", 34, "#092a3b", "rm")
     d.rounded_rectangle((610, y - 65, 1058, y + 65), 13, (9, 27, 45, 152), MUTED, 2)
     label(d, (662, y), "五边进近", 46)
     mono(d, (996, y), "T", 36, ICE, "rm")
     d.rounded_rectangle((1097, y - 65, 1545, y + 65), 13, (9, 27, 45, 175), MUTED, 2)
-    label(d, (1149, y), "航模查看", 46)
+    label(d, (1149, y), "选机换装", 46)
     mono(d, (1483, y), "L", 36, ICE, "rm")
     label(d, (2770, y), "I   AI 起飞    ·    拖动环视    ·    滚轮缩放", 34, WHITE, "rm")
     label(d, (109, h - 71), "H   操作说明       F11   窗口切换       ESC   退出", 29, MUTED)
@@ -157,14 +158,14 @@ class HUD:
         h = self.height = min(round(h / scale), 4800)
         self.root.setScale(scale)
         self.root.setX((w - 2880 * scale) / 2)
-        key = (g.menu, g.pause, g.help_open, g.coach.status, w, h, g.view, g.jet.reg)
+        key = (g.menu, g.pause, g.help_open, g.coach.status, w, h, g.view, g.jet.key)
         if self.cache != key or force:
             self.cache = key
             self.last = -1
             for el in [self.menu, self.top, self.bottom, self.note, self.help]:
                 el.node.hide()
             if g.menu:
-                self.menu.draw(menu_image(h, g.coach.status, g.jet.reg), 0, 0)
+                self.menu.draw(menu_image(h, g.coach.status, g.jet.key), 0, 0)
             if g.pause or g.help_open:
                 self.help.draw(help_image(g.pause, g.jet.reg), 815, (h - 1052) // 2)
                 self.help.node.setBin("fixed", 90)

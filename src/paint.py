@@ -6,19 +6,17 @@ from math import acos, cos, pi
 
 from PIL import Image, ImageDraw
 
-from .fleet import DEFAULT, FLEET
+from .cabin import cabin_marks
+from .design import BODY as BODY
+from .design import HALF
+from .fleet import DEFAULT, resolve
 from .mesh import ROOT, font, texture
 
-SPEC = json.loads((ROOT / "assets/B-5487.json").read_text(encoding="utf-8-sig"))
 PAINT = {
     k: tuple(v) for k, v in json.loads((ROOT / "assets/B-5487.colors.json").read_text()).items()
 }
-BODY = (247, 249, 252)
 INK = (26, 43, 72)
 BLUE = PAINT["tail"]
-HALF = SPEC["length"] / 2
-SPAN = SPEC["span"] / 2
-HEIGHT = SPEC["height"]
 
 
 def egret(d, x, y, width, height, color, side):
@@ -55,7 +53,7 @@ CZ = {k: tuple(v) for k, v in json.loads((ROOT / "assets/B-5699.colors.json").re
 
 
 def southern_edges(distance):
-    from .airframe import PROFILE
+    from .ng import PROFILE
 
     d = max(0, distance)
     if d >= 9:
@@ -138,12 +136,12 @@ def kapok(d, x, y, w, h):
 
 @lru_cache(8)
 def door_texture(reg=DEFAULT):
-    cz = FLEET[reg]["paint"] == "southern"
-    white = FLEET[reg]["paint"] != "xiamen"
+    cz = resolve(reg)["paint"] == "southern"
+    white = resolve(reg)["paint"] != "xiamen"
     im = Image.new("RGB", (256, 64), BODY if white else BLUE)
     ImageDraw.Draw(im).text(
         (128, 32),
-        reg[-3:] if cz else reg.split("-")[-1],
+        resolve(reg)["registration"][-3:] if cz else resolve(reg)["registration"].split("-")[-1],
         INK if white else BODY,
         font=font(44),
         anchor="mm",
@@ -153,8 +151,8 @@ def door_texture(reg=DEFAULT):
 
 @lru_cache(8)
 def winglet_texture(reg=DEFAULT):
-    cz = FLEET[reg]["paint"] == "southern"
-    if FLEET[reg]["paint"] not in ("xiamen", "southern"):
+    cz = resolve(reg)["paint"] == "southern"
+    if resolve(reg)["paint"] not in ("xiamen", "southern"):
         from .liveries import tip
 
         return tip(reg)
@@ -166,8 +164,8 @@ def winglet_texture(reg=DEFAULT):
 
 @lru_cache(8)
 def body_texture(side, reg=DEFAULT):
-    cz = FLEET[reg]["paint"] == "southern"
-    if FLEET[reg]["series"] != "737-800" or FLEET[reg]["paint"] not in ("southern", "xiamen"):
+    cz = resolve(reg)["paint"] == "southern"
+    if resolve(reg)["series"] != "737-800" or resolve(reg)["paint"] not in ("southern", "xiamen"):
         from .liveries import fuselage
 
         return fuselage(side, reg)
@@ -212,29 +210,13 @@ def body_texture(side, reg=DEFAULT):
         d.line((i, line + stripe, i, line + stripe + 6), BODY)
         if y < -12.1:
             d.line((i, line - 1, i, int(line + 50 * (-y - 12.1))), BODY)
-    for i in range(-24, 24):
-        y = 0.513 * i + 0.46
-        if -0.95 < y < 1.21 or (side == -1 and 7.8 < y < 8.3):
-            continue
-        rect(y, 0.32, 29, 45, (188, 196, 201), (211, 214, 217), 11)
-        rect(y, 0.32, 24, 39, INK, (64, 77, 95), 9)
-        rect(y, 0.38, 19, 20, (57, 79, 103), r=6)
-    for y in (-0.61, 0.41):
-        rect(y, 0.16, 70, 125, None, (164, 176, 188), 13)
-        rect(y, 0.32, 27, 41, INK, (135, 142, 161), 9)
-        rect(y, 0.64, 22, 5, (175, 78, 65))
-    for y in (-12.36, 14.75):
-        rect(y, 0.12, 83, 209, None if cz else BODY, (171, 177, 187), 17, 3)
-        rect(y, 0.45, 17, 17, INK, r=8)
-        rect(y, 0.24, 43, 6, (90, 103, 119), r=2)
-        rect(y, 0.30, 16, 4, (180, 48, 49))
-        rect(y, -0.87, 75, 6, (52, 60, 77))
-        for h in (-0.36, 0.48, 0.91):
-            rect(y - 0.38, h, 7, 12, (185, 187, 192))
-    if side > 0:
-        for y in (-8.6, 9.5):
-            rect(y, -1.18, 156, 119, None, (116, 154, 195), 11)
-    d.text(xy(-10.18, 1.02), reg, INK, font=font(42, "ariali.ttf"), anchor="mm")
+    d.text(
+        xy(-10.18, 1.02),
+        resolve(reg)["registration"],
+        INK,
+        font=font(42, "ariali.ttf"),
+        anchor="mm",
+    )
     if cz:
         d.text(xy(-8.85, -0.46), "BOEING 737-800", BODY, font=font(19, "arialbi.ttf"), anchor="mm")
         d.text(
@@ -271,13 +253,14 @@ def body_texture(side, reg=DEFAULT):
         )
         d.text(
             xy(9.35 if side > 0 else 3.85, 1.12),
-            "空 航 门 厦" if side > 0 else SPEC["operator"],
+            "空 航 门 厦" if side > 0 else resolve(reg)["operator"],
             (19, 49, 120),
             font=font(59, "msyh.ttc"),
             anchor="mm",
         )
     for y in (13.1, -12.9, 1.5):
         rect(y, -0.19, 9, 12, (76, 92, 116), r=3)
+    cabin_marks(im, "737-800", 2 * HALF, False, side)
     tex = texture(im)
     tex.setWrapV(tex.WMClamp)
     tex.setWrapU(tex.WMClamp)
@@ -286,11 +269,11 @@ def body_texture(side, reg=DEFAULT):
 
 @lru_cache(8)
 def tail_texture(side, reg=DEFAULT):
-    if FLEET[reg]["paint"] not in ("xiamen", "southern"):
+    if resolve(reg)["paint"] not in ("xiamen", "southern"):
         from .liveries import tail
 
         return tail(side, reg)
-    if FLEET[reg]["paint"] == "southern":
+    if resolve(reg)["paint"] == "southern":
         im = Image.new("RGB", (1024, 1024), CZ["tail"])
         kapok(ImageDraw.Draw(im), 511, 576, 298, 371)
         return texture(im)
@@ -298,3 +281,23 @@ def tail_texture(side, reg=DEFAULT):
     d = ImageDraw.Draw(im)
     egret(d, 511, 530, 381, 191, BODY, side)
     return texture(im)
+
+
+def apply_finish(root, key):
+    """Bind only the replaceable slots. Airframe parts and joint state stay untouched."""
+    from .liveries import cowling_texture
+
+    info = resolve(key)
+    shader = 10.0 if info["paint"] == "southern" and info["series"] == "737-800" else 0.0
+    for slot, fn in (
+        ("pressure hull", body_texture),
+        ("vertical fin", tail_texture),
+        ("winglet", winglet_texture),
+        ("cowling", cowling_texture),
+        ("nose doors", door_texture),
+    ):
+        for node in root.findAllMatches("**/" + slot):
+            if slot == "pressure hull":
+                node.setShaderInput("kind", shader)
+            side = node.getTag("side")
+            node.setTexture(fn(int(side), key) if side else fn(key), 1)

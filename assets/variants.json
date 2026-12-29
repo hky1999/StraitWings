@@ -1,0 +1,13 @@
+{
+  "A320neo-PW": {
+    "series": "A320neo",
+    "engine": "PW1127G-JM",
+    "fan": 2.057,
+    "blades": 20,
+    "diameter": 2.71,
+    "axis": 1.87,
+    "inlet": 12.16
+  },
+  "A320-shark": {"series": "A320", "tip": "shark", "span": 35.8},
+  "A321-shark": {"series": "A321", "tip": "shark", "span": 35.8}
+}

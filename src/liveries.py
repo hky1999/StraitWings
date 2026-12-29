@@ -4,7 +4,8 @@ from math import cos, sin
 
 from PIL import Image, ImageDraw
 
-from .fleet import FLEET
+from .cabin import cabin_marks
+from .fleet import resolve
 from .mesh import font, texture
 from .paint import BLUE, BODY, CZ, INK, egret, kapok
 
@@ -45,22 +46,61 @@ def emblem(d, paint, x, y, w, h, s):
         d.line(out, c, max(1, int(pen * w)))
 
     if paint == "china":
-        for i in range(3):
-            a = 0.15 + 0.16 * i
-            curve(
-                [
-                    (0, a),
-                    (0.79, a - 0.19),
-                    (0.12, 1.07),
-                    (0.45 + i * 0.11, 0.87),
-                    (0.22 + i * 0.11, 0.38),
-                    (0.68, 0.48 - i * 0.14),
-                    (0.96, 0.55 - i * 0.14),
-                ],
-                RED,
-                0.066,
-            )
-        d.line([pt(0.94, 0.25), pt(0.99, 0.17)], RED, int(0.045 * w) + 1)
+        # Closed cubic outlines, measured from the beak toward the trailing edge.
+        def feather(start, *segments):
+            a = start
+            path = [(1 - a[0], a[1])]
+            for bx, by, cx, cy, x1, y1 in segments:
+                for j in range(1, 26):
+                    t = j / 25
+                    q = 1 - t
+                    path.append(
+                        (
+                            1 - (q**3 * a[0] + 3 * q * q * t * bx + 3 * q * t * t * cx + t**3 * x1),
+                            q**3 * a[1] + 3 * q * q * t * by + 3 * q * t * t * cy + t**3 * y1,
+                        )
+                    )
+                a = x1, y1
+            poly(path, "#e62121")
+
+        feather(
+            (0.008, 0.366),
+            (0.17, 0.315, 0.175, 0.407, 0.175, 0.451),
+            (0.175, 0.52, 0.17, 0.60, 0.175, 0.665),
+            (0.179, 0.753, 0.281, 0.75, 0.281, 0.658),
+            (0.28, 0.59, 0.28, 0.51, 0.283, 0.459),
+            (0.31, 0.035, 0.787, 0.17, 0.995, 0.012),
+            (0.883, 0.259, 0.651, 0.173, 0.495, 0.31),
+            (0.365, 0.411, 0.396, 0.543, 0.39, 0.671),
+            (0.39, 0.89, 0.068, 0.89, 0.068, 0.676),
+            (0.068, 0.61, 0.068, 0.497, 0.068, 0.423),
+            (0.067, 0.389, 0.052, 0.362, 0.008, 0.366),
+        )
+        feather(
+            (0.089, 0.79),
+            (0.191, 0.958, 0.425, 0.882, 0.425, 0.668),
+            (0.425, 0.552, 0.396, 0.404, 0.534, 0.327),
+            (0.653, 0.247, 0.819, 0.29, 0.94, 0.159),
+            (0.88, 0.386, 0.695, 0.313, 0.593, 0.416),
+            (0.52, 0.483, 0.538, 0.576, 0.534, 0.665),
+            (0.528, 0.941, 0.237, 1.02, 0.089, 0.79),
+        )
+        feather(
+            (0.227, 0.939),
+            (0.341, 1.002, 0.565, 0.905, 0.565, 0.691),
+            (0.564, 0.535, 0.583, 0.448, 0.707, 0.438),
+            (0.838, 0.424, 0.911, 0.58, 0.814, 0.641),
+            (0.742, 0.687, 0.675, 0.617, 0.718, 0.568),
+            (0.764, 0.554, 0.723, 0.501, 0.682, 0.544),
+            (0.644, 0.581, 0.709, 0.759, 0.585, 0.882),
+            (0.48, 0.999, 0.304, 1.006, 0.227, 0.939),
+        )
+        feather(
+            (0.087, 0.347),
+            (0.161, 0.267, 0.236, 0.347, 0.283, 0.245),
+            (0.268, 0.349, 0.212, 0.339, 0.176, 0.335),
+            (0.152, 0.335, 0.129, 0.333, 0.087, 0.347),
+        )
     elif paint in ("hainan", "suparna"):
         oval(0.522, 0.54, 0.158, GOLD)
         oval(0.535, 0.535, 0.096, RED)
@@ -171,14 +211,25 @@ def emblem(d, paint, x, y, w, h, s):
 
 
 def tail(side, reg):
-    a = FLEET[reg]
+    a = resolve(reg)
     p = a["paint"]
     bg = (
         BODY if p in ("china", "eastern", "ruili", "malaysia", "emirates", "british") else a["base"]
     )
     im = Image.new("RGB", (1024, 1024), bg)
     d = ImageDraw.Draw(im)
-    if p in ("emirates", "british"):
+    if p == "china":
+        ng = a["series"] in ("737-800", "737 MAX 8")
+        emblem(
+            d,
+            p,
+            512 - 48 * side if ng else 512 - 36 * side,
+            572 if ng else 591,
+            342 if ng else 332,
+            512 if ng else 545,
+            side,
+        )
+    elif p in ("emirates", "british"):
         for i, c in enumerate(
             (["#007944", BODY, "#111a21", RED] if p == "emirates" else [RED, BODY, NAVY, BODY, RED])
         ):
@@ -190,9 +241,9 @@ def tail(side, reg):
         emblem(
             d,
             p,
-            512 - 53 * side if a["series"] != "737-800" else 502,
+            512 - 53 * side if a["series"] not in ("737-800", "737 MAX 8") else 502,
             520,
-            375 if a["series"] != "737-800" else 435,
+            375 if a["series"] not in ("737-800", "737 MAX 8") else 435,
             421,
             side,
         )
@@ -203,23 +254,23 @@ def tail(side, reg):
 
 
 def tip(reg):
-    a = FLEET[reg]
+    a = resolve(reg)
     p = a["paint"]
     bg = BODY if p in ("china", "eastern", "ruili", "malaysia", "emirates", "xiamen") else a["base"]
     im = Image.new("RGB", (256, 512), bg)
     if p != "xiamen":
-        emblem(ImageDraw.Draw(im), p, 126, 245, 152, 148, 1)
+        emblem(ImageDraw.Draw(im), p, 126, 245, 152, 148, -1)
     return texture(im)
 
 
 def cowling_texture(reg):
-    a = FLEET[reg]
+    a = resolve(reg)
     color = a["base"] if a["paint"] in ("airasia", "british", "ruili", "fuzhou") else BODY
     return texture(Image.new("RGB", (4, 4), color))
 
 
 def fuselage(s, reg):
-    a = FLEET[reg]
+    a = resolve(reg)
     p = a["paint"]
     series = a["series"]
     length = a["length"]
@@ -267,9 +318,12 @@ def fuselage(s, reg):
                 if q < 0.77:
                     line(x, y + 61, 80 * q + 40, BODY)
         elif p == "china":
-            line(x, 430, 9, NAVY)
-            line(x, 450, 24, "#164272")
-            line(x, 475, 308, (215, 220, 223))
+            top = 331 if jumbo else 380 if series == "C919" else 368
+            gap = 19 if jumbo else 34
+            depth = 32 if jumbo else 37
+            line(x, top, 8, NAVY)
+            line(x, top + gap, depth, "#154580")
+            line(x, top + gap + depth, 400, (208, 216, 222))
         elif p == "southern":
             # Main deck of the A380 is below the widest cross section.
             y = (406 if double else 366) + 16 * cos(4 * t)
@@ -316,43 +370,11 @@ def fuselage(s, reg):
     if jumbo:
         rect(0.198, 135, 1166, 93, BODY)
 
-    # Window and door spacing by fuselage length, including the partial 747 upper deck.
-    def deck(start, end, y, h, doors):
-        width = h * 0.66
-        n = round((end - start) * length / 0.538)
-        for j in range(n + 1):
-            u = start + j * (end - start) / n
-            if min(abs(u - v) for v in doors) < 0.77 / length:
-                continue
-            rect(u, y, width, h, "#a4b1bc", r=h * 0.24)
-            rect(u, y, width * 0.81, h * 0.83, INK, r=h * 0.21)
-            rect(u, y - h * 0.1, width * 0.67, h * 0.45, "#456180", r=h * 0.17)
-        for t in doors:
-            w = 4096 * 0.87 / length
-            rect(t, y + 0.56 * h, w, h * 4.5, None, "#8996a4", h * 0.36, 3)
-            rect(t, y - 0.12 * h, 0.38 * h, 0.39 * h, INK, r=h * 0.16)
-            rect(t, y + 0.42 * h, 0.73 * w, 5, "#718190")
-            rect(t, y + 2.74 * h, w, 7, INK)
-
-    doors = [0.115, 0.475, 0.502, 0.812]
-    if wide:
-        doors = [0.101, 0.294, 0.583, 0.814]
-    if series in ("777-300ER", "747-8", "A380-800"):
-        doors = [0.099, 0.25, 0.456, 0.651, 0.827]
-    if series == "A321":
-        doors = [0.107, 0.317, 0.634, 0.83]
-    if series == "A321neo":
-        doors = [0.104, 0.436, 0.462, 0.652, 0.835]
-    if series in ("A319", "737-700"):
-        doors = [0.132, 0.495, 0.797]
-    deck(
-        doors[0], doors[-1], 409 if double else 340 if not jumbo else 362, 27 if wide else 44, doors
-    )
-    if double:
-        deck(0.154, 0.826, 238, 23, [0.168, 0.443, 0.761])
-    if jumbo:
-        deck(0.085, 0.33, 159, 22, [0.23])
     ty = 315 if double else 269 if wide else 235
+    if p == "china" and jumbo:
+        ty = 281
+    elif p == "china" and not wide:
+        ty = 266
     if p == "airasia":
         title(0.37, 290, "airasia.com", 225, BODY, limit=0.54)
     elif p == "emirates":
@@ -374,8 +396,11 @@ def fuselage(s, reg):
         en = a["title"]
         cn = a["operator"]
         if p == "china":
-            rect(0.152, ty - 3, 71, 39, RED)
-            rect(0.152 + 0.005 * s, ty - 9, 11, 11, GOLD)
+            flag = 0.157 if jumbo else 0.169
+            rect(flag, ty - 3, 91, 50, RED)
+            rect(flag + 0.006 * s, ty - 12, 13, 13, GOLD)
+            for dx, dy in [(0.003, -21), (0.0016, -15), (0.0016, -8), (0.003, -2)]:
+                rect(flag + s * dx, ty + dy, 4, 4, GOLD)
         if p == "xiamen":
             egret(d, *at(0.156, ty), 134, 55, BLUE, s)
         first = 0.256 if p in ("china", "xiamen") else 0.221
@@ -383,7 +408,12 @@ def fuselage(s, reg):
         if s == 1 and not jumbo:
             first, second = second, first
         if jumbo:
-            first, second = 0.23, 0.427
+            first, second = 0.261, 0.44
+        if series.startswith("787") and p == "xiamen":
+            divider = 18.98 / length
+            first, second = (divider + 0.070, 0.237) if s < 0 else (0.237, divider + 0.070)
+        if p == "china" and series in ("A320neo", "A320", "C919"):
+            first, second = (0.277, 0.475) if s < 0 else (0.475, 0.277)
         title(
             first,
             ty,
@@ -409,13 +439,14 @@ def fuselage(s, reg):
     title(
         0.713 if double else 0.753,
         315 if double else 256,
-        reg,
+        a["registration"],
         32 if wide else 43,
         BODY if p in ("airasia", "kunming", "shenzhen", "united", "hainan", "suparna") else INK,
         "arialbd.ttf",
         0.085,
     )
     title(0.86, 318, series.upper(), 17, INK, "ariali.ttf", 0.085)
+    cabin_marks(im, series, length, wide, s)
     tex = texture(im)
     tex.setWrapU(tex.WMClamp)
     tex.setWrapV(tex.WMClamp)

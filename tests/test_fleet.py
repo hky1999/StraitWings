@@ -88,7 +88,14 @@ class FleetTests(TestCase):
                 )
                 f.gear = 0
                 jet.update(f, 0)
-                self.assertTrue(all(p.isHidden() for p in jet.gear))
+                self.assertFalse(any(p.isHidden() for p in jet.gear))
+                for _, _, h in jet.landing.hatches:
+                    self.assertLess(h.node.getQuat().getAngle(), 0.01)
+                for axle, _ in jet.axles:
+                    low, high = axle.getTightBounds(jet.root)
+                    self.assertGreater(low.z, jet.spec["clearance"])
+                    self.assertLess(max(abs(low.x), abs(high.x)), jet.R)
+                self.assertAlmostEqual(jet.gear[0].getR(), -90, places=3)
                 f.gear = 1
                 jet.update(f, 0)
                 self.assertFalse(any(p.isHidden() for p in jet.gear))
