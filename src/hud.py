@@ -1,0 +1,180 @@
+"""Native-resolution overlay. Static menu artwork and independently updated HUD strips."""
+from PIL import Image,ImageDraw
+from panda3d.core import CardMaker, TransparencyAttrib
+from .mesh import font, texture
+from .flight import FLAPS,KT,FT
+
+WHITE='#f5faff'
+ICE='#99f5eb'
+ORANGE='#ffb46d'
+MUTED='#c0d4e0'
+DARK=(7,24,38,211)
+NAMES=['追尾','驾驶舱','右翼','左后方','环绕','机鼻']
+
+
+def label(d,pt,txt,size,color=WHITE,anchor='lm',face='msyhbd.ttc'):
+    d.text(pt,txt,font=font(size,face),anchor=anchor,fill=color)
+
+
+def mono(d,pt,txt,size,color=WHITE,anchor='lm'):
+    label(d,pt,txt,size,color,anchor,'consolab.ttf')
+
+
+class Strip:
+    def __init__(self,parent,name):
+        card=CardMaker(name)
+        card.setFrame(0,1,-1,0)
+        self.node=parent.attachNewNode(card.generate())
+        self.node.setTransparency(TransparencyAttrib.MAlpha)
+        self.node.setDepthWrite(False)
+        self.node.setDepthTest(False)
+        self.tex=None
+
+    def draw(self,pic,x,y):
+        self.node.show()
+        w,h=pic.size
+        self.node.setPos(x,0,-y)
+        self.node.setScale(w,1,h)
+        if self.tex is None or self.tex.getXSize()!=w or self.tex.getYSize()!=h:
+            self.tex=texture(pic,False)
+            self.node.setTexture(self.tex)
+        else:
+            self.tex.setRamImage(pic.tobytes('raw','BGRA',0,-1))
+
+
+def menu_image(h,device):
+    im=Image.new('RGBA',(2880,h))
+    d=ImageDraw.Draw(im)
+    for y in range(h):
+        strength=max(0,1-y/(h*.32),1-(h-y)/(h*.30))
+        d.line((0,y,2880,y),(4,19,35,int((235 if y>h/2 else 136)*strength**.72)))
+    d.polygon([(105,95),(213,95),(164,110),(105,110)],ICE)
+    d.polygon([(105,119),(158,119),(132,135),(105,135)],ICE)
+    mono(d,(238,116),"S T R A I T   W I N G S",34)
+    label(d,(99,249),"海峡之翼",112)
+    label(d,(110,364),"海岬湾国际机场     /     跑道 05     /     晴",36)
+    mono(d,(2772,113),"B-5487",62,WHITE,'rm')
+    mono(d,(2772,190),"BOEING 737-85C    /    XIAMENAIR",32,WHITE,'rm')
+    mono(d,(2772,253),f"FLIGHT PREVIEW    {device} ",29,ICE,'rm')
+    y=h-214
+    d.rounded_rectangle((108,y-65,571,y+65),13,ICE)
+    label(d,(167,y),"起飞训练",46,"#092a3b")
+    mono(d,(519,y),"ENTER",34,"#092a3b",'rm')
+    d.rounded_rectangle((610,y-65,1058,y+65),13,(9,27,45,152),MUTED,2)
+    label(d,(662,y),"五边进近",46)
+    mono(d,(996,y),"T",36,ICE,"rm")
+    label(d,(2770,y),"拖动鼠标环视   ·   滚轮缩放   ·   C 检视机鼻",34,WHITE,"rm")
+    label(d,(109,h-71),"H   操作说明       F11   窗口切换       ESC   退出",29,MUTED)
+    mono(d,(2770,h-71),"01    /    COASTAL TRAINING",28,MUTED,"rm")
+    return im
+
+
+def guide(f):
+    if f.end:
+        return f.end+"    ·    R  重试     M  主菜单"
+    if f.airborne and f.aoa>15:
+        return "迎角过大    ↑  推杆减小迎角"
+    if not f.approach:
+        if f.success:
+            return "起飞完成    自由飞行     ·     T  进近训练"
+        if f.airborne:
+            return "G  收起落架    ·    爬升至 500 FT" if f.gear_down else "保持爬升至 500 FT"
+        if f.v*KT < 145:
+            return "按住 W 加油门至 100%    ·    145 KT 抬轮"
+        return "↓  拉杆抬轮    ·    机头抬至 10° 后松开"
+    if not f.airborne:
+        return "S  收油门    ·    按住空格刹车至停止"
+    if f.z < 10:
+        return "轻点 ↓ 拉平    ·    S 收油门"
+    return "对正跑道 05    ·    保持 140 KT    ·    30 FT 拉平"
+
+
+def help_image(paused):
+    im=Image.new('RGBA',(1250,1052))
+    d=ImageDraw.Draw(im)
+    d.rounded_rectangle((0,0,1249,1051),26,(5,21,37,244),outline=(103,142,157),width=2)
+    label(d,(76,96),"飞行暂停" if paused else "飞行操作",55)
+    mono(d,(1172,96),"B-5487   /   05",31,ICE,"rm")
+    items=[("W / S","加油门 / 收油门"),("↓ / ↑","拉杆抬头 / 推杆低头"),
+           ("A / D    Q / E","左右滚转     左右方向舵"),("J / K","水平安定面配平     低头 / 抬头"),
+           ("F / V","放下一档襟翼 / 收上一档襟翼"),("G    B    SPACE","起落架     扰流板     机轮刹车"),
+           ("C    1 – 6","循环视角 / 直接选择     拖动环视"),
+           ("R    T    M","重新开始     进近     主菜单"),
+           ("P    F11    F12","暂停     窗口模式     截图"),
+           ("H    ESC","操作说明     返回 / 退出")]
+    for i,(key,desc) in enumerate(items):
+        y=206+80*i
+        d.line((77,y-40,1169,y-40),(65,91,107),2)
+        label(d,(79,y),key,32,ICE)
+        label(d,(525,y),desc,33)
+    return im
+
+
+class HUD:
+    def __init__(self,game):
+        self.root=game.pixel2d.attachNewNode("flight UI")
+        self.game=game
+        self.menu,self.top,self.bottom,self.note,self.help=[Strip(self.root,n) for n in
+                                                         ('menu','top','bottom','note','help')]
+        self.cache=None
+        self.last=-1
+
+    def update(self,force=False):
+        g=self.game
+        w,h=g.win.getXSize(),g.win.getYSize()
+        if not w or not h:
+            return
+        self.root.setScale(w/2880)
+        h=round(h*2880/w)
+        key=(g.menu,g.pause,g.help_open,g.coach.status,w,h,g.view)
+        if self.cache!=key or force:
+            self.cache=key
+            self.last=-1
+            for el in [self.menu,self.top,self.bottom,self.note,self.help]:
+                el.node.hide()
+            if g.menu:
+                self.menu.draw(menu_image(h,g.coach.status),0,0)
+            if g.pause or g.help_open:
+                self.help.draw(help_image(g.pause),815,(h-1052)//2)
+                self.help.node.setBin('fixed',90)
+        if g.menu or g.t-self.last<1/15:
+            return
+        self.last=g.t
+        f=g.f
+        im=Image.new("RGBA",(2760,85))
+        d=ImageDraw.Draw(im)
+        d.rounded_rectangle((0,0,611,84),10,DARK)
+        mono(d,(32,42),"B-5487   /   RWY 05",32)
+        label(d,(564,42),NAMES[g.view],30,ICE,"rm")
+        d.rounded_rectangle((1144,0,1616,84),10,DARK)
+        mono(d,(1380,42),f"HDG {f.heading:03.0f}   {f.pitch:+.1f}°",36,WHITE,"mm")
+        d.rounded_rectangle((1895,0,2759,84),10,DARK)
+        advice=g.coach.advice(f)
+        if advice:
+            dz,stick,power=advice
+            msg=f"{g.coach.status}    4s {dz*FT:+.0f} FT    杆 {stick:+.2f}    油门 {power:.0%}"
+        else:
+            msg=f"航迹预测    /    {g.coach.status}       ·       H  操作说明"
+        label(d,(2327,42),msg,29,ICE,"mm")
+        self.top.draw(im,60,44)
+        im=Image.new("RGBA",(2760,148))
+        d=ImageDraw.Draw(im)
+        d.rounded_rectangle((0,0,2759,147),14,DARK)
+        gear='DN' if f.gear>.995 else 'UP' if f.gear<.005 else '...'
+        items=[("空速   KT",f"{f.v*KT:03.0f}"),("高度   FT",f"{f.z*FT:04.0f}"),
+               ("升降率   FPM",f"{f.w*197:+.0f}"),("油门",f"{f.lever:.0%}"),
+               ("襟翼    实际 / 档位",f"{f.flaps:.1f} / {FLAPS[f.flap_index]}"),
+               ("起落架",gear),("扰流板",f"{f.spoilers:.0%}"),("平尾配平",f"{f.trim:+.1f}°")]
+        for i,(title,value) in enumerate(items):
+            x=43+i*344
+            if i:
+                d.line((x-36,32,x-36,116),(76,99,117),2)
+            label(d,(x,39),title,25,MUTED)
+            mono(d,(x,97),value,51,ICE if i<2 else WHITE)
+        if g.view!=1:
+            self.bottom.draw(im,60,h-191)
+        im=Image.new("RGBA",(1330,80))
+        d=ImageDraw.Draw(im)
+        d.rounded_rectangle((0,0,1329,79),18,DARK)
+        label(d,(665,39),guide(f),32,ORANGE if f.end and not f.success else WHITE,"mm")
+        self.note.draw(im,775,155 if g.view in (1,5) else h-298)
