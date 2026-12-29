@@ -2,9 +2,62 @@
 
 from math import cos, pi, sin, sqrt
 
+from .design import engine_stations
 from .joints import ALLOY, METAL, Hinge
+from .loft import sectional
 from .mesh import WHITE, Mesh
 from .power import nacelle
+
+# Semi-span fraction, leading and trailing stations aft of the nose, and
+# section height (m). Straight hinges run between the main stations. The
+# swept caps use additional stations and smooth chords clear of the aileron.
+# Intermediate ribs are estimates from the outline in Boeing ACAP section 2.2.
+JUMBO = (
+    (0.0, 21.18, 37.34, 3.61),
+    (0.315, 31.16, 40.08, 4.29),
+    (0.400, 33.85, 41.42, 4.58),
+    (0.696, 43.23, 47.13, 5.63),
+    (0.835, 47.63, 49.94, 6.22),
+    (0.894, 49.58, 51.27, 6.48),
+    (0.939, 51.53, 52.66, 6.70),
+    (0.987, 54.21, 54.64, 6.97),
+    (1.0, 55.01, 55.19, 7.08),
+)
+DREAMLINER = (
+    (0.0, 13.78, 32.45, 3.17),
+    (0.296, 20.79, 31.37, 3.86),
+    (0.381, 22.81, 31.54, 4.05),
+    (0.704, 30.47, 34.94, 4.96),
+    (0.856, 34.07, 36.63, 5.56),
+    (0.920, 35.74, 37.57, 5.91),
+    (0.966, 37.42, 38.75, 6.27),
+    (0.991, 39.22, 39.83, 6.56),
+    (1.0, 40.19, 40.36, 6.71),
+)
+
+
+def wing_profile(rig, base):
+    """Share the same rib line between each slat, wing box, track and flap."""
+    if rig.jumbo or rig.dream:
+        stations = JUMBO if rig.jumbo else DREAMLINER
+        offset = 3.0 if rig.model == "787-9" else 0.0
+        ends = []
+        for t, lead, trail, height in stations:
+            ends.append((t, rig.L * 0.5 - offset - lead, height, trail - lead))
+        tip = sectional(ends)
+        ribs = ends[:5]
+    else:
+        ribs = [(t, *base(t)) for t in (0.0, *(row[0] for row in controls(rig)))]
+        tip = base
+
+    def profile(t):
+        for a, b in zip(ribs, ribs[1:], strict=False):
+            if t <= b[0]:
+                k = (t - a[0]) / (b[0] - a[0])
+                return tuple(a[i] + k * (b[i] - a[i]) for i in (1, 2, 3))
+        return tip(t)
+
+    return profile
 
 
 def controls(rig):
@@ -43,46 +96,111 @@ def controls(rig):
 
 
 def fairing(rig, hinge, p, s, chord):
-    """The front fairing is fixed. The aft canoe rides on the carriage."""
+    """Short, rounded flap-track canoes. Bearings stay inside the overlapping shells."""
     x, y, z = p
-    width = min(0.231 if rig.wide else 0.159, 0.052 * chord)
-    z -= width * 0.85
-    for parent, shape in [
-        (rig.root, [(0.27, 0.02, 1.0), (0.18, 0.76, 0.36), (0.09, 1, 0), (0, 0.99, 0)]),
-        (
-            hinge.content,
-            [
-                (0.103, 0.13, 0.46),
-                (0.048, 0.685, 0.18),
-                (0.002, 0.93, 0),
-                (-0.14, 1, 0),
-                (-0.265, 0.73, 0.1),
-                (-0.396, 0.061, 0.28),
-            ],
-        ),
-    ]:
+    width = min(0.315 if rig.wide else 0.166, 0.063 * chord)
+    reach = min(chord * 0.317, 3.32 if rig.wide else 1.91)
+    z -= 0.71 * width
+    # Longitudinal positions are relative to the carriage, not the wing root.
+    fixed = [
+        (0.85, 0.04, 1.35),
+        (0.59, 0.59, 0.73),
+        (0.3, 0.93, 0.23),
+        (0.12, 1.0, 0.05),
+        (0.0, 0.99, 0.0),
+    ]
+    aft = [
+        (0.095, 0.32, 0.41),
+        (0.027, 0.92, 0.07),
+        (0, 0.98, 0),
+        (-0.29, 1.0, 0),
+        (-0.62, 0.86, 0.05),
+        (-0.88, 0.53, 0.21),
+        (-1.0, 0.17, 0.35),
+        (-1.022, 0.03, 0.372),
+    ]
+    for parent, shape in ((rig.root, fixed), (hinge.content, aft)):
         mesh = Mesh()
         rings = [
             [
                 (
                     x + s * width * rad * cos(i * pi / 10),
-                    y + dist * chord,
-                    z + width * (rad * sin(i * pi / 10) + lift),
+                    y + dist * reach,
+                    z + width * (0.84 * rad * sin(i * pi / 10) + lift),
                 )
                 for i in range(21)
             ]
             for dist, rad, lift in shape
         ]
         mesh.grid(rings, ALLOY, loop=True)
+        for ring in (rings[0], rings[-1]):
+            for j in range(1, 19):
+                mesh.face([ring[0], ring[j], ring[j + 1]], METAL)
         if parent == rig.root:
-            mesh.tube(
-                (x, y + 0.055 * chord, z),
-                (x, y - 0.008 * chord, z - width * 0.17),
-                width * 0.26,
-                METAL,
-                10,
-            )
+            # Two rails run under the wing. The flap carriage slides over them.
+            for side in (-1, 1):
+                xx = x + side * width * 0.36
+                travel = min(0.76 if rig.wide else 0.42, reach * 0.48)
+                mesh.tube(
+                    (xx, y + 0.07, z), (xx, y - travel, z - 0.53 * travel), width * 0.12, METAL, 8
+                )
+        else:
+            for j in range(20):
+                mesh.tube(rings[2][j], rings[2][j + 1], 0.009, METAL, 6, caps=False)
         mesh.finish(parent, "flap track fairing")
+
+
+def details(rig, at, a, b, panels):
+    """Service panels, walkway lines and spoiler bay breaks follow the wing camber."""
+    mesh = rig.details
+    edge = (99, 113, 123)
+    join = (163, 174, 181)
+
+    def top(t, u):
+        x, y, z = at(t, u, 1)
+        return x, y, z + 0.006
+
+    for u in (0.145, 0.512, 0.72):
+        mesh.grid([[top(t, u + du) for du in (-0.0017, 0.0017)] for t in (a, b)], edge)
+    for i in range(1, panels + 1):
+        t = a + (b - a) * i / panels
+        mesh.grid(
+            [
+                [top(t + dt, 0.146 + j * 0.365 / 12) for j in range(13)]
+                for dt in (-0.00026, 0.00026)
+            ],
+            join,
+        )
+        if a < 0.45:
+            center = t - (b - a) * 0.5 / panels
+            cover = []
+            for rad in (0.85, 1):
+                cover.append(
+                    [
+                        top(
+                            center + rad * 0.006 * cos(j * pi / 10),
+                            0.421 + rad * 0.018 * sin(j * pi / 10),
+                        )
+                        for j in range(21)
+                    ]
+                )
+            mesh.grid(cover, METAL, loop=True)
+
+
+def rolled_edge(parent, at, a, b, u, scale):
+    rows = []
+    for t in (a, b):
+        x, y, z = at(t, u)
+        radius = at(t, u, 1)[2] - z
+        rows.append(
+            [
+                (x, y + scale * radius * sin(i * pi / 12), z + radius * cos(i * pi / 12))
+                for i in range(13)
+            ]
+        )
+    nose = Mesh()
+    nose.grid(rows, METAL)
+    nose.finish(parent, "flap nose")
 
 
 def spoiler(rig, s, at, a, b, i, n):
@@ -96,7 +214,8 @@ def spoiler(rig, s, at, a, b, i, n):
     hinge = Hinge(rig.root, "spoiler", point(0, 0.528), point(1, 0.528))
     rig.joints.append(("spoiler", s, hinge))
     m = Mesh()
-    m.grid([[point(j, 0.528 + 0.189 * q / 6) for q in range(7)] for j in (0, 1)], (176, 188, 199))
+    skin = (223, 231, 237) if rig.dream else (191, 201, 210)
+    m.grid([[point(j, 0.528 + 0.189 * q / 6) for q in range(7)] for j in (0, 1)], skin)
     for j in (0, 1):
         m.tube(point(j, 0.53), point(j, 0.717), 0.009, METAL, 6)
     m.tube(point(0, 0.716), point(1, 0.716), 0.011, METAL, 6)
@@ -107,9 +226,7 @@ def planform(rig, s, span, end, slab, at, profile):
     a = rig.R * 1.085 / span
     slab(0.039, a, 0, 1, "wing root")
     gap = 0.014 / span
-    engine_x = (rig.structure or {}).get("engines", [0.328 * span])
-    if "station" in rig.spec:
-        engine_x = [rig.spec["station"]]
+    engine_x = engine_stations(rig.spec)
     for x in engine_x:
         front, high, _ = profile(x / span)
         nacelle(rig, s * x, front, high)
@@ -150,34 +267,39 @@ def planform(rig, s, span, end, slab, at, profile):
                         leaf.finish(hinge.content, "leading edge leaf")
                 else:
                     slab(t1, t2 - gap, 0, 0.125, "pylon bridge" if static else "slat", not static)
+        if rig.jumbo or rig.dream:
+            details(rig, at, a, b, max(panels, 1))
         for i in range(panels):
             spoiler(rig, s, at, a, b, i, panels)
         split = name == "double flap"
         hinge = slab(a + gap, b - gap, 0.725, 0.89 if split else 1, name, True)
         if split:
-            slab(a + gap, b - gap, 0.893, 1, "aft flap", True, hinge.content)
+            aft = slab(a + gap, b - gap, 0.893, 1, "aft flap", True, hinge.content)
+            if rig.jumbo:
+                rolled_edge(aft.content, at, a + gap, b - gap, 0.893, 0.83)
+                links = Mesh()
+                for fraction in (0.12, 0.51, 0.89):
+                    t = a + (b - a) * fraction
+                    x, y, z = at(t, 0.888, -1)
+                    links.tube((x, y + 0.13, z), (x, y - 0.39, z - 0.12), 0.046, METAL, 10)
+                    links.tube((x - 0.084, y - 0.04, z), (x + 0.084, y - 0.04, z), 0.072, ALLOY, 10)
+                links.finish(hinge.content, "aft flap tracks")
         if panels:
             # A rolled flap nose sits beneath the wing cover in the clean
             # position. During deployment the curved nose defines the slot.
-            nose = Mesh()
-            rows = []
-            for t in (a + gap, b - gap):
-                x, y, z = at(t, 0.725)
-                tmax = at(t, 0.725, 1)[2] - z
-                rows.append(
-                    [
-                        (x, y + 1.67 * tmax * sin(i * pi / 12), z + tmax * cos(i * pi / 12))
-                        for i in range(13)
-                    ]
-                )
-            nose.grid(rows, METAL)
-            nose.finish(hinge.content, "flap nose")
-            for station in (0.34, 0.82) if b < 0.5 else (0.15, 0.54, 0.91):
+            rolled_edge(hinge.content, at, a + gap, b - gap, 0.725, 1.67)
+            tracks = (0.34, 0.82) if b < 0.5 else (0.15, 0.54, 0.91)
+            if b < 0.5 and (rig.jumbo or rig.dream):
+                tracks = (0.53, 0.90)
+            for station in tracks:
                 t = a + (b - a) * station
                 fairing(rig, hinge, at(t, 0.762, -1), s, profile(t)[2])
         a = b
-    for j in range(9):
-        slab(a + (end - a) * j / 9, a + (end - a) * (j + 1) / 9, 0, 1, "tip cap")
+    steps = 18 if rig.jumbo or rig.dream else 9
+    for j in range(steps):
+        t1 = a + (end - a) * j / steps
+        t2 = a + (end - a) * (j + 1) / steps
+        slab(t1, t2, 0, 1, "tip cap")
     y, h, c = profile(end)
     if end < 1:
         winglet(rig, s, end * span, y, h, c)

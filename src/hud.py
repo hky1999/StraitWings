@@ -4,7 +4,7 @@ from panda3d.core import CardMaker, TransparencyAttrib
 from PIL import Image, ImageDraw
 
 from .fleet import resolve
-from .flight import FLAPS, FT, KT
+from .flight import FT, KT
 from .mesh import font, texture
 
 WHITE = "#f5faff"
@@ -221,7 +221,7 @@ class HUD:
             ("高度   FT", f"{f.z * FT:04.0f}"),
             ("升降率   FPM", f"{f.w * 197:+.0f}"),
             ("油门", f"{f.lever:.0%}"),
-            ("襟翼    实际 / 档位", f"{f.flaps:.1f} / {FLAPS[f.flap_index]}"),
+            ("襟翼    实际 / 档位", f"{f.flaps:.1f} / {f.flap_target}"),
             ("起落架", gear),
             ("扰流板", f"{f.spoilers:.0%}"),
             ("平尾配平", f"{f.trim:+.1f}°"),

@@ -18,7 +18,7 @@ from .airport import airport
 from .cockpit import Cockpit
 from .fleet import select as save_selection
 from .fleet import selected
-from .flight import STEP, Controls, Flight
+from .flight import STEP, Controls, Flight, flap_settings
 from .hud import HUD
 from .launcher import Routes
 from .light import Daylight
@@ -510,7 +510,7 @@ def main():
             game.f.gear = 0
             game.f.gear_down = False
             game.f.flaps = 5
-            game.f.flap_index = 3
+            game.f.flap_index = flap_settings(game.f.mesh).index(5)
             game.f.approach = False
             game.f.success = True
             game.view = 4

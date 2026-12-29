@@ -37,6 +37,14 @@ def structure(series, cabin=None):
     return STRUCTURES.get("787" if series.startswith("787-") else series)
 
 
+def engine_stations(shape):
+    """Lateral thrust lines on one side of the fuselage, in metres."""
+    if "station" in shape:
+        return [shape["station"]]
+    hull = structure(shape["series"], shape.get("cabin"))
+    return hull.get("engines", [0.164 * shape["span"]])
+
+
 def build_shapes():
     shapes = {s: dict(a, series=s, mesh=s) for s, a in TYPES.items()}
     for name, variant in read("variants").items():

@@ -58,6 +58,24 @@ test('All shared geometry files have usable control curves and matching paint fo
   assert.equal(fleet['B-5487'].rig, fleet['B-5699'].rig);
   assert.notEqual(fleet['B-5487'].slots['pressure hull1'], fleet['B-5699'].slots['pressure hull1']);
 });
+test('747-8 and 787 carry the correct tab, leading edge, detents and underwing markings', () => {
+  for (const reg of ['B-2486', 'B-2760', 'B-1566']) {
+    const spec = fleet[reg], jumbo = spec.series === '747-8';
+    const f = newFlight('departure', spec);
+    assert.deepEqual(f.detents, [0, 1, 5, jumbo ? 10 : 15, 20, 25, 30]);
+    assert.equal(f.detents[f.flapIndex], 5);
+    assert.equal(f.detents[newFlight('approach', spec).flapIndex], 30);
+    const file = gunzipSync(asset(spec.rig));
+    const doc = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)));
+    const actuators = doc.nodes.map((node) => node.extras).filter((part) => part.drive === 'flaps');
+    const count = (name) => actuators.filter((control) => control.part === name).length;
+    assert.equal(count('aft flap'), jumbo ? 2 : 0);
+    assert.equal(count('flaps'), jumbo ? 2 : 4);
+    assert.ok(count(jumbo ? 'krueger' : 'slat') > 0);
+    assert.ok(spec.slots['underwing titles-1'] && spec.slots['underwing titles1']);
+  }
+  assert.notEqual(fleet['B-2760'].slots['underwing titles-1'], fleet['B-2761'].slots['underwing titles-1']);
+});
 test('Type changes rotate speed, approach trim, control rate and ground contact geometry', () => {
   const max = newFlight('approach', fleet['B-1395']),
     heavy = newFlight('approach', fleet['B-6136']);

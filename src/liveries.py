@@ -1,6 +1,6 @@
 """Airline markings redrawn from the local registration references on shared UV charts."""
 
-from math import cos, sin
+from math import cos, pi, sin
 
 from PIL import Image, ImageDraw
 
@@ -270,6 +270,43 @@ def cowling_texture(reg):
     return texture(Image.new("RGB", (4, 4), color))
 
 
+def nose_insignia(d, at, length, operator, series):
+    """Small alliance marks sketched from the local B-2486 and B-2760 views."""
+    if operator == "china" and series == "747-8":
+        x, y = at(7.68 / length, 200)
+        for j in range(5):
+            a = j * 2 * pi / 5 - 0.36
+
+            def point(t, radius, a=a):
+                return x + radius * cos(a + t), y + 1.14 * radius * sin(a + t)
+
+            d.polygon([point(0, 21), point(-0.64, 14), point(0.44, 7)], "#495160")
+            d.polygon([point(0, 21), point(0.44, 7), point(0.63, 14)], "#aeb4bb")
+    elif operator == "xiamen" and series.startswith("787"):
+        x, y = at(5.44 / length, 340)
+        d.ellipse((x - 26, y - 28, x + 26, y + 28), outline="#596984", width=2)
+        for dy in (-6, 0, 6):
+            d.line(
+                [(x + i, y + dy - 0.46 * i + 3 * sin(i / 5)) for i in range(-17, 18)],
+                fill=NAVY,
+                width=2,
+            )
+
+
+def underwing_titles(side, reg):
+    info = resolve(reg)
+    pic = Image.new(
+        "RGB", (1024, 436), BODY if info["series"].startswith("787") else (204, 212, 219)
+    )
+    if info["registration"].startswith("B-"):
+        text = info["registration"] if side < 0 else info["operator"]
+        pen = ImageDraw.Draw(pic)
+        family = "arial.ttf" if side < 0 else "msyh.ttc"
+        size = min(123, int(100 * 576 / font(100, family).getlength(text)))
+        pen.text((524, 230), text, fill=INK, font=font(size, family), anchor="mm")
+    return texture(pic)
+
+
 def fuselage(s, reg):
     a = resolve(reg)
     p = a["paint"]
@@ -427,7 +464,7 @@ def fuselage(s, reg):
         en = a["title"]
         cn = a["operator"]
         if p == "china":
-            flag, _ = place_mark(bays, 0.157 if jumbo else 0.169, 91 / 4095)
+            flag, _ = place_mark(bays, 0.171 if jumbo else 0.169, 91 / 4095)
             reserve(flag, 91 / 4095)
             rect(flag, ty - 3, 91, 50, RED)
             rect(flag + 0.006 * s, ty - 12, 13, 13, GOLD)
@@ -486,6 +523,7 @@ def fuselage(s, reg):
         0.085,
     )
     title(0.86, 318, series.upper(), 17, INK, "ariali.ttf", 0.085)
+    nose_insignia(d, at, length, p, series)
     cabin_marks(im, series, length, wide, s)
     tex = texture(im)
     tex.setWrapU(tex.WMClamp)

@@ -154,7 +154,11 @@
     "tip": "raked",
     "axles": 2,
     "track": 9.8,
-    "nose": 5.7
+    "nose": 5.94,
+    "wheelbase": 22.78,
+    "station": 9.73,
+    "inlet": 17.76,
+    "axis": 2.72
   },
   "787-9": {
     "length": 62.81,
@@ -167,7 +171,11 @@
     "tip": "raked",
     "axles": 2,
     "track": 9.8,
-    "nose": 5.7
+    "nose": 5.94,
+    "wheelbase": 25.83,
+    "station": 9.91,
+    "inlet": 20.80,
+    "axis": 2.72
   },
   "777-300ER": {
     "length": 73.86,
@@ -193,7 +201,8 @@
     "tip": "raked",
     "axles": 2,
     "track": 11.0,
-    "nose": 7.75
+    "nose": 7.75,
+    "inlets": [27.08, 35.71]
   },
   "A330-200": {
     "length": 58.82,

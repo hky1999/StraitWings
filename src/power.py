@@ -15,6 +15,10 @@ def nacelle(rig, x, front, high):
     if "inlet" in rig.spec:
         y = rig.spec["length"] * 0.5 - rig.spec["inlet"]
         z = rig.spec["axis"]
+    if "inlets" in rig.spec:
+        index = rig.structure["engines"].index(abs(x))
+        y = rig.L * 0.5 - rig.spec["inlets"][index]
+        z = (2.83, 3.59)[index]
     blades = rig.spec.get("blades", 22)
     rotor_radius = rig.spec.get("fan", 1.57 * r) / (2 * r)
     throat = rotor_radius + 0.017

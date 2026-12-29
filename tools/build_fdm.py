@@ -2,6 +2,7 @@
 
 from xml.etree.ElementTree import Element, SubElement, indent, tostring
 
+from src.design import engine_stations
 from src.performance import FDM, SHAPES, performance
 
 
@@ -47,7 +48,9 @@ def render(p):
     tag(doc, "ground_reactions")
     ext = tag(doc, "external_reactions")
     # Separate engine thrust lines. Symmetric power, no artificial pitch couple.
-    arms = [0.151 * p.span] if p.engines == 2 else [0.145 * p.span, 0.308 * p.span]
+    arms = engine_stations(SHAPES[p.mesh])
+    if 2 * len(arms) != p.engines:
+        raise ValueError(f"Engine count mismatch for {p.mesh}")
     for index, arm in enumerate(sorted([s * a for a in arms for s in (-1, 1)])):
         force = tag(ext, "force", frame="BODY", name=f"fan{index}")
         point(force, None, 0, arm)

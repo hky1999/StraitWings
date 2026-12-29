@@ -20,7 +20,8 @@ class LandingGear:
         cfg = (rig.structure or {}).get("gear", {})
         self.height = spec["clearance"]
         self.nose_d = spec["nose"]
-        self.main_d = self.nose_d + cfg["wheelbase"] if cfg else 0.527 * rig.L
+        wheelbase = spec.get("wheelbase", cfg.get("wheelbase"))
+        self.main_d = self.nose_d + wheelbase if wheelbase else 0.527 * rig.L
         self.nose = cfg.get("nose", (0.465, 0.30, 0.63) if wide else (0.38, 0.23, 0.49))
         self.main = cfg.get("main", (0.675, 0.476, 0.99) if wide else (0.56, 0.39, 0.78))
         self.pitch = cfg.get("pitch", self.main[0] * 2.35)

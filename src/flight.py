@@ -7,6 +7,16 @@ from .fdm import Dynamics
 from .performance import performance
 
 FLAPS = (0, 1, 2, 5, 10, 15, 25, 30, 40)
+
+
+def flap_settings(mesh):
+    if mesh == "747-8":
+        return (0, 1, 5, 10, 20, 25, 30)
+    if mesh in ("787-8", "787-9"):
+        return (0, 1, 5, 15, 20, 25, 30)
+    return FLAPS
+
+
 KT = 1.94384449
 FT = 3.28084
 RUNWAY = 3200.0
@@ -57,7 +67,7 @@ class Flight:
     yaw: float = 0
     power: float = 0
     lever: float = 0
-    flap_index: int = 3
+    flap_index: int = -1
     flaps: float = 5
     gear: float = 1
     gear_down: bool = True
@@ -75,6 +85,14 @@ class Flight:
     dynamics: Dynamics | None = field(default=None, repr=False, compare=False)
 
     mesh: str = "737-800"
+
+    def __post_init__(self):
+        if self.flap_index < 0:
+            self.flap_index = flap_settings(self.mesh).index(5)
+
+    @property
+    def flap_target(self):
+        return flap_settings(self.mesh)[self.flap_index]
 
     @property
     def spec(self):
@@ -94,7 +112,7 @@ class Flight:
             power=power,
             lever=power,
             trim=0.6,
-            flap_index=7,
+            flap_index=flap_settings(mesh).index(30),
             flaps=30,
             approach=True,
             airborne=True,
@@ -109,7 +127,7 @@ class Flight:
         return (50 + self.yaw) % 360
 
     def select_flap(self, inc):
-        self.flap_index = clamp(self.flap_index + inc, 0, len(FLAPS) - 1)
+        self.flap_index = clamp(self.flap_index + inc, 0, len(flap_settings(self.mesh)) - 1)
 
     def surfaces(self, side):
         """Right is +1. Positive deflections lift the trailing edge."""
@@ -125,7 +143,7 @@ class Flight:
         self.lever = clamp(self.lever + c.throttle * 0.38 * dt, 0.0, 1.0)
         self.trim = clamp(self.trim + c.trim * 1.35 * dt, -4.0, 6.0)
         p = self.spec
-        self.flaps = slew(self.flaps, FLAPS[self.flap_index], dt * 1.6 * math.sqrt(p.response))
+        self.flaps = slew(self.flaps, self.flap_target, dt * 1.6 * math.sqrt(p.response))
         self.gear = slew(self.gear, float(self.gear_down), dt / p.gear_time)
         self.spoilers = slew(self.spoilers, float(self.speedbrake), dt * 0.9)
         self.elevator = slew(self.elevator, c.stick, 3.2 * dt)

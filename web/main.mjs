@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { aircraft } from './aircraft.mjs';
 import { airfield } from './airfield.mjs';
-import { newFlight, step, clamp, D, FLAPS, FT, KT, STEP, guidance } from './flight.mjs';
+import { newFlight, step, clamp, D, FT, KT, STEP, guidance } from './flight.mjs';
 import { heading, obstacle } from './terrain.mjs';
 import * as routes from './routes/ui.mjs';
 import { views } from './views.mjs';
@@ -339,7 +339,7 @@ function act(code) {
   if (code === 'KeyG' && f.airborne) f.gearDown = !f.gearDown;
   if (code === 'KeyB') f.speedbrake = !f.speedbrake;
   if (code === 'KeyF' || code === 'KeyV')
-    f.flapIndex = clamp(f.flapIndex + (code === 'KeyF' ? 1 : -1), 0, FLAPS.length - 1);
+    f.flapIndex = clamp(f.flapIndex + (code === 'KeyF' ? 1 : -1), 0, f.detents.length - 1);
 }
 const pressed = (code) => Number(keys.has(code));
 function readInput() {
@@ -396,7 +396,7 @@ for (const [id, code] of Object.entries({
   sound: 'KeyN',
 })) {
   $(id).onclick = () => {
-    if (id === 'flaps' && simulation.flapIndex === 8) simulation.flapIndex = -1;
+    if (id === 'flaps' && simulation.flapIndex === simulation.detents.length - 1) simulation.flapIndex = -1;
     act(code);
     keys.delete(code);
     $(id).blur();

@@ -7,7 +7,7 @@ from .gear import LandingGear
 from .joints import ALLOY, METAL, Hinge
 from .loft import Hull
 from .mesh import WHITE, Mesh
-from .wing import planform
+from .wing import planform, wing_profile
 
 
 class Transport:
@@ -102,10 +102,7 @@ class Transport:
         if not tail:
             root_y, sweep, chord = {
                 "C919": (6.84, 0.502, 8.42),
-                "747-8": (16.7, 0.747, 16.5),
                 "A380-800": (15.03, 0.697, 18.35),
-                "787-8": (10.8, 0.705, 13.47),
-                "787-9": (11.22, 0.705, 13.47),
                 "A330-200": (11.61, 0.637, 13.82),
                 "A330-300": (11.86, 0.637, 13.82),
             }.get(self.model, (root_y, sweep, chord))
@@ -119,7 +116,7 @@ class Transport:
             / span
         )
 
-        def profile(t):
+        def base_profile(t):
             x = t * span
             y = root_y - sweep * x
             if not tail and tip == "raked":
@@ -129,12 +126,20 @@ class Transport:
             if not tail and tip == "raked":
                 c *= 1 - 0.922 * max(0, (t - 0.85) / 0.15) ** 1.47
             h = z + x * (0.136 if tail else 0.089)
-            if (self.dream or tip == "sabre") and not tail:
+            if tip == "sabre" and not tail:
                 h += span * 0.055 * t**4
             return y, h, c
 
+        profile = base_profile if tail else wing_profile(self, base_profile)
+
         def at(t, u, f=0):
             y, h, c = profile(t)
+            if not tail and (self.jumbo or self.dream) and u > 0.127:
+                # Narrow the inboard flap at the leg. Leave a continuous
+                # rear spar behind the main strut and its moving door.
+                inner = 0.315 if self.jumbo else 0.296
+                reserve = (2.6 if self.jumbo else 2.72) * max(0, 1 - t / inner)
+                u += reserve / c * min((u - 0.127) / 0.598, (1 - u) / 0.275)
             return (
                 s * t * span,
                 y - c * u,
@@ -157,13 +162,39 @@ class Transport:
                 self.joints.append((name, s, hinge))
             m = Mesh()
             for f in (-1, 1):
-                m.grid(
-                    [
-                        [at(t, u + (v - u) * (j / 14) ** 1.3, f) for j in range(15)]
-                        for t in (t1, t2)
-                    ],
-                    BODY if moving else ALLOY,
-                )
+                rows = [
+                    [at(t, u + (v - u) * (j / 14) ** 1.3, f) for j in range(15)] for t in (t1, t2)
+                ]
+                if f < 0 and name == "wing box" and 0.36 < t1 < 0.43 and (self.dream or self.jumbo):
+                    # Material slot on the actual lower skin, not a floating decal.
+                    skin = Mesh()
+                    uv = [
+                        [(0.5 - s * (k - 0.5), 1 - (j / 14) ** 1.3) for j in range(15)]
+                        for k in range(2)
+                    ]
+                    skin.grid(rows, WHITE, uv)
+                    skin.finish(base, "underwing titles").setTag("side", str(s))
+                else:
+                    color = BODY if moving or (self.dream and not tail) else ALLOY
+                    m.grid(rows, color)
+            if (self.dream or self.jumbo) and name in (
+                "slat",
+                "fixed leading edge",
+                "tip cap",
+                "pylon bridge",
+            ):
+                # Polished erosion strip wraps around the leading radius.
+                for f in (-1, 1):
+                    m.grid(
+                        [
+                            [
+                                (x, y + 0.002, z + 0.003 * f)
+                                for x, y, z in [at(t, 0.032 * (i / 8) ** 1.4, f) for i in range(9)]
+                            ]
+                            for t in (t1, t2)
+                        ],
+                        METAL,
+                    )
             for q in (u, v):
                 m.face([at(t1, q, -1), at(t2, q, -1), at(t2, q, 1), at(t1, q, 1)], METAL)
             for t in (t1, t2):
@@ -183,19 +214,33 @@ class Transport:
     def update(self, f):
         self.fin.set(f.rudder * 27)
         k = (f.flaps / 40) ** 0.66
+        # The common game control is a demand, not a 40-degree physical
+        # hinge. First translate the main element, then open the rear slot.
+        demand = min(1.0, f.flaps / 30)
+        extension = demand * (2 - demand)
+        tab = max(0, (demand - 0.17) / 0.83)
         for name, s, h in self.joints:
             if name == "trim":
                 h.set(-s * f.trim)
             elif name == "elevator":
                 h.set(-s * f.elevator * (23 if f.elevator > 0 else 18))
             elif name in ("flaps", "double flap"):
+                if self.jumbo or self.dream:
+                    inner = abs(h.pt.x) < self.S * 0.25
+                    angle = 22.0 if name == "double flap" else 31.0 if inner else 29.0
+                    travel = (0.79 if inner else 0.52) * extension
+                    h.set(s * angle * demand, (0, -travel, -travel * (0.35 + 0.21 * demand)))
+                    continue
                 travel = 0.65 if self.wide else 0.352
                 h.set(
                     s * f.flaps * (0.71 if name == "double flap" else 0.898),
                     (0, -travel * k, -travel * 0.52 * k),
                 )
             elif name == "aft flap":
-                h.set(s * f.flaps * 0.31, (0, -0.17 * k, -0.052 * k))
+                if self.jumbo:
+                    h.set(s * 12.5 * tab, (0, -0.19 * tab, -0.074 * tab))
+                else:
+                    h.set(s * f.flaps * 0.31, (0, -0.17 * k, -0.052 * k))
             elif name == "krueger":
                 h.set(s * 134 * min(1, f.flaps / 5))
             elif name == "slat":
@@ -205,7 +250,8 @@ class Transport:
             elif name == "aileron":
                 h.set(-s * f.surfaces(s)[0])
             elif name == "flaperon":
-                h.set(s * (0.33 * f.flaps - 0.86 * f.surfaces(s)[0]))
+                droop = 11.0 * demand if self.jumbo or self.dream else 0.33 * f.flaps
+                h.set(s * (droop - 0.86 * f.surfaces(s)[0]))
             elif name == "spoiler":
                 h.set(-s * f.surfaces(s)[1])
         self.landing.update(f)

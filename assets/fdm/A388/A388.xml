@@ -44,7 +44,7 @@
     <force frame="BODY" name="fan0">
       <location unit="M">
         <x>0</x>
-        <y>-24.563</y>
+        <y>-25.7</y>
         <z>0</z>
       </location>
       <direction>
@@ -56,7 +56,7 @@
     <force frame="BODY" name="fan1">
       <location unit="M">
         <x>0</x>
-        <y>-11.56375</y>
+        <y>-14.8</y>
         <z>0</z>
       </location>
       <direction>
@@ -68,7 +68,7 @@
     <force frame="BODY" name="fan2">
       <location unit="M">
         <x>0</x>
-        <y>11.56375</y>
+        <y>14.8</y>
         <z>0</z>
       </location>
       <direction>
@@ -80,7 +80,7 @@
     <force frame="BODY" name="fan3">
       <location unit="M">
         <x>0</x>
-        <y>24.563</y>
+        <y>25.7</y>
         <z>0</z>
       </location>
       <direction>

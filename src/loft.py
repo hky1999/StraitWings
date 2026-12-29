@@ -55,13 +55,7 @@ def openings(data, length):
         for d in exits:
             yield index, "exit", d, deck.get("exit_level", deck["level"] - 0.079), 0.52, 1.12
         a, b = map(station, deck["range"])
-        w, h = (
-            (0.30, 0.465)
-            if len(data["decks"]) == 1
-            and len(data.get("lower", [])) == 3
-            and data.get("tailspan") == 19
-            else (0.26, 0.372)
-        )
+        w, h = data.get("window", (0.26, 0.372))
         # Reserve the outer frame, hatch seal and a strip of clear skin.
         reserved = [(d, deck["door"][0] * 0.5 + 0.032 + w * 0.5 + 0.014 + 0.17) for d in doors]
         reserved.extend((d, 0.26 + 0.032 + w * 0.5 + 0.014 + 0.115) for d in exits)
@@ -276,6 +270,36 @@ class Hull(Shell):
         loop = [self.point(d, pi * i / 68, 0.004) for i in range(69)]
         for a, b in zip(loop, loop[1:], strict=False):
             self.details.tube(a, b, 0.0065, METAL, 5, caps=False)
+        if self.rig.jumbo or self.rig.dream:
+            # Flush roof hatch, outside the windshield loft.
+            x0, theta = (8.03, 0.12) if self.rig.jumbo else (5.56, 0.48)
+            for j in range(2):
+                for i in range(9):
+                    d0, d1 = x0 + i * 0.072, x0 + (i + 1) * 0.072
+                    a0, a1 = theta + i * 0.024, theta + (i + 1) * 0.024
+                    d = x0 + 0.648 * j
+                    a = theta + 0.216 * j
+                    self.details.tube(
+                        self.point(d0, a, 0.009),
+                        self.point(d1, a, 0.009),
+                        0.008,
+                        METAL,
+                        6,
+                        caps=False,
+                    )
+                    self.details.tube(
+                        self.point(d, a0, 0.009),
+                        self.point(d, a1, 0.009),
+                        0.008,
+                        METAL,
+                        6,
+                        caps=False,
+                    )
+        if self.rig.jumbo:
+            for d, z in ((3.6, 5.0), (4.22, 5.15), (4.08, 4.67)):
+                p = self.wall(d, z, 0.008)
+                self.details.tube(p, p + Vec3(0.081 * self.s, 0.29, -0.01), 0.028, METAL, 10, 0.012)
+            return
         if self.rig.model == "777-300ER":
             for d, z in ((2.54, -0.13), (2.83, 0.04), (3.13, 0.19)):
                 p = self.point(d, pi * 0.5 + z, 0.009)
@@ -284,8 +308,6 @@ class Hull(Shell):
                 )
             return
         for d, z in ((self.start + 0.57, -0.055), (self.start + 0.85, 0.23)):
-            if self.rig.jumbo:
-                d += 0.75
             p = self.point(d, pi * 0.5 + z, 0.014)
             self.details.tube(p, p + Vec3(self.s * 0.10, 0.185, 0), 0.026, METAL, 9, 0.014)
 
@@ -359,7 +381,15 @@ class Hull(Shell):
                 (1 - u, 1 - v, -1, -1),
                 (u, 1 - v, 1, -1),
             ]:
+                # 787 side glazing has a clipped lower aft corner, distinct from
+                # the round upper shoulder. Keep each seal on the same outline.
+                if self.rig.dream and outer and dx < 0 and dy > 0:
+                    for du, dv in ((0.32, 0), (0.25, 0.022), (0.027, 0.27), (0, 0.36)):
+                        result.append(at(i - du, j + dv) - Vec3(0.65 * self.s, 0.62, 0.41) * bevel)
+                    continue
                 rad = scale if dx < 0 else 0.024
+                if self.rig.dream:
+                    rad = 0.15 if dx < 0 and outer else 0.082
                 for k in range(4):
                     angle = k * pi / 6
                     du, dv = rad * (1 - cos(angle)), rad * (1 - sin(angle))

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>海峡之翼 · 机体复核</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1926;color:#f5fbff;font:16px/1.65 "Microsoft YaHei UI",sans-serif}
+main{margin:auto;max-width:1560px;padding:3.5vh 4vw}
+header,.tools,nav,figcaption{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,figcaption{justify-content:space-between}
+small,figcaption,footer{color:#a4bfd0;font-size:13px}
+small{font:600 13px Consolas,monospace;letter-spacing:.15em;color:#8af0da}
+h1{font-size:clamp(21px,3vw,33px);margin:.15em 0}
+nav{margin:18px 0 12px}
+button,select{font:inherit;border-radius:7px;border:1px solid #345168;color:#edf6f8;background:#162c40;padding:7px 13px;cursor:pointer}
+button:hover,select:hover{border-color:#8af0da}
+button[aria-pressed=true]{color:#0c2431;background:#95efde;border-color:#95efde}
+#gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr));gap:18px}
+figure{margin:0}
+img{display:block;width:100%;border-radius:9px;background:#142d40;aspect-ratio:1.7;object-fit:contain}
+a{cursor:zoom-in}
+figcaption{margin:8px 0}
+footer{margin-top:12px}
+#title{color:#edf6f8}
+</style>
+<main>
+<header><div><small>STRAIT WINGS　 /　 MODEL REVIEW</small><h1>机体复核</h1></div>
+<div class="tools"><button id="prev" aria-label="上一构型">←</button><select id="plane" aria-label="构型"></select><button id="next" aria-label="下一构型">→</button></div></header>
+<nav aria-label="视角"></nav><div id="title"></div><div id="gallery"></div>
+<footer>← → 切换飞机，单击图片查看原图。下方标注为游戏内襟翼指令。图册仅展示模型，未包含实机照片。</footer>
+</main>
+<script>
+const fleet=__REGISTRATIONS__;
+const views={profile:'机鼻侧面',front:'斜前方',plan:'主翼俯视',flaps:'襟翼展开',below:'机翼下方',markings:'翼下机号',tracks:'襟翼行程'};
+const select=document.getElementById('plane'), nav=document.querySelector('nav'), gallery=document.getElementById('gallery');
+let view='profile';
+fleet.forEach(({mesh,reg})=>select.add(new Option(mesh+'　·　'+reg,reg)));
+function show(){
+  const plane=fleet[select.selectedIndex];
+  if(!plane.views.includes(view)) view='profile';
+  nav.replaceChildren();
+  for(const key of plane.views){
+    const button=document.createElement('button');
+    button.textContent=views[key];
+    button.setAttribute('aria-pressed',key===view);
+    button.onclick=()=>{view=key;show()};
+    nav.append(button);
+  }
+  document.getElementById('title').textContent=plane.model+'　 /　'+plane.reg+'　 /　'+views[view];
+  gallery.replaceChildren();
+  function picture(path,title){
+    const fig=document.createElement('figure'), link=document.createElement('a'), img=new Image(), caption=document.createElement('figcaption');
+    img.src=link.href=path;img.alt=plane.reg+' '+title;caption.textContent=title+'　·　'+plane.mesh;
+    link.append(img);fig.append(link,caption);gallery.append(fig);
+  }
+  if(view==='tracks'){
+    for(const k of [0,15,30]) picture(plane.reg+'-tracks-'+k+'.png','襟翼 '+k);
+  }else{
+    const file=plane.reg+'-'+view+'.png';
+    if(plane.comparison.includes(view)) picture('../review-before/'+file,'调整前');
+    picture(file,plane.comparison.includes(view)?'调整后':'当前模型');
+  }
+}
+function move(d){select.selectedIndex=(select.selectedIndex+d+fleet.length)%fleet.length;show()}
+document.getElementById('prev').onclick=()=>move(-1);
+document.getElementById('next').onclick=()=>move(1);
+select.onchange=show;
+document.onkeydown=e=>{if(e.target===select)return;if(e.key==='ArrowRight')move(1);if(e.key==='ArrowLeft')move(-1)};
+show();
+</script>
+</html>

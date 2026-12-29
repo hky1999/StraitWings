@@ -30,8 +30,8 @@
 <polyline points="118.7,240.0 159.5,241.6 148.4,222.1 132.4,220.5 118.7,240.0" stroke="#82f2de" stroke-width="1.8" fill="#235469" stroke-linejoin="round"/>
 <rect x="204.2" y="204.8" rx="2.4" width="26.6" height="58.6" stroke="#ffbb68" fill="none" stroke-width="1.6"/>
 <rect x="991.7" y="204.8" rx="2.4" width="26.6" height="58.6" stroke="#ffbb68" fill="none" stroke-width="1.6"/>
-<rect x="522.5" y="220.5" rx="2.4" width="15.7" height="33.9" stroke="#ffbb68" fill="none" stroke-width="1.6"/>
-<rect x="557.0" y="220.5" rx="2.4" width="15.7" height="33.9" stroke="#ffbb68" fill="none" stroke-width="1.6"/>
+<rect x="522.5" y="219.0" rx="2.4" width="15.7" height="33.9" stroke="#ffbb68" fill="none" stroke-width="1.6"/>
+<rect x="557.0" y="219.0" rx="2.4" width="15.7" height="33.9" stroke="#ffbb68" fill="none" stroke-width="1.6"/>
 <rect x="255.6" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
 <rect x="271.6" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
 <rect x="287.6" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
@@ -49,7 +49,6 @@
 <rect x="479.9" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
 <rect x="495.9" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
 <rect x="544.0" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
-<rect x="576.0" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
 <rect x="592.0" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
 <rect x="608.0" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
 <rect x="624.1" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
@@ -72,7 +71,6 @@
 <rect x="896.5" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
 <rect x="912.5" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
 <rect x="928.5" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
-<rect x="944.5" y="227.9" rx="2.4" width="7.9" height="11.2" stroke="#6e9db3" fill="none" stroke-width="1.6"/>
 <text x="66" y="402" fill="#6e9db3" font-family="Consolas,monospace" font-size="16">01    STATIONS   /   SIDE</text>
 <text x="822" y="402" fill="#6e9db3" font-family="Consolas,monospace" font-size="15">CABIN GLAZING</text>
 <text x="1010" y="402" fill="#ffbb68" font-family="Consolas,monospace" font-size="15">DOORS + EXITS</text>

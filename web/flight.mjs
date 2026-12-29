@@ -14,6 +14,8 @@ const rad = (v) => v * D;
 import { handling } from './handling.mjs';
 export function newFlight(mode = 'departure', spec) {
   const type = handling(spec);
+  const detents = type.series === '747-8' ? [0, 1, 5, 10, 20, 25, 30]
+    : type.series.startsWith('787-') ? [0, 1, 5, 15, 20, 25, 30] : FLAPS;
   let inbound = mode === 'approach';
   return {
     mode,
@@ -32,7 +34,8 @@ export function newFlight(mode = 'departure', spec) {
     lever: inbound ? type.approachPower : 0,
     gear: 1,
     gearDown: true,
-    flapIndex: inbound ? 7 : 3,
+    detents,
+    flapIndex: detents.indexOf(inbound ? 30 : 5),
     flaps: inbound ? 30 : 5,
     spoilers: 0,
     speedbrake: false,
@@ -247,7 +250,7 @@ export function step(f, c = {}, dt = STEP) {
     if (f.auto) c = input;
   } else if (f.auto) c = pilot(f);
   f.lever = clamp(f.lever + (c.throttle || 0) * dt * 0.43, 0, 1);
-  f.flaps = slew(f.flaps, FLAPS[f.flapIndex], dt * 2.3 * Math.sqrt(f.type.response));
+  f.flaps = slew(f.flaps, f.detents[f.flapIndex], dt * 2.3 * Math.sqrt(f.type.response));
   f.trim = clamp(f.trim + (c.trim || 0) * dt, -4, 6);
   f.gear = slew(f.gear, +f.gearDown, dt / f.type.gearTime);
   f.spoilers = slew(f.spoilers, +f.speedbrake, dt * 1.3);

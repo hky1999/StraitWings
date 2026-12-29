@@ -285,7 +285,7 @@ def tail_texture(side, reg=DEFAULT):
 
 def apply_finish(root, key):
     """Bind only the replaceable slots. Airframe parts and joint state stay untouched."""
-    from .liveries import cowling_texture
+    from .liveries import cowling_texture, underwing_titles
 
     info = resolve(key)
     shader = 10.0 if info["paint"] == "southern" and info["series"] == "737-800" else 0.0
@@ -294,6 +294,7 @@ def apply_finish(root, key):
         ("vertical fin", tail_texture),
         ("winglet", winglet_texture),
         ("cowling", cowling_texture),
+        ("underwing titles", underwing_titles),
         ("nose doors", door_texture),
     ):
         for node in root.findAllMatches("**/" + slot):

@@ -78,10 +78,11 @@ export function nav(f) {
   if (r.remaining <= 11100 && r.remaining > 9800 && r.slow) prepare(f, 'flap', 'F');
   if (!r.final && r.remaining > 9800) {
     if (f.h > 4 && f.gearDown && f.w > 0 && (clearance(f, 'up', 'G', 23) || f.h > 182)) f.gearDown = false;
-    f.flapIndex = f.h > 250 ? 0 : 3;
+    f.flapIndex = f.h > 250 ? 0 : f.detents.indexOf(5);
   } else {
     if (r.remaining > 8200 && !r.flap) r.flap = clearance(f, 'flap', 'F', 23);
-    if (r.flap || r.remaining <= 8200) f.flapIndex = r.remaining < 7600 ? 7 : 5;
+    if (r.flap || r.remaining <= 8200)
+      f.flapIndex = f.detents.indexOf(r.remaining < 7600 ? 30 : f.type.series === '747-8' ? 20 : 15);
     if (!f.gearDown && r.remaining < 8100) prepare(f, 'down', 'G');
     if (!f.gearDown && r.remaining < 7200 && (clearance(f, 'down', 'G', 22) || r.remaining < 6000))
       f.gearDown = true;

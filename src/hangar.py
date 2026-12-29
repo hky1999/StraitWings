@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 
 from .airframe import Airframe
 from .fleet import AIRLINES, DEFAULT, FLEET, TYPES, repaint_key, select, selected
-from .flight import Flight, clamp
+from .flight import Flight, clamp, flap_settings
 from .hud import ICE, MUTED, WHITE, Strip, label, mono
 from .light import Daylight
 from .session import STATE
@@ -266,6 +266,7 @@ class Inspection:
         old = self.jet
         self.jet = old.switch(reg)
         self.f.mesh = self.jet.shape["mesh"]
+        self.f.flaps = min(self.f.flaps, flap_settings(self.f.mesh)[-1])
         if self.jet is not old:
             self.preset(self.index)
 
@@ -379,6 +380,8 @@ class Inspection:
 
     def slide(self, i, x):
         _, key, lo, hi = SLIDERS[i]
+        if key == "flaps":
+            hi = flap_settings(self.f.mesh)[-1]
         v = clamp((x - 52) / (W - 104), 0, 1)
         if lo < 0 and abs(v + lo / (hi - lo)) < 0.025:
             v = -lo / (hi - lo)
@@ -540,6 +543,8 @@ class Inspection:
         mono(d, (46, 713), "03    /    RIG", 26, ICE)
         for i, (name, key, lo, hi) in enumerate(SLIDERS):
             y = 757 + i * 89
+            if key == "flaps":
+                hi = flap_settings(self.f.mesh)[-1]
             value = getattr(self.f, key)
             txt = f"{value:.1f}°" if key in ("flaps", "trim") else f"{value:.0%}"
             if key == "gear":
@@ -623,7 +628,7 @@ class Inspection:
         if self.anim:
             t = 0.5 - 0.5 * cos(self.elapsed * 0.86)
             self.f.gear = 1 - t
-            self.f.flaps = 40 * t
+            self.f.flaps = flap_settings(self.f.mesh)[-1] * t
             self.f.spoilers = t
             self.f.aileron = 0.6 * sin(self.elapsed * 1.72)
         self.jet.update(self.f, dt if self.f.power > 0.001 else 0)
