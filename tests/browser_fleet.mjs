@@ -24,7 +24,7 @@ test('Intersection of type, operator and registration, with ceo and MAX aliases'
   assert.deepEqual(find('737-800'), find('', '737-800'));
   for (const reg of keys) assert.deepEqual(find(reg), [reg]);
 });
-test('Twenty shared geometry files have usable control curves and matching paint for each registration', () => {
+test('All shared geometry files have usable control curves and matching paint for each registration', () => {
   const cache = new Map();
   for (const [reg, plane] of Object.entries(fleet)) {
     if (!cache.has(plane.rig)) {
@@ -54,7 +54,7 @@ test('Twenty shared geometry files have usable control curves and matching paint
     for (const name of [reg + '.webp', ...Object.values(plane.slots)])
       assert.equal(asset(name).toString('ascii', 8, 12), 'WEBP', reg + ' ' + name);
   }
-  assert.equal(cache.size, 20);
+  assert.equal(cache.size, 22);
   assert.equal(fleet['B-5487'].rig, fleet['B-5699'].rig);
   assert.notEqual(fleet['B-5487'].slots['pressure hull1'], fleet['B-5699'].slots['pressure hull1']);
 });
