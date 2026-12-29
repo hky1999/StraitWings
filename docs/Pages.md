@@ -36,6 +36,12 @@ node tools/build_pages.mjs
 
 旧的 `?aircraft=…` 和 `?start=…` 链接仍会进入游戏。所有可发布文件使用相对路径。WebGL 2 不可用时乘机册显示静态预览，驾驶功能需要支持 WebGL 2 的浏览器。网页只按需载入所选飞机的三维机体和涂装，飞行控制在浏览器内完成。公开站点没有桌面端的 JSBSim、NPU 预测或 Game2Player 服务，自动驾驶使用网页规则控制器。
 
+## 发布范围与检查
+
+本版包含 566 个文件，约 67 MiB。民航和[军机机库](AIRSHOW.md)按需加载 38 套三维网格。49 项网页测试覆盖 80 架民航和 16 型军机前往两个目的地的 192 次航线模拟。机型参数见 [handling.mjs](../web/handling.mjs)。
+
+此项目站点[公开可见](https://docs.github.com/en/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site)。原私有站点和本机模式独立运行。发布前核对素材的使用许可，保留地图署名和依赖许可。流量取决于换机次数和浏览器缓存，发布容量及带宽以 [GitHub Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)为准。
+
 ## 接入个人主页
 
 **独立项目站点**　[海峡之翼](https://hky1999.github.io/StraitWings/) 使用 GitHub Pages 项目路径，保留根路径供个人主页使用。参见 [GitHub Pages 站点类型](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)。
@@ -43,7 +49,8 @@ node tools/build_pages.mjs
 1. 把改动合入 main。[手动部署工作流](../.github/workflows/pages.yml)将网站发布与普通代码推送分开。
 2. 在仓库 Settings → Pages 将发布来源设为 GitHub Actions，参见 [GitHub 自定义发布工作流](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。
 3. 在 Actions 里手动运行 **Publish public web game**，选择 main 并勾选公开发布。构建任务先运行测试，仅上传 `dist/StraitWings/`，不上传 EXE、原始照片或模型服务。
-4. 从部署结果里的地址打开首页，搜索 B-1395，查看模型、进入航线再返回。首次发布还需核对实际站点的缓存、模块 MIME 和手机端表现。
+4. 从部署结果里的地址打开首页，搜索 B-1395，查看模型、进入航线再返回。再从机库筛选 B-32CU 和 B-32L6，核对翼上出口，试飞并刷新带机号的链接。检查模型缓存、模块 MIME 和手机端表现。
+5. 需要回退时，使用 Git 的 revert 恢复上一版静态资源，再对 main 执行同一工作流。也可在 Settings → Pages 取消发布。
 
 **已有个人网站**　也可以仅把静态包内容放到个人网站的 `StraitWings/` 目录，保留原来的首页，加一个入口即可。
 

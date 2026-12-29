@@ -10,6 +10,7 @@ from src.airshow import AIRSHOW, MILITARY, find, options
 from src.contact import geometry
 from src.fleet import FLEET, resolve
 from src.flight import Flight
+from src.milpaint import plan, vertical
 from src.performance import FDM, performance
 from tools.build_fdm import render
 from tools.check_fdm import trial
@@ -31,6 +32,30 @@ class AirshowTests(unittest.TestCase):
         self.assertEqual(options("M45-07"), ["M45-07"])
         for plane in MILITARY.values():
             self.assertTrue(plane["source"].startswith("https://"))
+
+    def test_sukhoi_markings(self):
+        # Compare fixed locations in aircraft coordinates, independent of
+        # lighting. The stripe belongs to the dorsal face, not the belly.
+        for key in ("52", "RF-81706"):
+            image = np.asarray(plan(key))
+            h, w = image.shape[0] // 2, image.shape[1]
+            upper, lower = image[:h], image[h:]
+            red_top = (upper[:, :, 0] > 150) & (upper[:, :, 1] < 100)
+            red_bottom = (lower[:, :, 0] > 150) & (lower[:, :, 1] < 100)
+            self.assertGreater(red_top.sum(), 3 * red_bottom.sum())
+            fin = np.asarray(vertical(MILITARY[key], 1))
+            outer, inner = np.split(fin, 2)
+            self.assertGreater(np.count_nonzero(outer[:, :, 0] > outer[:, :, 2]), 500)
+            self.assertFalse(np.array_equal(inner, outer))
+            self.assertGreater(w, 500)
+        felon = np.asarray(plan("054"))
+        h, w = felon.shape[0] // 2, felon.shape[1]
+        # No random light flecks along the inner, upper wing panel.
+        ridge = felon[int(0.55 * h) : int(0.72 * h), : int(0.2 * w)]
+        self.assertLess(int(ridge.max()), 145)
+        # The light strip sits between the star and the grey wingtip cap.
+        outer = felon[int(0.71 * h) : int(0.78 * h), int(0.895 * w) : int(0.934 * w)]
+        self.assertGreater(float(np.median(outer)), 180)
 
     def test_every_rig(self):
         root = NodePath("world")
