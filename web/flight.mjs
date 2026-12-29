@@ -9,10 +9,13 @@ export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const slew = (v, b, a) => v + clamp(b - v, -a, a);
 import { runway, onIsland, obstacle, SEA, END } from './terrain.mjs';
 const rad = (v) => v * D;
-export function newFlight(mode = 'departure') {
+import { handling } from './handling.mjs';
+export function newFlight(mode = 'departure', spec) {
+  const type = handling(spec);
   let inbound = mode === 'approach';
   return {
     mode,
+    type,
     t: 0,
     x: 0,
     s: inbound ? -1890 : 95,
@@ -20,10 +23,10 @@ export function newFlight(mode = 'departure') {
     pitch: inbound ? 2.72 : 0,
     bank: 0,
     yaw: 0,
-    v: inbound ? 72 : 0,
-    w: inbound ? -3.75 : 0,
-    power: inbound ? 0.205 : 0,
-    lever: inbound ? 0.205 : 0,
+    v: inbound ? type.ref : 0,
+    w: inbound ? (-3.75 * type.ref) / 72 : 0,
+    power: inbound ? type.approachPower : 0,
+    lever: inbound ? type.approachPower : 0,
     gear: 1,
     gearDown: true,
     flapIndex: inbound ? 7 : 3,
@@ -54,12 +57,12 @@ export function pilot(f) {
   const c = {};
   if (f.mode === 'departure' && !f.departed) {
     f.lever = 1;
-    if (f.v * KT >= 145) c.stick = clamp((11 - f.pitch) * 0.37 - f.pitchRate * 0.1, -1, 1);
+    if (f.v * KT >= f.type.rotation) c.stick = clamp((11 - f.pitch) * 0.37 - f.pitchRate * 0.1, -1, 1);
     if (f.airborne && f.h > 4 && f.w > 0) f.gearDown = false;
     if (f.success) f.auto = false;
   } else if (f.airborne) {
-    const flare = f.h < 10 && f.s > -180;
-    f.lever = flare ? 0 : clamp(0.205 + (72 - f.v) * 0.025, 0, 0.55);
+    const flare = f.h < 10 / Math.sqrt(f.type.response) && f.s > -180;
+    f.lever = flare ? 0 : clamp(f.type.approachPower + (f.type.ref - f.v) * 0.025, 0, 0.55);
     const aim = flare ? 5.75 : 2.72 + clamp((115 - (f.s + 1890) * 0.0521 - f.h) * 0.11, -1, 1);
     c.stick = clamp((aim - f.pitch) * 0.48 - f.pitchRate * 0.11, -1, 1);
   } else {
@@ -147,7 +150,7 @@ function aftermath(f, dt) {
   f.power = slew(f.power, 0, dt * 0.35);
   f.yaw += dt * c.yawRate;
   c.yawRate *= Math.exp(-dt * (water ? 0.64 : next < 2 ? 3 : 0.21));
-  const settled = water ? SEA - 1.3 - Math.min(1.9, c.time * 0.26) : -1.12;
+  const settled = water ? SEA - 1.3 - Math.min(1.9, c.time * 0.26) : -f.type.clearance;
   f.h += f.w * dt;
   if (water) f.w += ((settled - f.h) * 3.8 - 2.15 * f.w) * dt;
   else {
@@ -167,23 +170,26 @@ function aftermath(f, dt) {
   f.pitch += c.pitchVelocity * dt;
   f.gear = slew(f.gear, 0, dt * (water ? 0.5 : 1.45));
   if (!water) {
-    const front = 17.5 - 7.7 * c.crush * clamp(c.time / 0.28, 0, 1);
+    const front = f.type.noseArm * (0.97 - 0.43 * c.crush * clamp(c.time / 0.28, 0, 1));
     const edge = Math.max(
-      -Math.sin(f.pitch * D) * front - 1.85,
-      Math.sin(f.pitch * D) * 16 - 3.1,
-      Math.abs(Math.sin(f.bank * D)) * 16.7 - 3.6,
+      -Math.sin(f.pitch * D) * front - f.type.noseHeight - 0.3,
+      Math.sin(f.pitch * D) * f.type.tailArm - f.type.tailHeight - 0.1,
+      Math.abs(Math.sin(f.bank * D)) * f.type.halfSpan - f.type.wingHeight - 0.2,
     );
     f.h = Math.max(f.h, edge);
   }
   if ((next < 0.5 && c.time > (c.catastrophic ? 6.7 : 3.5)) || c.time > 16) f.finished = '事故模拟结束';
 }
 function groundContact(f) {
-  if (f.h > 16) return;
+  if (f.h > f.type.halfSpan) return;
   const water = !runway(f.x, f.s) && !onIsland(f.x, f.s);
   const sink = Math.max(0, -f.w);
-  const wing = Math.abs(Math.sin(f.bank * D)) * 17.9 - 3.4;
-  const nose = Math.max(-Math.sin(f.pitch * D) * 18 - 1.55, Math.sin(f.pitch * D) * 16 - 3);
-  const contact = Math.max(wing, nose, f.gear > 0.98 ? 0 : -0.88);
+  const wing = Math.abs(Math.sin(f.bank * D)) * f.type.halfSpan - f.type.wingHeight;
+  const nose = Math.max(
+    -Math.sin(f.pitch * D) * f.type.noseArm - f.type.noseHeight,
+    Math.sin(f.pitch * D) * f.type.tailArm - f.type.tailHeight,
+  );
+  const contact = Math.max(wing, nose, f.gear > 0.98 ? 0 : -f.type.clearance * 0.87);
   if (f.h > contact + (water ? SEA : 0)) return;
   if (water) {
     impact(f, '触水', 'water', sink);
@@ -233,9 +239,9 @@ export function step(f, c = {}, dt = STEP) {
   }
   if (f.auto) c = pilot(f);
   f.lever = clamp(f.lever + (c.throttle || 0) * dt * 0.43, 0, 1);
-  f.flaps = slew(f.flaps, FLAPS[f.flapIndex], dt * 2.3);
+  f.flaps = slew(f.flaps, FLAPS[f.flapIndex], dt * 2.3 * Math.sqrt(f.type.response));
   f.trim = clamp(f.trim + (c.trim || 0) * dt, -4, 6);
-  f.gear = slew(f.gear, +f.gearDown, dt / 6);
+  f.gear = slew(f.gear, +f.gearDown, dt / f.type.gearTime);
   f.spoilers = slew(f.spoilers, +f.speedbrake, dt * 1.3);
   for (const [name, value] of [
     ['aileron', c.roll],
@@ -244,26 +250,27 @@ export function step(f, c = {}, dt = STEP) {
   ]) {
     f[name] = slew(f[name], value || 0, dt * 3.8);
   }
-  f.power += (f.lever - f.power) * (1 - Math.exp(-dt * 0.53));
+  f.power += (f.lever - f.power) * (1 - Math.exp(-dt * f.type.spool));
   f.spin += dt * (4 + f.power * 49);
   f.taxi += dt * f.v;
   const spd = f.v,
-    v2 = (spd / 72) ** 2;
+    v2 = (spd / f.type.ref) ** 2;
   const gamma = Math.atan2(f.w, Math.max(1, spd));
   const aoa = f.pitch - gamma / D;
   let lift = 0.39 + 0.016 * f.flaps + 0.092 * clamp(aoa, -11, 14);
   lift *= clamp(1 - Math.max(0, aoa - 14) * 0.052, 0.33, 1) * (1 - 0.63 * f.spoilers);
   const accel = 9.81 * (0.716 * v2 * lift * Math.cos(rad(f.bank)) - 1);
-  const drag = v2 * (0.41 + 0.245 * lift * lift + 0.16 * f.gear + 0.009 * f.flaps + 1.05 * f.spoilers);
-  let drive = 3.9 * f.power - drag - 9.81 * Math.sin(gamma);
+  const drag =
+    f.type.drag * v2 * (0.41 + 0.245 * lift * lift + 0.16 * f.gear + 0.009 * f.flaps + 1.05 * f.spoilers);
+  let drive = f.type.thrust * f.power - drag - 9.81 * Math.sin(gamma);
   if (!f.airborne) {
     f.groundTime += dt;
-    const control = clamp((spd - 45) / 23, 0, 1);
-    f.pitchRate = control * 7.8 * f.elevator - f.pitch * (1 - Math.abs(f.elevator)) * 1.05;
+    const control = clamp(((spd / f.type.ref) * 72 - 45) / 23, 0, 1);
+    f.pitchRate = control * 7.8 * f.type.response * f.elevator - f.pitch * (1 - Math.abs(f.elevator)) * 1.05;
     f.pitch = clamp(f.pitch + dt * f.pitchRate, 0, 11);
     f.bank = slew(f.bank, 0, dt * 6);
-    f.yaw += f.rudder * clamp(spd * 0.46, 0, 8) * dt;
-    drive -= 0.155 + (c.brake ? 4.1 : 0) + f.spoilers * 0.72;
+    f.yaw += f.rudder * clamp(spd * 0.46 * f.type.response, 0, 8) * dt;
+    drive -= 0.155 + (c.brake ? 4.1 * Math.sqrt(f.type.response) : 0) + f.spoilers * 0.72;
     if (f.pitch > 4 && accel > 0 && spd > 50 && f.groundTime > 0.2) {
       f.airborne = true;
       f.h = 0.01;
@@ -271,12 +278,12 @@ export function step(f, c = {}, dt = STEP) {
       f.landing = null;
     }
   } else {
-    f.rollRate += (22 * f.aileron - 2.7 * f.rollRate) * dt * 1.95;
+    f.rollRate += (22 * f.type.response * f.aileron - 2.7 * f.rollRate) * dt * 1.95;
     f.bank = clamp(f.bank + dt * f.rollRate, -68, 68);
-    const pitchDemand = 6.9 * f.elevator + 0.27 * f.trim - 0.22 * Math.max(0, aoa - 12);
+    const pitchDemand = 6.9 * f.type.response * f.elevator + 0.27 * f.trim - 0.22 * Math.max(0, aoa - 12);
     f.pitchRate += (pitchDemand - f.pitchRate) * dt * 4.6;
     f.pitch = clamp(f.pitch + f.pitchRate * dt, -39, 26);
-    f.yaw += ((9.81 * Math.tan(rad(f.bank))) / Math.max(spd, 35) / D + 2.6 * f.rudder) * dt;
+    f.yaw += ((9.81 * Math.tan(rad(f.bank))) / Math.max(spd, 35) / D + 2.6 * f.type.response * f.rudder) * dt;
     f.w = clamp(f.w + clamp(accel, -17, 24) * dt, -85, 46);
     f.h += f.w * dt;
   }
@@ -286,9 +293,9 @@ export function step(f, c = {}, dt = STEP) {
   const hit =
     obstacle(f.x, f.s, f.h) ||
     obstacle(
-      f.x + Math.sin(f.yaw * D) * 16,
-      f.s + Math.cos(f.yaw * D) * 16,
-      f.h + 2.2 + Math.sin(f.pitch * D) * 16,
+      f.x + Math.sin(f.yaw * D) * f.type.noseArm * 0.89,
+      f.s + Math.cos(f.yaw * D) * f.type.noseArm * 0.89,
+      f.h + 2.2 + Math.sin(f.pitch * D) * f.type.noseArm * 0.89,
     );
   if (hit) {
     impact(f, hit, 'structure', Math.abs(f.w));
@@ -313,12 +320,15 @@ export function guidance(f) {
   if (f.finished) return f.finished;
   if (f.landing) return '收至慢车 · 按住空格刹车';
   if (f.mode === 'departure' && !f.departed) {
-    if (!f.airborne) return f.v * KT >= 145 ? '按 ↓ 拉杆，抬头至 11°' : '按住 W 加油门 · 145 节抬轮';
+    if (!f.airborne)
+      return f.v * KT >= f.type.rotation
+        ? '按 ↓ 拉杆，抬头至 11°'
+        : `按住 W 加油门 · ${f.type.rotation} 节抬轮`;
     if (f.gearDown) return '按 G 收起起落架';
     if (f.success) return '已通过 500 英尺 · 自由飞行';
     return '保持爬升 · 目标 500 英尺';
   }
   if (f.gear < 0.98) return f.gearDown ? '起落架放下中' : '按 G 放下起落架';
   if (f.h * FT < 34) return '轻拉 ↓ 到 5° · 按 S 收油门';
-  return '保持 140 节 · 30 英尺开始拉平';
+  return `保持 ${Math.round(f.type.ref * KT)} 节 · ${Math.round(33 / Math.sqrt(f.type.response))} 英尺开始拉平`;
 }
