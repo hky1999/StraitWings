@@ -637,6 +637,7 @@ async function start() {
     const catalog = await fleet();
     reg = selection(catalog);
     plane = catalog[reg];
+    $('logbook').href = './logbook.html?show=' + encodeURIComponent(reg);
     $('hangar').href = './hangar.html?aircraft=' + encodeURIComponent(reg);
     $('registration').textContent = reg;
     $('operator').textContent = plane.operator;

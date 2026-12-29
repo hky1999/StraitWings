@@ -52,8 +52,8 @@ async function loadPaint(loader, url) {
   }
 }
 
-export async function aircraft(scene, spec) {
-  const base = new URL(spec.military?'./assets/airshow/':'./assets/fleet/', import.meta.url);
+export async function aircraft(scene, spec, { preview = false } = {}) {
+  const base = new URL(spec.military ? './assets/airshow/' : './assets/fleet/', import.meta.url);
   const loader = new T.TextureLoader();
   const textures = new Map();
   const [{ scene: model }] = await Promise.all([
@@ -174,6 +174,8 @@ export async function aircraft(scene, spec) {
             ? 0.68
             : 0.56);
   }
+  // An inspection view uses the same rig, without flight-only damage or particle buffers.
+  if (preview) return { model, update: animate };
   const particles = effects(scene),
     deform = skin(model, spec),
     blast = fireball(scene, drawTexture);

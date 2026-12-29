@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#071829" />
+    <title>我坐过的飞机 · 海峡之翼</title>
+    <meta
+      name="description"
+      content="用飞机注册号记录我的乘机经历。旋转查看三维航模，驾驶同一架飞机从厦门高崎起飞。"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ffce62' d='M3 5h35L5 34l8-17H3z'/%3E%3C/svg%3E"
+    />
+    <link rel="preload" as="image" href="./assets/clouds.png" />
+    <link rel="stylesheet" href="./logbook.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js" } }
+    </script>
+  </head>
+  <body>
+    <main>
+      <section id="sky" aria-labelledby="title">
+        <div class="wrap">
+          <header>
+            <a class="wordmark" href="./logbook.html" aria-label="海峡之翼乘机册">
+              <svg viewBox="0 0 54 37" width="44" aria-hidden="true">
+                <path fill="#ffce62" d="M0 4h53L40 14H8ZM10 17h26L25 26h-8Z" />
+                <path fill="#fff" d="m19 29 6 0-3 5Z" />
+              </svg>
+              STRAIT WINGS
+            </a>
+            <nav aria-label="主导航">
+              <a href="#collection">全部飞机</a>
+              <a id="home" href="./?aircraft=B-5487">进入游戏</a>
+            </nav>
+          </header>
+          <div class="showcase">
+            <div class="story">
+              <div class="eyebrow">FLIGHT LOGBOOK</div>
+              <h1 id="title">我坐过的飞机</h1>
+              <div id="totals" role="status">正在读取乘机册…</div>
+              <div class="launch">
+                <a id="depart" class="gold" href="./?aircraft=B-5487&amp;start=departure">
+                  <svg viewBox="0 0 28 26" width="24" aria-hidden="true">
+                    <path
+                      fill="currentColor"
+                      stroke="none"
+                      d="m1 12 2-.7 5 2 6-2-7-6 2.7-.8 9 4.8 4.5-1.5q5-1 3 2L7 17H5z"
+                    />
+                    <path d="M2 22h24" />
+                  </svg>
+                  驾驶这架飞机
+                </a>
+                <a id="route" href="./?aircraft=B-5487&amp;start=routes">跨海航线</a>
+              </div>
+            </div>
+            <div class="display">
+              <div id="stage">
+                <img id="poster" alt="" hidden />
+                <canvas tabindex="0" aria-label="飞机三维模型，拖动或使用方向键旋转，双击复位"></canvas>
+                <span id="loading" role="status">正在装载三维模型…</span>
+              </div>
+              <div class="detail">
+                <div class="pager">
+                  <button id="prev" aria-label="上一架" title="上一架" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>
+                  </button>
+                  <div id="identity" aria-live="polite">
+                    <strong id="reg"></strong><span id="operator"></span>
+                  </div>
+                  <button id="next" aria-label="下一架" title="下一架" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+                  </button>
+                </div>
+                <div class="model-tools">
+                  <span id="gesture">拖动旋转</span>
+                  <button id="gear" aria-pressed="false" disabled>放下起落架</button>
+                  <button id="reset" aria-label="复位视角" title="复位视角" disabled>
+                    <svg viewBox="0 0 24 24"><path d="M5 9a8 8 0 1 1 .1 6M5 4v5h5" /></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="wrap" id="collection" aria-labelledby="list-title">
+        <div class="filterline">
+          <h2 id="list-title">乘机册 <span id="count" aria-live="polite"></span></h2>
+          <div class="filters">
+            <label class="search">
+              <svg viewBox="0 0 24 24">
+                <circle cx="10" cy="10" r="6.8" />
+                <path d="m15 15 6 6" />
+              </svg>
+              <input
+                type="search"
+                id="query"
+                aria-label="搜索注册号、机型或航司"
+                placeholder="搜索机号、机型或航司"
+                autocomplete="off"
+              />
+            </label>
+            <select aria-label="按航司筛选" id="airline">
+              <option value="">全部航司</option>
+            </select>
+            <select aria-label="按机型筛选" id="series">
+              <option value="">全部机型</option>
+            </select>
+          </div>
+        </div>
+        <div id="fleet"></div>
+        <div id="empty" hidden>没有找到匹配的飞机。<button id="clear">清除筛选</button></div>
+        <template id="entry">
+          <article>
+            <button class="show">
+              <img alt="" loading="lazy" width="824" height="378" decoding="async" />
+              <span class="caption"><strong></strong><span></span></span>
+              <span class="carrier"></span>
+            </button>
+            <a class="direct">起飞</a>
+          </article>
+        </template>
+        <footer><span>海峡之翼　/　Strait Wings</span><a href="#sky">回到顶部</a></footer>
+      </section>
+    </main>
+    <noscript>请启用 JavaScript 浏览乘机册并进行飞行模拟。</noscript>
+    <script type="module" src="./logbook.mjs"></script>
+  </body>
+</html>

@@ -1,5 +1,9 @@
 # 海峡之翼 · Strait Wings
 
+**[我坐过的飞机](https://hky1999.github.io/StraitWings/)**　·　**[直接玩网页版](https://hky1999.github.io/StraitWings/flight.html)**　·　[网页部署说明](docs/Pages.md)
+
+在乘机册里按注册号查找 80 架民航飞机，旋转模型、收放起落架，再驾驶同一架飞机从厦门高崎起飞。[军机机库](https://hky1999.github.io/StraitWings/hangar.html?section=airshow)单独展示，不计入乘机记录。
+
 **双击 `StraitWings.exe`** 直接进入游戏主菜单。按 **Enter** 开飞、**T** 进近、**L** 选机、**X** 进入厦门航线、**U** 进入「AI 全程飞行」。各模式在同一个游戏窗口内切换。首次运行需要几秒钟解包，主菜单会直接出现。
 
 | 想做什么 | 用鼠标 | 快捷键 |
