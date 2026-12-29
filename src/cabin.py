@@ -3,6 +3,7 @@
 from PIL import ImageDraw
 
 from .design import HALF, structure
+from .ng import NG_DOORS, NG_EXITS, ng_chart, window_height
 
 INK = (26, 43, 72)
 
@@ -58,7 +59,9 @@ def cabin_marks(im, series, length, wide, side):
 
 def ng_marks(d, side, scale):
     def xy(y, h):
-        return round(2048 + side * y * 2048 / HALF), round(scale * (320 - h * 106))
+        return round(2048 + side * y * 2048 / HALF), round(
+            scale * 640 * ng_chart(y, window_height(y) + h - 0.32)
+        )
 
     def rect(y, h, w, b, col, outline=None, r=0, pen=2):
         a, c = xy(y, h)
@@ -67,18 +70,11 @@ def ng_marks(d, side, scale):
             (a - w / 2, c - b / 2, a + w / 2, c + b / 2), r, fill=col, outline=outline, width=pen
         )
 
-    for i in range(-24, 24):
-        y = 0.513 * i + 0.46
-        if -0.95 < y < 1.21 or (side == -1 and 7.8 < y < 8.3):
-            continue
-        rect(y, 0.32, 29, 45, (188, 196, 201), (211, 214, 217), 11)
-        rect(y, 0.32, 24, 39, INK, (64, 77, 95), 9)
-        rect(y, 0.38, 19, 20, (57, 79, 103), r=6)
-    for y in (-0.61, 0.41):
+    for y in NG_EXITS:
         rect(y, 0.16, 70, 125, None, (164, 176, 188), 13)
         rect(y, 0.32, 27, 41, INK, (135, 142, 161), 9)
         rect(y, 0.64, 22, 5, (175, 78, 65))
-    for y in (-12.36, 14.75):
+    for y in NG_DOORS:
         rect(y, 0.12, 83, 209, None, (171, 177, 187), 17, 3)
         rect(y, 0.45, 17, 17, INK, r=8)
         rect(y, 0.24, 43, 6, (90, 103, 119), r=2)

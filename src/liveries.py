@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 from .cabin import cabin_marks
 from .fleet import resolve
 from .mesh import font, texture
+from .ng import ng_chart, window_height
 from .paint import BLUE, BODY, CZ, INK, egret, kapok
 
 RED = "#df1834"
@@ -319,6 +320,9 @@ def fuselage(s, reg):
                     line(x, y + 61, 80 * q + 40, BODY)
         elif p == "china":
             top = 331 if jumbo else 380 if series == "C919" else 368
+            if series in ("737-800", "737 MAX 8"):
+                station = max(-12.8, min(12.7, length * (0.5 - t)))
+                top = round(768 * ng_chart(station, window_height(station) - 0.308))
             gap = 19 if jumbo else 34
             depth = 32 if jumbo else 37
             line(x, top, 8, NAVY)

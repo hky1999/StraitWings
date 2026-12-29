@@ -1,15 +1,15 @@
 """Shared 737-800 and 737-8 body, flight controls and open main wheel wells. Metres, +Y nose, +Z up. Origin on ground beneath the cabin."""
 
-from math import atan2, cos, pi, sin, sqrt, tau
+from math import acos, atan2, copysign, cos, pi, sin, sqrt, tau
 
 from panda3d.core import Vec3
 
 from .design import BODY, HALF, HEIGHT, SPAN
 from .joints import ALLOY, DARK, GLASS, METAL, TIRE, Hinge
+from .max_tip import MAX_JOIN, advanced_tip
 from .mesh import WHITE, Mesh
 from .power import nacelle
 from .wheels import bogie
-from .wing import winglet
 
 # Station, half breadth, crown, keel. Extra stations around the windshield and radome.
 STATIONS = [
@@ -60,6 +60,65 @@ def shell(y, angle, side, extra=0):
                 (u + lower) / 2 + ((u - lower) / 2 + extra) * cos(angle),
             )
     raise ValueError(y)
+
+
+NG_DOORS = (-12.36, 14.75)
+NG_EXITS = (-0.61, 0.41)
+
+
+def window_stations(side):
+    # Centres are measured from the pressure shell origin. Leave a blank frame
+    # at the entry doors and at both overwing escape hatches.
+    for start, count, step in [(-11.47, 21, 0.505), (1.197, 23, 0.513)]:
+        for i in range(count):
+            y = start + i * step
+            if side < 0 and 7.8 < y < 8.3:
+                continue
+            yield y
+
+
+def window_height(y):
+    return 3.36 + 0.065 * max(0, (-y - 9) / 2.5) ** 2
+
+
+def ng_chart(y, z):
+    # Map a horizontal waterline to the polar UV chart on the narrowing tail.
+    high = shell(y, 0, 1)[2]
+    low = shell(y, pi, 1)[2]
+    return acos(max(-1, min(1, (2 * z - high - low) / (high - low)))) / pi
+
+
+def cabin_glazing(root):
+    if not root.find("**/NG cabin glass").isEmpty():
+        return
+    trim, glass = Mesh(), Mesh()
+    for side in (-1, 1):
+        for y in window_stations(side):
+            center = window_height(y)
+
+            def rim(w, h, offset, side=side, y=y, center=center):
+                points = []
+                for i in range(33):
+                    a = i * pi / 16
+                    u, v = cos(a), sin(a)
+                    station = y + w * copysign(abs(u) ** 0.70, u)
+                    z = center + h * copysign(abs(v) ** 0.70, v)
+                    x = shell(station, pi * ng_chart(station, z), side)[0]
+                    points.append((x + side * offset, station, z))
+                return points
+
+            trim.grid(
+                [rim(0.148, 0.208, 0.0015), rim(0.137, 0.197, 0.008)], (182, 194, 204), loop=True
+            )
+            inside = rim(0.119, 0.179, 0.004)
+            trim.grid([rim(0.137, 0.197, 0.008), inside], DARK, loop=True)
+            mid = rim(0.089, 0.135, 0.005)
+            glass.grid([inside, mid], GLASS, loop=True)
+            p = rim(0, 0, 0.006)[0]
+            for a, b in zip(mid, mid[1:], strict=False):
+                glass.face([p, a, b], GLASS, normal=(side, 0, 0))
+    trim.finish(root, "NG window frames")
+    glass.finish(root, "NG cabin glass", kind=7)
 
 
 def windscreen(body, root, m, side):
@@ -600,12 +659,13 @@ class Wing:
             self.trim.content, s, True, 0.35, 7.175, 0.707, 1, "elevator", BODY, True
         )
         self.slats, self.flaps, self.spoilers = [], [], []
-        cuts = [1.43, 3.45, 5.7, 8.35, 11.05, 13.65, 16.8]
+        tip = MAX_JOIN if rig.spec["tip"] == "split" else 16.8
+        cuts = [1.43, 3.45, 5.7, 8.35, 11.05, 13.65, tip]
         for a, b in zip(cuts, cuts[1:], strict=False):
             self.slats.append(
                 panel(root, s, False, a, b - 0.012, 0, 0.13, "leading edge", ALLOY, True)
             )
-        for a, b in [(1.33, 5.7), (5.7, 12.95), (12.95, 16.8)]:
+        for a, b in [(1.33, 5.7), (5.7, 12.95), (12.95, tip)]:
             panel(root, s, False, a, b, 0.13, 0.727, "wing box", (193, 202, 213))
             if b <= 12.95:
                 f = panel(root, s, False, a, b - 0.015, 0.732, 0.89, "main flap", ALLOY, True)
@@ -639,15 +699,7 @@ class Wing:
             fairing.finish(arm.content, "flap track fairing")
             m.tube((a * s, p[1] + 0.8, z0), (a * s, p[1], z0), 0.032, ALLOY, 14, 0.155)
         if rig.spec["tip"] == "split":
-            front, back, z, _ = plan(16.8, False)
-            winglet(rig, s, 16.8, front, z, front - back)
-            m.tube(
-                (s * 16.76, front, z + 0.11),
-                (s * 16.86, front - 0.09, z + 0.14),
-                0.069,
-                (247, 41, 29) if s < 0 else (5, 241, 180),
-                8,
-            )
+            advanced_tip(rig, s, foil)
             return
         # Continuous rising, swept winglet. White inside and out on the reference.
         rows = []

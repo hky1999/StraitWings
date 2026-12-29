@@ -232,13 +232,6 @@ def winglet(rig, s, base, y, h, chord):
             (0.963, 1.46, 2.682, 0.313, 1.43),
             (1, 1.54, 2.756, 0.248, 1.43),
         ],
-        "split": [
-            root,
-            (0.174, 0.1, 0.05, 0.932, 0.4),
-            (0.58, 0.56, 1.25, 0.557, 1.11),
-            (0.89, 1.015, 2.061, 0.275, 1.16),
-            (0.963, 1.158, 2.22, 0.177, 1.14),
-        ],
     }
     if tip == "fence":
         high = 1.26 if rig.double else 0.787
@@ -249,10 +242,7 @@ def winglet(rig, s, base, y, h, chord):
             (0.41, 0.145, 0.347 * high, 0.85, pi * 0.5),
             (0.73, 0.786, high, 0.155, pi * 0.5),
         ]
-    stacks = [profiles[tip]]
-    if tip == "split":
-        stacks.append([root, (0.26, 0.195, -0.23, 0.745, -0.85), (1.0, 1.31, -0.725, 0.045, -0.62)])
-    for stack in stacks:
+    for stack in (profiles[tip],):
         rows = []
         uv = []
         for frac, dy, dz, k, roll in stack:
@@ -273,9 +263,7 @@ def winglet(rig, s, base, y, h, chord):
                     tex.append(
                         (
                             u,
-                            0
-                            if stack[-1][2] < 0
-                            else (dz - stack[0][2]) / (stack[-1][2] - stack[0][2]),
+                            (dz - stack[0][2]) / (stack[-1][2] - stack[0][2]),
                         )
                     )
             rows.append(row + [row[0]])
