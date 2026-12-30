@@ -1,8 +1,10 @@
 # 我坐过的飞机 · 网页乘机册
 
-[打开乘机册](https://hky1999.github.io/StraitWings/) · [高崎起飞](https://hky1999.github.io/StraitWings/flight.html?aircraft=B-5487&start=departure) · [选择跨海航线](https://hky1999.github.io/StraitWings/flight.html?start=routes)
+[打开乘机册](https://hky1999.github.io/StraitWings/) · [军机机库](https://hky1999.github.io/StraitWings/hangar.html?section=airshow) · [高崎起飞](https://hky1999.github.io/StraitWings/flight.html?aircraft=B-5487&start=departure) · [选择跨海航线](https://hky1999.github.io/StraitWings/flight.html?start=routes)
 
 首页按注册号展示我坐过的 80 架飞机，覆盖 17 家航空公司和 17 个机型系列。点击飞机卡片查看三维模型，拖动或按方向键旋转，双击复位。可以直接驾驶选中的飞机从厦门高崎起飞，或在「跨海航线」选择翔安或金门。网页中的航线是游戏任务，不代表我的真实乘机行程。
+
+乘机册和飞行首页顶部的 **军机机库** 都可直接打开 16 型军机。可输入 `歼20`、`歼35` 或样机编号，点击卡片预览或直接起飞。
 
 ![网页乘机册](previews/book-main.png)
 
@@ -33,12 +35,14 @@ node tools/build_pages.mjs
 | `flight.html?aircraft=B-1395&start=routes` | 国航 MAX 8 选择航线 |
 | `hangar.html` | 民航机库 |
 | `hangar.html?section=airshow` | 独立军机机库，机号不计入乘机册 |
+| `hangar.html?section=airshow&query=J35` | 比较舰载歼-35 和歼-35A |
+| `flight.html?aircraft=61223&start=departure` | 歼-20 起飞训练 |
 
 旧的 `?aircraft=…` 和 `?start=…` 链接仍会进入游戏。所有可发布文件使用相对路径。WebGL 2 不可用时乘机册显示静态预览，驾驶功能需要支持 WebGL 2 的浏览器。网页只按需载入所选飞机的三维机体和涂装，飞行控制在浏览器内完成。公开站点没有桌面端的 JSBSim、NPU 预测或 Game2Player 服务，自动驾驶使用网页规则控制器。
 
 ## 发布范围与检查
 
-本版包含 662 个文件，约 78 MiB。民航和[军机机库](AIRSHOW.md)按需加载 38 套三维网格。50 项网页测试覆盖 80 架民航和 16 型军机前往两个目的地的 192 次航线模拟。机型参数见 [handling.mjs](../web/handling.mjs)。
+本版包含 672 个文件，约 81 MiB。民航和[军机机库](AIRSHOW.md)按需加载 38 套三维网格。51 项网页测试覆盖 80 架民航和 16 型军机前往两个目的地的 192 次航线模拟。机型参数见 [handling.mjs](../web/handling.mjs)。
 
 乘机册会在三维模型下载期间先展示所选飞机的缩略图。发布时每架飞机的涂装会打成独立的 JSON 文件，内含原始 WebP 图像，换机时按需加载。以 B-5487 为例，7 张贴图只需一次请求。原始图片作为旧版缓存和网络出错时的后备。桌面模式继续使用独立贴图。
 

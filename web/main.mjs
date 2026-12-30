@@ -221,6 +221,7 @@ function showDialog(kind) {
         ['J / K · B · Z', '配平 · 扰流板 · 地面反推'],
         ['空格 · I', '刹车 · 示范 / 接管'],
         ['C · 鼠标拖动 · 滚轮', '换视角 · 环绕 · 缩放'],
+        ['L · F4', '当前机库 · 军机机库'],
         ['Esc · R · M', '暂停 · 重试 · 主菜单'],
       ]
         .map((r) => row(...r))
@@ -316,7 +317,8 @@ const flyKeys = [
 ];
 function act(code) {
   if ($('routes').open) return;
-  if (!modal && code === 'KeyL') return $('hangar').click();
+  if (!modal && code === 'KeyL') return $(plane?.military ? 'airshow' : 'hangar').click();
+  if (!modal && code === 'F4') return $('airshow').click();
   if (!ready) return;
   if (modal) {
     if (code === 'Escape' || code === 'Enter' || code === 'KeyP' || code === 'KeyH') {
@@ -374,7 +376,7 @@ window.addEventListener('keydown', (e) => {
     document.activeElement.matches(':focus-visible')
   )
     return;
-  if (flyKeys.includes(e.code) || e.code === 'Enter') e.preventDefault();
+  if (flyKeys.includes(e.code) || ['Enter', 'F4'].includes(e.code)) e.preventDefault();
   if (!e.repeat) act(e.code);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -638,7 +640,7 @@ async function start() {
     reg = selection(catalog);
     plane = catalog[reg];
     $('logbook').href = './logbook.html?show=' + encodeURIComponent(reg);
-    $('hangar').href = './hangar.html?aircraft=' + encodeURIComponent(reg);
+    $(plane.military ? 'airshow' : 'hangar').href += '&aircraft=' + encodeURIComponent(reg);
     $('registration').textContent = reg;
     $('operator').textContent = plane.operator;
     $('model').textContent = (plane.manufacturer === 'BOEING' ? 'Boeing ' : '') + plane.type;

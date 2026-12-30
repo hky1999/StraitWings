@@ -110,10 +110,14 @@ void main(){
     if(kind==6.) {frag=vec4(a,1.);return;}
     vec3 n=normalize(normal);
     if(dot(n,v)>0.)n=-n;
-    if(kind==7.){
+    if(kind==7. || kind==17.){
         vec3 r=reflect(v,n);
         float fres=pow(1.-abs(dot(n,v)),3.);
         vec3 glass=mix(vec3(.024,.06,.095),vec3(.14,.23,.285),smoothstep(-.35,1.,r.z));
+        if(kind==17.){
+            frag=vec4(glass+(.048+fres*.25)*sky(r),.40+fres*.48);
+            return;
+        }
         frag=vec4(glass+(.088+fres*.21)*sky(r)+.035*smoothstep(.28,.56,r.z),1.);
         return;
     }

@@ -222,15 +222,39 @@ def verify(g, fly_routes=False):
                 print("Completed:", result, flush=True)
                 assert name + " · 航程完成" in result
             else:
-                page("getElementById('auto').click()")
-                until(
-                    lambda page=page: "手动" in page("getElementById('crew').textContent"),
-                    "manual control",
-                )
-                page("getElementById('auto').click()")
-                until(
-                    lambda page=page: "规则" in page("getElementById('crew').textContent"), "resume"
-                )
+                # The model can finish loading before the first HUD frame.
+                # Check focus and the current state before clicking exactly once.
+                def click_assist(expected, evaluate=evaluate):
+                    return (
+                        evaluate(
+                            """
+                        ((d, expected) => {
+                            if (!d.getElementById('overlay').hidden) {
+                                if (d.getElementById('dialogTitle').textContent==='飞行暂停') {
+                                    d.querySelector('#dialogButtons button').click();
+                                    return 'resumed';
+                                }
+                                return 'blocked';
+                            }
+                            const btn=d.getElementById('auto');
+                            if (btn.disabled || btn.getAttribute('aria-pressed')!==expected) return 'waiting';
+                            btn.click();
+                            return 'clicked';
+                        })(document.querySelector('iframe').contentDocument, """
+                            + json.dumps(expected)
+                            + ")"
+                        )
+                        == "clicked"
+                    )
+
+                for expected, label in (("true", "手动"), ("false", "规则")):
+                    until(lambda exp=expected, click=click_assist: click(exp), "pilot button ready")
+                    until(
+                        lambda label=label, page=page: (
+                            label in page("getElementById('crew').textContent")
+                        ),
+                        "crew " + label,
+                    )
         from Microsoft.Web.WebView2.Core import CoreWebView2CapturePreviewImageFormat
         from System.IO import File
 
@@ -241,14 +265,101 @@ def verify(g, fly_routes=False):
             if pilot and fly_routes
             else ("embedded-ai.png" if pilot else "embedded.png")
         )
-        stream = File.Create(str(STATE / shot_name))
-        try:
-            shot = view.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream)
-            until(lambda shot=shot: shot.IsCompleted, "capture")
-            if shot.IsFaulted:
-                raise RuntimeError(str(shot.Exception))
-        finally:
-            stream.Dispose()
+
+        def capture(name, view=view):
+            stream = File.Create(str(STATE / name))
+            try:
+                shot = view.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream)
+                until(lambda shot=shot: shot.IsCompleted, "capture")
+                if shot.IsFaulted:
+                    raise RuntimeError(str(shot.Exception))
+            finally:
+                stream.Dispose()
+
+        capture(shot_name)
+        if not pilot and not fly_routes:
+
+            def inside(code, evaluate=evaluate):
+                return evaluate(
+                    "((d)=>{" + code + "})(document.querySelector('iframe').contentDocument)"
+                )
+
+            def link_visible(inside=inside):
+                return (
+                    inside("""
+                    const link=d.getElementById('airshow');
+                    if (!link) return false;
+                    const r=link.getBoundingClientRect();
+                    return r.width>0 && r.right<=d.defaultView.innerWidth && r.left>=0
+                        && link.contains(d.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+                """)
+                    == "true"
+                )
+
+            def narrow(evaluate=evaluate, link_visible=link_visible):
+                frame = "document.querySelector('iframe').style"
+                for width in (375, 320):
+                    evaluate(f"{frame}.setProperty('width','{width}px','important')")
+                    until(link_visible, "mobile airshow link", 10)
+                evaluate(frame + ".removeProperty('width')")
+
+            until(link_visible, "game airshow link")
+            narrow()
+            inside("d.getElementById('logbook').click()")
+            until(
+                lambda inside=inside: inside("return !!d.querySelector('nav #airshow')") == "true",
+                "logbook",
+            )
+            until(link_visible, "logbook airshow link")
+            capture("web-logbook.png")
+            narrow()
+            inside("d.getElementById('airshow').click()")
+            until(
+                lambda inside=inside: (
+                    inside("return d.getElementById('results')?.childElementCount") == "16"
+                ),
+                "web airshow roster",
+            )
+            until(
+                lambda inside=inside: (
+                    inside(
+                        "return [...d.querySelectorAll('#results img')].slice(0,4).every(i=>i.naturalWidth>0)"
+                    )
+                    == "true"
+                ),
+                "web previews",
+            )
+            capture("web-airshow.png")
+            assert (
+                inside("""
+                const q=d.getElementById('query');
+                q.value='歼20';q.dispatchEvent(new d.defaultView.Event('input'));
+                const cards=d.querySelectorAll('.choose');
+                return cards.length===1 && cards[0].href.includes('aircraft=61223');
+            """)
+                == "true"
+            )
+            inside("d.querySelector('.choose').click()")
+            until(rendered, "J-20 web preview", 60)
+            assert inside("return d.getElementById('registration').textContent") == "61223"
+            until(link_visible, "J-20 military menu")
+            capture("web-j20.png")
+            for variant in ("J35-N", "64061"):
+                inside("d.getElementById('airshow').click()")
+                until(
+                    lambda inside=inside: (
+                        inside("return d.getElementById('results')?.childElementCount") == "16"
+                    ),
+                    "flight to airshow",
+                )
+                inside(f"""d.querySelector('.choose[href*="aircraft={variant}"]').click()""")
+                until(rendered, "J-35 web preview", 60)
+                assert inside("return d.getElementById('registration').textContent") == variant
+                until(link_visible, "return to military menu")
+                capture(f"web-{variant}.png")
+            print(
+                "Web 320/375, logbook and flight to airshow, 61223 / J35-N / 64061 OK", flush=True
+            )
         print("Route rendered", pilot, view.Source, flush=True)
         evaluate('document.getElementById("home").click()')
         until(lambda: not g.routes.active, "return to game")

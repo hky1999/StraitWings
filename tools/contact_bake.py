@@ -44,10 +44,12 @@ def measure(mesh, reg):
     xyz = np.unique(xyz.round(4), axis=0)
     x, y, z = xyz.T.copy()
     indices = set()
-    for bank in range(0, 181, 6):
+    # Narrow fins and nozzle rims need a finer angular sweep than airliners.
+    increment = 3 if jet.military else 6
+    for bank in range(0, 181, increment):
         b = math.radians(bank)
         height = z * math.cos(b) - x * math.sin(b)
-        for pitch in range(-90, 91, 6):
+        for pitch in range(-90, 91, increment):
             a = math.radians(pitch)
             indices.add(int(np.argmin(height * math.cos(a) + y * math.sin(a))))
     # Exact limiting pitch of the lower aft shell, relative to the rear tyre.

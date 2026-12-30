@@ -130,6 +130,12 @@ export async function aircraft(scene, spec, { preview = false } = {}) {
     if (part === 'windscreen' || part==='canopy') {
       n.material.color.setRGB(0.62, 0.81, 0.96);
       n.material.emissive.setHex(0x142738);
+      if (part==='canopy') {
+        n.material.transparent=true;
+        n.material.depthWrite=false;
+        n.material.opacity=.49;
+        n.renderOrder=2;
+      }
     }
   });
   for (const group of [engines, tips]) {

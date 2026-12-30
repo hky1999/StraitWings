@@ -65,7 +65,7 @@ def main(airframe=None, target=None):
 
     def material(path):
         t = path.getTexture()
-        key = t or ("glass" if path.getName() in ("windscreen", "canopy") else "metal")
+        key = t or (path.getName() if path.getName() in ("windscreen", "canopy") else "metal")
         if t and target:
             key = ("slot", path.getName(), path.getTag("side"))
         if key in textures:
@@ -87,8 +87,11 @@ def main(airframe=None, target=None):
             doc["images"].append({"bufferView": view(buf.getvalue()), "mimeType": "image/png"})
             doc["textures"].append({"source": len(doc["images"]) - 1})
             pbr["baseColorTexture"] = {"index": len(doc["textures"]) - 1}
-        elif key == "glass":
+        elif key in ("windscreen", "canopy"):
             pbr.update(roughnessFactor=0.12, metallicFactor=0.35)
+            if path.getName() == "canopy":
+                mat["alphaMode"] = "BLEND"
+                pbr["baseColorFactor"] = [1, 1, 1, 0.49]
         idx = len(doc["materials"])
         textures[key] = idx
         doc["materials"].append(mat)

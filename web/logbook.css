@@ -125,6 +125,17 @@ nav {
   gap: 32px;
   font-weight: 600;
 }
+nav a { white-space: nowrap }
+#airshow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffda85;
+  padding-block: 9px;
+  text-shadow: 0 1px 6px #0a223a;
+}
+#airshow svg { fill: currentColor; stroke: none; transform: rotate(35deg) }
+#airshow:hover, #airshow:focus-visible { color: white }
 nav a:last-child,
 .launch a,
 .model-tools button,
@@ -688,10 +699,17 @@ footer {
     gap: 5px;
   }
 }
+@media (max-width: 580px) {
+  .wordmark { font-size: 0; gap: 0 }
+  nav { gap: clamp(10px, 3vw, 18px); font-size: 14px }
+  #airshow { gap: 4px }
+  nav a:last-child { padding: 7px 10px }
+}
+@media (max-width: 365px) {
+  #airshow svg { display: none }
+  nav { gap: 9px; font-size: 13px }
+}
 @media (max-width: 410px) {
-  nav a:first-child {
-    display: none;
-  }
   .wrap {
     width: 91%;
   }

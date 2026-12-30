@@ -1,8 +1,10 @@
 # 海峡之翼 · Strait Wings
 
-**[我坐过的飞机](https://hky1999.github.io/StraitWings/)**　·　**[直接玩网页版](https://hky1999.github.io/StraitWings/flight.html)**　·　[网页部署说明](docs/Pages.md)
+**[我坐过的飞机](https://hky1999.github.io/StraitWings/)**　·　**[直接玩网页版](https://hky1999.github.io/StraitWings/flight.html)**　·　**[军机机库](https://hky1999.github.io/StraitWings/hangar.html?section=airshow)**　·　[网页部署说明](docs/Pages.md)
 
-在乘机册里按注册号查找 80 架民航飞机，旋转模型、收放起落架，再驾驶同一架飞机从厦门高崎起飞。[军机机库](https://hky1999.github.io/StraitWings/hangar.html?section=airshow)单独展示，不计入乘机记录。
+在乘机册里按注册号查找 80 架民航飞机，旋转模型、收放起落架，再驾驶同一架飞机从厦门高崎起飞。乘机册和游戏首页顶部都有 **军机机库**。搜索 `歼20`、`歼35` 或机号即可选机，16 型军机单独展示，不计入个人乘机记录。
+
+[驾驶歼-20 61223](https://hky1999.github.io/StraitWings/flight.html?aircraft=61223&start=departure)　·　[查看舰载歼-35](https://hky1999.github.io/StraitWings/flight.html?aircraft=J35-N)　·　[查看歼-35A 64061](https://hky1999.github.io/StraitWings/flight.html?aircraft=64061)　·　[座舱、进气口和喷口对照](docs/previews/airshow-detail.jpg)
 
 **双击 `StraitWings.exe`** 直接进入游戏主菜单。按 **Enter** 开飞、**T** 进近、**L** 选民航、**F4** 选军机、**X** 进入厦门航线、**U** 进入「AI 全程飞行」。各模式在同一个游戏窗口内切换。首次运行需要几秒钟解包，主菜单会直接出现。
 
@@ -20,7 +22,7 @@
 
 **让 AI 从一座机场飞到另一座**　主菜单按 **U**，再按 **1** 飞厦门翔安或 **2** 飞金门尚义。也可以直接点击目的地。飞机从厦门高崎 05 起飞，进近、落地并滑跑到停稳。按 **I** 接管或恢复，点左上角 **返回主菜单** 退出航线。先按 **L** 选机，点击 **选用并回主菜单**，即可带上选中的注册号。模型未连接时会标明使用规则驾驶。[查看目的地选择画面](docs/previews/ai-destinations.png) · [两个机场的试飞记录](docs/rollout-trials.csv)
 
-**[网页版 · 厦门高崎机场](docs/Browser.md)**　[厦门场景](docs/previews/embedded.png)在游戏内打开，点左上角 **返回主菜单** 回到海岬湾。首页按 **L** 或点 **机库选机**，按机型、航司和机号组合筛选。**80 架民航** 和 **16 型军机** 都能驾驶，点列表上方的 **军机机库** 切换。点飞机图片预览机体，或点卡片下的 **起飞训练**、**进近着陆** 直接开飞。按 **X** 巡览机场和跨海桥，按 **I** 开关自动示范。
+**[网页版 · 厦门高崎机场](docs/Browser.md)**　[厦门场景](docs/previews/embedded.png)在游戏内打开，点左上角 **返回主菜单** 回到海岬湾。首页顶部并排显示 **民航机库** 和 **军机机库**。按 **L** 打开当前类别，按 **F4** 直达军机。**80 架民航** 和 **16 型军机** 都能驾驶。点飞机图片预览机体，或点卡片下的 **起飞训练**、**进近着陆** 直接开飞。按 **X** 巡览机场和跨海桥，按 **I** 开关自动示范。
 
 **[跨海航线](docs/Browser.md#跨海航线)**　在网页版首页选「跨海航线」，从厦门高崎起飞，在厦门翔安或金门尚义降落。按 **I** 可随时接管。在主菜单按 **U** 可直接选择 AI 航线。Game2Player 不可用时会提示并切换到规则驾驶。静态网站使用规则控制器。
 
@@ -131,7 +133,8 @@ cd StraitWings
 | F10 / F11 / F12 | 隐藏飞行界面 / 切换窗口 / 截图至 .local |
 | R / T / M | 重开当前任务 / 从进近开始 / 返回主菜单 |
 | Esc | 关闭帮助，飞行中暂停或继续，结算后返回主菜单，在首页退出 |
-| L | 打开机库选机 |
+| L | 进入机库选机 |
+| F4 | 打开军机机库 |
 | I | 切换手动与辅助驾驶，操作飞行按键可立即接管 |
 
 ### AI 辅助驾驶

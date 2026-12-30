@@ -805,7 +805,7 @@ main[data-mode='flight'] #shade {
   .tools button.nav { padding: 0 6px; font-size: 11px; }
   #flightTag { max-width: 40vw; }
 }
-#hangar {
+:is(#hangar, #airshow) {
   background: #ffce62;
   color: #10253b;
   padding: 0 19px;
@@ -819,7 +819,7 @@ main[data-mode='flight'] #shade {
   font-weight: 700;
   white-space: nowrap;
 }
-#hangar:hover {
+:is(#hangar, #airshow):hover {
   background: #ffe0a0;
 }
 #logbook { pointer-events:auto; text-decoration:none; color:white }
@@ -832,12 +832,12 @@ main[data-mode='flight'] #shade {
   font-weight: 500;
 }
 @media (max-width: 650px) {
-  #hangar {
+  :is(#hangar, #airshow) {
     height: 33px;
     padding: 0 11px;
     font-size: 12px;
   }
-  #hangar svg {
+  :is(#hangar, #airshow) svg {
     display: none;
   }
   .identity {
@@ -863,4 +863,32 @@ main[data-mode='flight'] #shade {
   header {
     justify-content: center;
   }
+}
+#airshow { color: #ffda85; background: #102539de; border: 1px solid #ffda85b8 }
+#airshow svg { transform: rotate(35deg); fill: currentColor; stroke: none }
+#airshow:hover, #airshow:focus-visible { color: #172433; background: #ffda85 }
+@media (max-width: 1000px) {
+  #logbook span { display: none }
+}
+@media (max-width: 790px) {
+  main[data-mode='home'] .tools { gap: 6px }
+  :is(#hangar, #airshow) { font-size: 13px; padding-inline: 12px; gap: 5px }
+}
+@media (max-width: 700px) {
+  main[data-mode='home'] .tools { gap: 4px }
+  :is(#hangar, #airshow) svg, #tour svg { display: none }
+  #tour, :is(#hangar, #airshow) { font-size: 12px; padding-inline: 9px }
+}
+@media (max-width: 545px) {
+  main[data-mode='home'] #logbook svg { display:none }
+  main[data-mode='home'] header { left: 3vw; right: 3vw }
+  main[data-mode='home'] #tour { width: 33px; padding: 0 }
+  #tour svg { display: block }
+  #tour span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+}
+@media (max-width: 410px) {
+  main[data-mode='home'] #full { display: none }
+  main[data-mode='home'] header { justify-content: space-between }
+  :is(#hangar, #airshow) { padding-inline: 7px }
+  #logbook b { font-size: .8rem }
 }

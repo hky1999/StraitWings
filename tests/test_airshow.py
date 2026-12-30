@@ -24,6 +24,9 @@ class AirshowTests(unittest.TestCase):
         self.assertEqual(find("su", unit="knights"), ["52", "RF-81706"])
         self.assertEqual(find("飞豹"), ["73177"])
         self.assertEqual(find("j35a"), ["64061"])
+        self.assertEqual(find("歼-20"), ["61223"])
+        self.assertEqual(find("歼35"), ["J35-N", "64061"])
+        self.assertEqual(find("歼轰7"), ["73177"])
         self.assertEqual(resolve("054")["series"], "Su-57")
         self.assertEqual(resolve("RF-81706")["series"], "Su-30SM")
         self.assertNotIn("Su-30MKK", AIRSHOW)
@@ -57,6 +60,34 @@ class AirshowTests(unittest.TestCase):
         outer = felon[int(0.71 * h) : int(0.78 * h), int(0.895 * w) : int(0.934 * w)]
         self.assertGreater(float(np.median(outer)), 180)
 
+    def test_twin_jet_detail_clearances(self):
+        for key in ("61223", "J35-N", "64061"):
+            with self.subTest(key=key):
+                jet = Airframe(NodePath("world"), reg=key)
+
+                def parts(name, root=jet.root):
+                    return list(root.findAllMatches("**/" + name))
+
+                for part in ("canopy rails", "seat and instrument hood", "chin glazing"):
+                    self.assertEqual(len(parts(part)), 1)
+                self.assertFalse(parts("canopy")[0].getDepthWrite())
+                self.assertEqual(len(parts("inlet lips")), 2)
+                self.assertEqual(len(parts("nozzle petals")), 2)
+                # The aft taper must clear the insides of both nozzles.
+                start = 0.92 if key == "61223" else 0.914 if key == "J35-N" else 0.916
+                inner = jet.spec["stations"][0] - (0.609 if key == "61223" else 0.528) * 0.835
+                for t in np.linspace(start, jet.sections[-1][0], 20):
+                    self.assertLess(jet.body(t, np.pi / 2, 1)[0], inner)
+                for command in (-1, 0, 1):
+                    f = Flight(mesh=jet.series, gear=0, airborne=True)
+                    f.elevator = command
+                    jet.update(f, 0.01)
+                    for panel in parts("all moving stabilizer"):
+                        lo, hi = panel.getTightBounds(jet.root)
+                        self.assertGreater(max(lo.x, -hi.x), jet.spec["stations"][0] + 0.42)
+                self.assertEqual(len(parts("all moving stabilizer")), 0 if jet.duck else 2)
+                jet.root.removeNode()
+
     def test_every_rig(self):
         root = NodePath("world")
         for key, shape in MILITARY.items():
@@ -64,6 +95,10 @@ class AirshowTests(unittest.TestCase):
                 jet = Airframe(root, reg=key)
                 mesh = shape["mesh"]
                 self.assertEqual(len(jet.fans), shape["engines"])
+                if not jet.large:
+                    bodies = jet.root.findAllMatches("**/nozzle petals")
+                    self.assertEqual(len(bodies), shape["engines"])
+                    self.assertFalse(jet.root.find("**/canopy").isEmpty())
                 self.assertGreater(len(geometry(mesh)["hull"]), 45)
                 self.assertTrue(jet.military)
                 self.assertEqual(jet.duck, mesh in ("J-10C", "J-20", "Su-30SM", "J-15T"))

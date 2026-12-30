@@ -12,7 +12,7 @@ async function init() {
     el('section').href='./hangar.html?section=civil';
     el('airline').setAttribute('aria-label','队伍');
     el('airline').options[0].textContent='全部队伍';
-    el('query').placeholder='搜索机号、机型或队伍';
+    el('query').placeholder='搜索机号、机型或队伍，如 歼-20';
   }
   el('back').href = el('return').href = url(current);
   el('back').textContent = '←　返回飞行首页　·　' + current;

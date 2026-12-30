@@ -22,8 +22,8 @@ red = (191, 43, 44)
 materials = {}
 
 
-def material(rgb, tex=None):
-    key = tuple(rgb), tex
+def material(rgb, tex=None, glass=False):
+    key = tuple(rgb), tex, glass
     if key not in materials:
         mat = bpy.data.materials.new(tex or "Paint " + str(tuple(rgb)))
         mat.use_nodes = True
@@ -31,6 +31,10 @@ def material(rgb, tex=None):
         mat.diffuse_color = tuple((c / 255) ** 2.2 for c in rgb[:3]) + (1.0,)
         base.inputs["Base Color"].default_value = mat.diffuse_color
         base.inputs["Roughness"].default_value = 0.34
+        if glass:
+            mat.diffuse_color = tuple(mat.diffuse_color[:3]) + (0.48,)
+            base.inputs["Alpha"].default_value = 0.48
+            base.inputs["Roughness"].default_value = 0.129
         if tuple(rgb) == steel:
             base.inputs["Metallic"].default_value = 0.74
         if tex:
@@ -82,7 +86,7 @@ def build_source(i, entry, objs):
             rgb = tuple(entry["rgba"][tri[0]][:3])
             if rgb not in palette:
                 palette[rgb] = len(palette)
-                mesh.materials.append(material(rgb, entry.get("texture")))
+                mesh.materials.append(material(rgb, entry.get("texture"), name == "canopy"))
             face.material_index = palette[rgb]
     ob = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(ob)

@@ -4,7 +4,9 @@
 
 在[桌面主菜单](previews/home-unified.png)点击右上方的 **军机机库**，或按 **F4**。下拉选择机型、队伍，也可以输入机号。单击列表后拖动检查机体，在右侧调整起落架、襟翼和操纵面。按 **F5** 直接起飞。要试进近或跨海航线，选 **选用并回主菜单** 后按 **T** 或 **U**。飞行中按 **I** 切换手动和辅助，**M** 回主菜单。
 
-在网页版按 **L** 进入机库，点 **军机机库**。点图片查看模型，或直接选起飞、进近。静态入口为 `hangar.html?section=airshow`，指定飞机可用 `index.html?aircraft=054`。
+在[乘机册](https://hky1999.github.io/StraitWings/)或[游戏首页](https://hky1999.github.io/StraitWings/flight.html)顶部点 **[军机机库](https://hky1999.github.io/StraitWings/hangar.html?section=airshow)**。在游戏页也可以按 **F4**。输入 `歼35` 可同时看到舰载歼-35 和空军歼-35A。点图片拖动查看飞机，或点 **起飞训练**、**进近着陆** 直接开飞。按 **L** 返回当前类别的机库，按 **M** 返回游戏主菜单。
+
+[游戏首页中的军机入口](previews/web-j20.png) · [军机机库筛选](previews/web-airshow.png)
 
 ![在桌面版选择军机](previews/airshow-list.png)
 
@@ -24,7 +26,7 @@
 | [J-11B](../web/assets/airshow/70203.webp) | 中国空军 | 70203 | [实机参考](https://www.jetphotos.com/photo/8506154) |
 | [J-15T](../web/assets/airshow/1518.webp) | 中国海军 | 1518 | [实机参考](https://www.jetphotos.com/photo/11575495) |
 | [J-16](../web/assets/airshow/71001.webp) | 中国空军 | 71001 | [实机参考](https://www.jetphotos.com/photo/11578074) |
-| [J-20](../web/assets/airshow/61223.webp) | 中国空军 | 61223 | [实机参考](https://www.jetphotos.com/photo/11550813) |
+| [J-20](../web/assets/airshow/61223.webp) | 中国空军 | 61223 | [实机参考](https://www.jetphotos.com/photo/11538136) |
 | [J-35](../web/assets/airshow/J35-N.webp) | 中国海军 | 机号未确认 | [实机参考](https://english.news.cn/20250922/f51d39ef905b4a9db58549108f38337d/c.html) |
 | [J-35A](../web/assets/airshow/64061.webp) | 中国空军 | 64061 | [实机参考](https://www.jetphotos.com/photo/12296034) |
 | [Y-20A](../web/assets/airshow/20247.webp) | 中国空军 | 20247 | [实机参考](https://www.jetphotos.com/photo/11574149) |
@@ -32,6 +34,30 @@
 | [JH-7A 飞豹](../web/assets/airshow/73177.webp) | 中国空军 | 73177 | [实机参考](https://www.jetphotos.com/photo/10813740) |
 
 [新加坡空军装备表](https://www.rsaf.gov.sg/rsaf-forces/aircraft/)列出 F-15SG 和 F-16C/D/D+。本机库选用有实拍依据的 8325 与 677。F/A-18D 采用马来西亚 M45-07，已去掉试作的新加坡涂装。
+
+## 歼-20 与歼-35 的外形对照
+
+从左到右依次为 [歼-20 61223](https://hky1999.github.io/StraitWings/flight.html?aircraft=61223)、[舰载歼-35](https://hky1999.github.io/StraitWings/flight.html?aircraft=J35-N)、[歼-35A 64061](https://hky1999.github.io/StraitWings/flight.html?aircraft=64061)。每行使用相同方位和按机长换算的相机距离。点图可放大查看游戏内的机头、进气口、座舱和喷口。
+
+[![军机细节对照](previews/airshow-detail.jpg)](previews/airshow-detail.jpg)
+
+| 观察位置 | 本版模型 | 实拍参照 |
+|---|---|---|
+| 歼-20 机头和座舱 | 较长的折线机鼻，沿机身曲面铺设舱盖边框，鼻下增加分面玻璃。侧面进气口有凸起的内壁和连续的上缘 | [61223](https://www.jetphotos.com/photo/11538136) · [长春航展前侧视角](https://commons.wikimedia.org/wiki/File:J-20_at_Changchun_Air_Show_20250921.jpg) |
+| 歼-20 机背和机翼 | 鸭翼、主翼和垂尾采用浅色边缘。大块灰色区域延伸到机背，机徽按统一比例投影到上下翼面 | [俯视机背](https://commons.wikimedia.org/wiki/File:J-20_at_CCAS2022_%2820220827103424%29.jpg) |
+| 歼-35 和歼-35A | 较短且略向下的机鼻、较高的舱后整流段和独立平尾。舰载型有翼折线、双前轮及牵引杆，空军型用单前轮。两型分别设置翼展和尾翼轮廓 | [新华社舰载机组图](https://english.news.cn/20250922/f51d39ef905b4a9db58549108f38337d/c.html) · [歼-35A 64061](https://www.jetphotos.com/photo/12296034) · [机腹与双喷口](https://commons.wikimedia.org/wiki/File:J-35%27s_belly.jpg) |
+
+按照片能看到的外形制作舱盖、座椅、仪表罩、进气口和分瓣喷口。尺寸、座舱内部和喷口分瓣属于游戏近似。不同批次的喷口、涂装深浅与识别标记可能有差异。无对应机号的视角借用同型机照片，未推断舰载歼-35 的机号。
+
+## 逐型检查
+
+[![十六型军机同角度预览](previews/airshow-16.jpg)](previews/airshow-16.jpg)
+
+- **歼-10C、F-16D** 采用不同的机腹进气口轮廓，分别检查单座、双座舱盖与前轮舱门的贴合。参见[歼-10C 前机身](https://commons.wikimedia.org/wiki/File:J-10C_at_Changchun_Air_Show_20250921.jpg)与表中 677。
+- **歼-11B、歼-15T、歼-16** 分开处理深色、灰色和浅灰色雷达罩。歼-15T 保留鸭翼、折翼接缝和双前轮。参见[珠海航展歼-15T](https://commons.wikimedia.org/wiki/File:Two_J-15Ts_and_a_J-15D_in_Zhuhai_airshow_2024.jpg)。
+- **歼轰-7A、轰-6K、运-20A** 分别检查机号位置、尾翼和机徽。飞豹采用黄色前机号，轰-6K 采用红色前机号，运-20A 采用小号浅色尾号。
+- **F-15SG、F/A-18D** 检查双座舱盖、双垂尾及喷口。8325 保留棋盘格尾帽，M45-07 使用红色尾帽、深色垂尾和简化的队徽。
+- **苏-57、苏-30SM、苏-35S** 复查上下表面的图案方向和垂尾内外侧，缩短穿入喷口的垂尾根部，见下方各机号的参考角度。
 
 ## 对照实机看涂装
 
@@ -52,12 +78,12 @@
 
 桌面版为这 16 型飞机各生成一份 JSBSim 配置。机体尺度、推力、质量、进近和抬轮速度按机型配置，阻力、升力、失速和操纵响应按游戏训练情景估算。座舱采用通用仪表。起降、接地变形和飞行辅助可以体验，未验证真实飞行包线、材料强度或高迎角特性。这里不提供武器、作战系统或舰载弹射与拦阻。现有 NPU 短时预测网络只在 22 个民航构型上训练，军机不使用这一预测。网页版通过独立的机型参数模拟飞行。
 
-- `assets/airshow.json` 管机体尺寸和飞行参数，`assets/military.json` 维护机号、队伍和公开参考。几何、贴图和座舱分别位于 `src/military.py`、`src/milpaint.py` 和 `src/display_deck.py`。
+- `assets/airshow.json` 管机体尺寸和飞行参数，`assets/military.json` 维护机号、队伍和公开参考。`src/military.py` 和 `src/jet_detail.py` 生成机体，`src/milpaint.py` 管理涂装，`src/display_deck.py` 绘制驾驶视角。网页版从同一套机体导出。
 - 在项目根目录、已安装游戏依赖的环境下按以下顺序重建。最后一行在装有 Blender Python 模块的环境中运行，会创建可编辑的 `dist/054.blend`。替换机号可导出其他机体。
 
 ```powershell
 python -m tools.build_fdm
-python -m tools.airshow_review --bake --folder airshow
+python -m tools.airshow_review --bake --details --folder airshow
 python -m tools.browser_airshow .local/airshow
 python -m tools.stage 054
 python tools/blender_build.py 054

@@ -16,7 +16,8 @@ export function selection(records, search = location.search) {
   return Object.hasOwn(records, key) ? key : Object.hasOwn(records,'054') ? '054' : 'B-5487';
 }
 export function filterFleet(records, series, airline, query) {
-  const clean = (s) => s.toUpperCase().replace(/[-\s/]/g, '').replace('FA18','F18');
+  const clean = (s) => s.toUpperCase().replace(/[-\s/]/g, '').replace('FA18','F18')
+    .replace(/^歼轰/,'JH').replace(/^歼/,'J').replace(/^运/,'Y').replace(/^轰/,'H');
   const q = clean(query);
   return Object.entries(records).filter(([reg, a]) => {
     if ((series && a.series !== series) || (airline && a.operator !== airline)) return false;

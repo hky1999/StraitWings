@@ -43,6 +43,12 @@ test('The airshow hangar has separate models and does not add passenger records'
       assert(existsSync(join(output, 'assets/airshow', name)), id + ' / ' + name);
   }
 });
+test('Both home pages open the military hangar in one click, even before WebGL starts', () => {
+  for (const page of ['index.html', 'logbook.html', 'flight.html']) {
+    assert.match(text(page), /<a id="airshow"[^>]*href="\.\/hangar\.html\?section=airshow"[^>]*>[\s\S]*?军机机库\s*<\/a>/);
+  }
+  assert.match(text('flight.html'), /href="\.\/hangar\.html\?section=civil"/);
+});
 test('Each aircraft can fetch its exact paint in a single request on Pages', () => {
   for (const folder of ['fleet', 'airshow']) {
     const base = 'assets/' + folder + '/';

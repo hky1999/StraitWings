@@ -2,9 +2,8 @@
 
 from functools import lru_cache
 from math import cos, pi, sin
-from random import Random
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from .airshow import MILITARY
 from .mesh import font, texture
@@ -67,10 +66,22 @@ def insignia(d, code, x, y, r, subtle=False):
         )
     elif code == "my":
         d.ellipse((x - r, y - r, x + r, y + r), fill="#162946", outline=LIGHT, width=3)
-        star(d, x, y, r * 0.81, "#ecbc28")
+        gold = "#eaba35"
+        d.ellipse((x - 0.72 * r, y - 0.61 * r, x + 0.49 * r, y + 0.61 * r), gold)
+        d.ellipse((x - 0.52 * r, y - 0.53 * r, x + 0.53 * r, y + 0.53 * r), "#162946")
+        d.polygon(
+            [
+                (
+                    x + r * (0.264 + sin(i * pi / 14) * (0.235 if i % 2 else 0.434)),
+                    y - r * cos(i * pi / 14) * (0.235 if i % 2 else 0.434),
+                )
+                for i in range(28)
+            ],
+            gold,
+        )
     else:
-        c = "#b6c0c5" if subtle else RED
-        k = "#909fa6" if subtle else "#ffcb65"
+        c = "#88949d" if subtle else RED
+        k = "#b8c0c3" if subtle else "#ffcb65"
         d.rectangle(
             (x - 1.95 * r, y - 0.237 * r, x + 1.95 * r, y + 0.237 * r),
             fill=c,
@@ -262,6 +273,160 @@ def plan_texture(key):
     return mapped(plan(key))
 
 
+def flight_surface(a, base, subtle):
+    """Dorsal and ventral charts at the same scale, including the flap tracks."""
+    jet, code = a["mesh"], a["paint"]
+    span, length = a["span"] / 2, a["length"]
+    px = min(81, 1520 / length)
+    w, h = round(span * px), round(length * px)
+    im = Image.new("RGB", (w, h * 2), base)
+    d = ImageDraw.Draw(im)
+    lead, trail, tip, back = a["wing"]
+    root = 0.31 * a["width"]
+
+    def pos(u, v, side=0):
+        f = lead * (1 - u) + tip * u
+        b = trail * (1 - u) + back * u
+        return (round((root + (span - root) * u) * px), round(h * (f + (b - f) * v + side)))
+
+    def patch(points, color):
+        d.polygon([pos(*p) for p in points], color)
+
+    def edge(points, color, width, side=0):
+        d.line([pos(u, v, side) for u, v in points], color, width, joint="curve")
+
+    if jet == "J-20":
+        patch(
+            [
+                (0.06, 0),
+                (0.22, 0.14),
+                (0.43, 0.23),
+                (0.57, 0.39),
+                (0.46, 0.53),
+                (0.31, 0.49),
+                (0.22, 0.69),
+                (0.09, 0.61),
+            ],
+            "#7b858e",
+        )
+        patch(
+            [
+                (0.42, 0.024),
+                (0.61, 0.09),
+                (0.81, 0.08),
+                (1, 0.18),
+                (1, 1),
+                (0.78, 0.91),
+                (0.619, 0.73),
+                (0.57, 0.564),
+                (0.60, 0.37),
+                (0.46, 0.24),
+            ],
+            "#707b86",
+        )
+        patch(
+            [
+                (0.14, 0.652),
+                (0.316, 0.62),
+                (0.415, 0.673),
+                (0.557, 0.87),
+                (0.68, 0.94),
+                (0.72, 1),
+                (0.23, 1),
+            ],
+            "#858f98",
+        )
+    elif jet in ("J-35A", "J-35"):
+        patch([(0.13, 0.057), (0.715, 0.063), (0.445, 0.33), (0.17, 0.386)], "#919ca4")
+        patch([(0.62, 0.69), (0.942, 0.64), (0.951, 0.93), (0.815, 0.95)], "#87939c")
+    elif jet in ("F-16D", "F/A-18D"):
+        patch(
+            [
+                (0.069, 0.04),
+                (0.29, 0.082),
+                (0.556, 0.186),
+                (0.759, 0.53),
+                (0.791, 0.66),
+                (0.621, 0.75),
+                (0.449, 0.619),
+                (0.26, 0.734),
+                (0.079, 0.55),
+            ],
+            "#76818c" if jet == "F-16D" else "#57616b",
+        )
+    if jet == "J-20":
+        im = im.filter(ImageFilter.GaussianBlur(px * 0.067))
+        d = ImageDraw.Draw(im)
+    for side in (0, 1):
+        for u in (0.214, 0.568, 0.813):
+            edge([(u, 0.025), (u, 0.72)], "#727c85", 1, side)
+        edge([(0.1, 0.132), (1, 0.132)], "#747f88", 1, side)
+        edge([(0.09, 0.727), (1, 0.727)], "#5e6973", 1, side)
+        if jet in ("J-20", "J-35", "J-35A"):
+            edge(
+                [(0.09, 0), (0.917, 0), (1, 0.07)],
+                "#c7ccca" if jet == "J-20" else "#abb4b8",
+                int(px * (0.30 if jet == "J-20" else 0.157)),
+                side,
+            )
+            edge(
+                [(0.916, 1), (1, 0.602 if jet == "J-20" else 0.693), (1, 0.067)],
+                "#c4c9ca" if jet == "J-20" else "#a3afb5",
+                int(px * 0.184),
+                side,
+            )
+            edge([(0.23, 0.998), (0.917, 0.998)], "#b3bdbe", int(px * 0.094), side)
+        if jet in ("J-35", "J-15T", "F/A-18D"):
+            fold = 0.633 if jet == "J-15T" else 0.711
+            edge([(fold, 0), (fold, 1)], "#58616b", 2, side)
+        if jet not in ("F-16D", "F-15SG") or not side:
+            p = 0.774 if jet in ("J-35", "J-35A", "J-20") else 0.711
+            radius = min(0.078 * span, 0.47 if span < 10 else 0.75) * px
+            insignia(d, code, *pos(p, 0.453, side), radius, subtle)
+    return mapped(im)
+
+
+def malaysia_tail(d, at, number):
+    # Red fin cap, flag, dark squadron shield and a narrow light serial.
+    d.rectangle((0, 0, 512, 512), "#343e4d")
+    d.rectangle((0, 0, 512, 53), "#c92431")
+    x, y = at(0.386, 0.19)
+    for j, c in enumerate(("#193051", "#ecbb25", "#193051")):
+        d.rectangle((x + 16 * j, y - 20, x + 16 * j + 16, y + 20), c)
+    x, y = at(0.50, 0.405)
+    d.ellipse((x - 84, y - 81, x + 84, y + 81), fill="#982534", outline="#daaf63", width=4)
+    d.ellipse((x - 67, y - 64, x + 67, y + 64), fill="#273144")
+    ivory = "#d2d3c6"
+    d.polygon(
+        [
+            (x + i, y + j)
+            for i, j in [
+                (-46, -39),
+                (-29, -29),
+                (0, -39),
+                (29, -29),
+                (46, -39),
+                (37, 12),
+                (0, 41),
+                (-37, 12),
+            ]
+        ],
+        ivory,
+    )
+    for s in (-1, 1):
+        for i in range(3):
+            d.polygon(
+                [
+                    (x + s * 36, y - 23 + 14 * i),
+                    (x + s * (5 + 7 * i), y - 11 + 12 * i),
+                    (x + s * 33, y - 11 + 14 * i),
+                ],
+                "#253043",
+            )
+    d.polygon([(x - 9, y + 10), (x + 9, y + 10), (x, y + 19)], "#343e4d")
+    d.text(at(0.49, 0.715), number, fill=LIGHT, font=font(44, "arialbd.ttf"), anchor="mm")
+
+
 @lru_cache(90)
 def chart(key, name, s):
     a = MILITARY[key]
@@ -292,13 +457,42 @@ def chart(key, name, s):
                 pen.line((0, row, 256, row), "#45474a", 3)
             return mapped(nacelle)
     if dim:
-        base = "#637483" if jet == "Y-20A" else "#75808d"
+        base = {
+            "Y-20A": "#626d79",
+            "J-20": "#929ca4",
+            "J-16": "#929da7",
+            "J-35": "#929da6",
+            "J-35A": "#8e99a2",
+        }[jet]
     if jet == "H-6K":
         base = "#c8cdcf"
     hull = name == "airshow hull"
     fin = name == "airshow fin"
     wing = name == "airshow wing"
-    w, h = (2048, 384) if hull else (512, 512) if fin or wing else (32, 32)
+    if wing:
+        return flight_surface(a, base, dim)
+    if name == "inlet cheek" and jet in ("J-35", "J-35A"):
+        im = Image.new("RGB", (512, 512), base)
+        d = ImageDraw.Draw(im)
+        # Legible on the outside of the cheek, clear of the cockpit rails.
+        insignia(d, code, 202, 397, 43, True)
+        return mapped(im)
+    if name == "engine case" and jet in ("J-20", "J-35", "J-35A"):
+        image = Image.new("RGB", (512, 512), base)
+        d = ImageDraw.Draw(image)
+        d.line((476, 458, 503, 431, 476, 402), "#c5cbcd", 4)
+        d.line((487, 398, 487, 366), "#747f86", 3)
+        d.line((490, 398, 490, 366), "#bcc2c2", 2)
+        d.rectangle((492, 452, 495, 468), "#c9cabe")
+        d.rectangle((0, 0, 512, 19), "#63696d")
+        return mapped(image)
+    if jet == "J-20" and name == "foreplane":
+        im = Image.new("RGB", (512, 512), "#77838d")
+        d = ImageDraw.Draw(im)
+        d.line((0, 10, 512, 10, 501, 512), "#c7cdcd", 26)
+        d.line((0, 502, 512, 502), "#acb6b9", 16)
+        return mapped(im)
+    w, h = (2048, 384) if hull else (512, 512) if fin else (32, 32)
     im = Image.new("RGB", (w, h), base)
     d = ImageDraw.Draw(im)
 
@@ -311,24 +505,49 @@ def chart(key, name, s):
     def polygon(pts, c):
         d.polygon([at(*p) for p in pts], c)
 
-    if jet in ("J-20", "J-35A", "J-16") and (wing or hull or fin):
-        rng = Random(54)
-        colors = ("#929daa", "#65717f", "#818d98")
-        for _ in range(88):
-            x = rng.random() * w
-            y = rng.random() * h
-            n = rng.uniform(0.019, 0.135) * h
-            if rng.random() < 0.32:
-                d.polygon(
-                    [
-                        (x, y),
-                        (x + 2 * n, y - 0.19 * n),
-                        (x + n, y + n),
-                        (x - 0.63 * n, y + 0.79 * n),
-                    ],
-                    rng.choice(colors),
-                )
     if hull:
+        if jet == "J-20":
+            polygon(
+                [
+                    (0.254, 0),
+                    (0.46, 0),
+                    (0.481, 0.218),
+                    (0.416, 0.342),
+                    (0.369, 0.455),
+                    (0.295, 0.331),
+                    (0.263, 0.107),
+                ],
+                "#76828d",
+            )
+            polygon(
+                [
+                    (0.532, 0),
+                    (0.841, 0),
+                    (0.825, 0.33),
+                    (0.782, 0.405),
+                    (0.675, 0.32),
+                    (0.612, 0.445),
+                    (0.582, 0.282),
+                ],
+                "#818d97",
+            )
+        if jet in ("J-20", "J-35", "J-35A"):
+            polygon(
+                [(0.121, 0.506), (0.252, 0.582), (0.306, 0.832), (0.279, 0.905), (0.155, 0.752)],
+                "#8b969f",
+            )
+        if jet == "F-16D":
+            polygon(
+                [
+                    (0.309, 0),
+                    (0.908, 0),
+                    (0.889, 0.386),
+                    (0.61, 0.465),
+                    (0.443, 0.339),
+                    (0.345, 0.194),
+                ],
+                "#717d89",
+            )
         if flying:
             # The 2024 Taiyuan photographs show a red title on the white nose.
             k = 0.362 if jet == "Su-30SM" else 0.32
@@ -403,14 +622,27 @@ def chart(key, name, s):
         )
         radome = (
             "#343c48"
-            if jet in ("J-11B", "JH-7A", "H-6K", "J-15T")
+            if jet in ("J-11B", "JH-7A", "H-6K")
             else "#e3e1d8"
             if flying
             else "#d0d4d3"
             if jet == "Su-57"
             else "#657381"
         )
+        radome = {
+            "J-15T": "#858f96",
+            "J-16": "#b2babe",
+            "J-35": "#828c94",
+            "J-35A": "#7f8a92",
+            "J-20": "#76828d",
+            "F/A-18D": "#7d868e",
+            "F-15SG": "#606972",
+            "F-16D": "#878f97",
+        }.get(jet, radome)
         polygon([(0, 0), (b, 0), (b, 1), (0, 1)], radome)
+        if code == "my":
+            insignia(d, code, *at(0.233, 0.478), 24)
+            legend(at(0.293, 0.522), "TUDM", 16, INK)
         if code == "rsa":
             insignia(d, code, *at(0.208, 0.508), 30)
         if jet == "Su-57":
@@ -423,11 +655,12 @@ def chart(key, name, s):
                 stroke_width=1,
                 stroke_fill="#c1c8c7",
             )
-        if jet in ("Y-20A", "H-6K", "JH-7A"):
-            legend(
-                at(0.183, 0.487), number, 39, LIGHT if dim else RED if jet == "H-6K" else "#e1b13e"
-            )
-            insignia(d, code, *at(0.714, 0.461), 36, dim)
+        if jet == "JH-7A":
+            legend(at(0.185, 0.483), number, 32, "#e9c54d")
+        if jet == "H-6K":
+            legend(at(0.187, 0.515), number, 28, RED)
+        if jet in ("Y-20A", "H-6K"):
+            insignia(d, code, *at(0.725, 0.469), 23 if dim else 26, dim)
         if jet == "Y-20A":
             for u in (0.16, 0.648):
                 x, y = at(u, 0.50)
@@ -441,10 +674,10 @@ def chart(key, name, s):
                 x, y = at(u, 0.415)
                 d.ellipse((x - 9, y - 10, x + 9, y + 10), fill=INK)
         else:
-            x, y = at(0.212 if flying else 0.243, 0.484)
+            x, y = at(0.212 if flying else 0.218 if dim else 0.243, 0.492)
             d.polygon(
                 [(x - 12, y - 9), (x + 12, y - 9), (x, y + 15)],
-                outline="#8daec2" if flying else "#d5a449",
+                outline="#8daec2" if flying else "#b4baba" if dim else "#d5a449",
                 width=3,
             )
         for t in (0.153, 0.287, 0.373, 0.513, 0.79):
@@ -476,24 +709,37 @@ def chart(key, name, s):
             )
             legend(at(0.493, 0.761), number, 77, INK)
         elif code == "my":
-            d.rectangle((0, 0, w, h), "#344154")
-            d.rectangle((0, 0, w, 60), RED)
-            insignia(d, code, *at(0.48, 0.392), 77)
-            legend(at(0.52, 0.72), number, 63, LIGHT)
-        else:
-            insignia(d, code, *at(0.494, 0.361), 55, dim)
-            legend(
-                at(0.507, 0.682),
-                number,
-                66,
-                "#c7d0d2" if dim else "#eaba52" if jet in ("J-11B", "JH-7A") else "#454f5a",
-            )
-            d.line((0, 36, w, 36), fill=INK, width=3)
-    if wing:
-        for u in (0.116, 0.401, 0.644, 0.867):
-            d.line((w * u, 17, w * u, h - 5), fill="#66727d", width=1)
-        if code in ("rsa", "my") or s > 0:
-            insignia(d, code, 364, 198, 42 if code in ("plan", "pla") else 50, dim)
+            malaysia_tail(d, at, number)
+        elif jet == "Y-20A":
+            legend(at(0.347, 0.69), number, 32, "#c1c5c9")
+        elif jet != "H-6K":
+            if jet == "J-20":
+                polygon(
+                    [
+                        (0, 0),
+                        (0.772, 0),
+                        (0.984, 0.23),
+                        (0.815, 0.514),
+                        (0.465, 0.674),
+                        (0.244, 0.463),
+                        (0.189, 0.612),
+                        (0, 0.53),
+                    ],
+                    "#74808a",
+                )
+                d.line((10, 512, 10, 12, 502, 12, 502, 512), "#c1cacb", 22)
+            if jet not in ("J-10C", "J-35A", "J-35"):
+                insignia(d, code, *at(0.492, 0.413), 39 if dim else 46, dim)
+            if number and jet != "JH-7A":
+                legend(
+                    at(0.48, 0.623 if jet != "J-10C" else 0.315),
+                    number,
+                    38 if dim else 46,
+                    "#bfc5c7" if dim else "#e4be50" if jet == "J-11B" else "#66737b",
+                )
+            if jet in ("J-11B", "J-15T"):
+                d.rectangle((0, 0, w, 52), "#798692")
+            d.line((0, 36, w, 36), fill="#78848a", width=2)
     return mapped(im)
 
 

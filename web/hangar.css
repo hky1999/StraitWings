@@ -259,9 +259,13 @@ article a:focus-visible {
     gap: 0;
   }
   .heading {
-    display: block;
+    gap: 6px 12px;
+    justify-content: space-between;
     margin: 20px 0 15px;
   }
+  .heading h1 { font-size: 27px }
+  .heading p { flex-basis: 100%; margin-left: 0 }
+  #section { font-size: 14px; padding: .55em .8em }
   p {
     font-size: 14px;
     margin-top: 6px;

@@ -32,6 +32,10 @@ for key, (mesh, paint, number, source) in read("military").items():
 
 def find(query="", series=None, unit=None):
     def norm(s):
+        for word, short in (("歼轰", "JH"), ("歼", "J"), ("运", "Y"), ("轰", "H")):
+            if s.startswith(word):
+                s = short + s[len(word) :]
+                break
         return "".join(c for c in s.upper() if c.isalnum()).replace("FA18", "F18")
 
     return [

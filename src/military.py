@@ -2,6 +2,7 @@
 
 from math import copysign, cos, pi, sin, sqrt, tau
 
+from . import jet_detail
 from .joints import Hinge
 from .mesh import WHITE, Mesh
 from .wheels import pair
@@ -50,6 +51,7 @@ class DisplayRig:
         self.large = self.family in ("transport", "badger")
         self.cargo = self.family == "transport"
         self.stealth = self.family in ("felon", "mighty", "gyrfalcon")
+        self.shaped = self.family in jet_detail.FOREBODIES
         self.flanker = self.family == "flanker"
         self.plan_map = self.series in ("Su-30SM", "Su-35S", "Su-57")
         self.navy = self.series in ("J-35", "J-15T", "F/A-18D")
@@ -57,6 +59,8 @@ class DisplayRig:
         self.fans, self.axles, self.gear, self.controls = [], [], [], []
         self.m = Mesh()
         self.hull()
+        if self.shaped:
+            jet_detail.optical_window(self)
         if self.large:
             self.deck()
         else:
@@ -157,13 +161,15 @@ class DisplayRig:
                 (0.963, 0.33, 0.427, 0.355, 0.31),
                 (1, 0.05, 0.03, 0.03, 0.32),
             ]
+        elif self.shaped:
+            stations = jet_detail.FOREBODIES[self.family]
         else:
             broad = self.stealth
             tail = 0.912 if self.flanker or self.family == "felon" else 0.89
             stations = [
                 (0, 0.008, 0.008, 0.009, -0.188),
-                (0.019, 0.133, 0.122, 0.119, -0.17),
-                (0.058, 0.322, 0.317, 0.314, -0.14),
+                (0.019, 0.168, 0.151, 0.152, -0.17),
+                (0.058, 0.37, 0.355, 0.352, -0.14),
                 (0.116, 0.526, 0.551, 0.507, -0.073),
                 (0.157, 0.604, 0.602, 0.572, -0.016),
                 (0.191, 0.622, 0.64, 0.622, 0.011),
@@ -186,8 +192,10 @@ class DisplayRig:
                 )
             else:
                 stations.extend(
-                    [(0.934, 0.206, 0.207, 0.154, 0.047), (0.946, 0.041, 0.042, 0.041, 0.045)]
+                    [(0.932, 0.108, 0.108, 0.104, 0.047), (0.933, 0.041, 0.042, 0.041, 0.045)]
                 )
+            if self.family in ("dragon", "falcon"):
+                stations = stations[:-2] + [(0.92, 0.139, 0.127, 0.127, 0)]
             # Distinct forebody sections: nose droop, width, radome depth,
             # shoulder fullness and dorsal spine. Fade before the nozzles.
             drop, wide, deep, spine = {
@@ -197,9 +205,7 @@ class DisplayRig:
                 "falcon": (0.085, 0.964, 1.10, 0.088),
                 "dragon": (0.059, 1.065, 1.12, 0.177),
                 "leopard": (0.079, 1.149, 1.15, 0.242),
-                "mighty": (0.016, 1.158, 0.846, 0.045),
                 "felon": (0.01, 1.22, 0.85, -0.094),
-                "gyrfalcon": (0.091, 1.193, 1.01, 0.079),
             }[self.family]
             for i, (t, w, r, k, o) in enumerate(stations):
                 taper = max(0, 1 - t / 0.37)
@@ -215,6 +221,8 @@ class DisplayRig:
         self.power = (
             0.82
             if self.cargo
+            else 1.245
+            if self.family == "gyrfalcon"
             else 1.32
             if self.stealth
             else 0.88
@@ -301,61 +309,9 @@ class DisplayRig:
         raise ValueError(t)
 
     def bubble(self):
-        a, b = self.spec["canopy"]
-        twin = self.spec["seats"] == 2
-        sections = [
-            (0, 0.08, 0.02),
-            (0.055, 0.55, 0.32),
-            (0.186, 0.859, 0.741),
-            (0.28, 0.969, 0.939),
-            (0.425, 1, 1),
-            (0.61, 0.975, 0.948 if twin else 0.872),
-            (0.75, 0.912, 0.841 if twin else 0.695),
-            (0.905, 0.728, 0.483),
-            (0.977, 0.39, 0.131),
-            (1, 0.15, 0.028),
-        ]
-
-        def arc(t, w, h):
-            st = a + (b - a) * t
-            z = self.body(st, 0.75, 1)[2] - 0.078
-            return [
-                (
-                    (0.524 if self.stealth else 0.472) * w * cos(pi * j / 24),
-                    self.y(st),
-                    z
-                    + (0.714 if self.stealth else 0.879 if twin else 0.794)
-                    * h
-                    * sin(pi * j / 24) ** 0.83,
-                )
-                for j in range(25)
-            ]
-
-        rows = [arc(*p) for p in sections]
-        glass = Mesh()
-        glass.grid(rows, (35, 60, 73))
-        glass.finish(self.root, "canopy", kind=7)
-        # Recess the lower sill into the forward chine. On a narrow cross
-        # section the bubble sides would otherwise be open underneath.
-        sill = Mesh()
-        for edge in (0, -1):
-            sill.grid(
-                [
-                    [(x, y, z), (x * 0.72, y, z - 0.123), (x * 0.24, y, z - 0.185)]
-                    for x, y, z in (row[edge] for row in rows)
-                ],
-                SEAM,
-            )
-        sill.finish(self.root, "canopy sills")
-        for i in (0, -1):
-            pipe(self.m, [p[i] for p in rows], 0.023, SEAM)
-        bows = [2, 8] if self.series != "F-16D" else [8]
-        if twin:
-            bows.append(5)
-        for i in bows:
-            pipe(self.m, rows[i], 0.027, SEAM)
-            pipe(self.m, [(x, y + 0.012, z + 0.012) for x, y, z in rows[i]], 0.011, SHAFT)
+        jet_detail.cockpit(self)
         if self.flanker or self.series in ("J-10C", "Su-57"):
+            a = 0.17 if self.family == "dragon" else self.spec["canopy"][0]
             loc = self.body(a + 0.012, 0.382, 1, 0.055)
             self.m.tube(loc, (loc[0], loc[1] - 0.18, loc[2]), 0.123, SEAM, 20, 0.102)
             self.m.tube(loc, (loc[0], loc[1] + 0.082, loc[2]), 0.10, (24, 52, 58), 20, 0.04)
@@ -393,9 +349,19 @@ class DisplayRig:
         def p(u, v, f=0):
             x = root + (tip - root) * u
             chord = (trail - lead) * (1 - u) + (back - outer) * u
+            front = lead + (outer - lead) * u
+            if self.shaped and name == "airshow wing":
+                # Narrow clipped tips, with a separate break at the outboard corner.
+                cut = max(0.0, u * 12 - 11)
+                front += 0.011 * cut
+                chord -= (0.064 if self.family == "mighty" else 0.049) * cut
+            if name == "all moving stabilizer" and self.family == "gyrfalcon":
+                clip = max(0.0, u * 6 - 5)
+                chord -= 0.043 * clip
+                front -= 0.019 * u * (1 - u)
             return (
                 side * x,
-                self.y(lead + (outer - lead) * u + v * chord),
+                self.y(front + v * chord),
                 z + dihedral * u + f * thick * (1 - 0.67 * u) * (0.10 + 2.34 * sqrt(v) * (1 - v)),
             )
 
@@ -411,7 +377,7 @@ class DisplayRig:
             rows = [[p(u, v, f) for v in vs] for u in us]
             uv = (
                 self.plan_uv(rows, f > 0)
-                if self.plan_map
+                if self.plan_map or name == "airshow wing"
                 else [[(u, 1 - v) for v in vs] for u in us]
             )
             m.grid(rows, WHITE, uv)
@@ -477,15 +443,16 @@ class DisplayRig:
             skin(panel, arm.content, "brake panel", s)
 
     def chine(self, s):
+        if self.shaped:
+            jet_detail.fairing(self, s, skin)
+            return
         # Leading-edge root extensions and blended shoulders on the twin jets.
         span = {
             "flanker": 0.335,
             "falcon": 0.361,
             "hornet": 0.381,
-            "mighty": 0.428,
             "felon": 0.425,
             "eagle": 0.32,
-            "gyrfalcon": 0.396,
             "dragon": 0.252,
             "leopard": 0.24,
         }[self.family]
@@ -529,7 +496,7 @@ class DisplayRig:
         if self.family == "dragon":
             o = (0.41, 2.24, 0.274, 0.414, 0.392, 0.447, self.Z + 0.482)
         elif self.family == "mighty":
-            o = (0.79, 3.173, 0.243, 0.427, 0.369, 0.487, self.Z + 0.278)
+            o = (0.79, 3.65, 0.247, 0.420, 0.363, 0.453, self.Z + 0.267)
         else:
             o = (0.84, 3.14, 0.278, 0.412, 0.382, 0.44, self.Z + 0.243)
         self.surface(s, "foreplane", o, 0.084, 0.154, "canard")
@@ -539,6 +506,21 @@ class DisplayRig:
         if station or s == 1:
             xc = s * station * self.S
             base = self.Z + (0.68 * self.R if not station else 0.136)
+            # Keep fin feet on the upper fixed shell, forward of the nozzle petals.
+            if self.flanker:
+                a, b, c, d = a - 0.012, b - 0.03, min(0.856, c - 0.029), 0.865
+                base = self.Z + 0.298
+            elif self.family == "eagle":
+                c, d = min(c, 0.914), 0.931
+                base = self.Z + 0.318
+            elif self.family == "mighty":
+                a, b, c, d = 0.665, 0.814, 0.904, 0.918
+                base = self.Z + 0.087
+            elif self.family == "gyrfalcon":
+                a, b, c, d = 0.652, 0.799, 0.891, 0.904
+                base = self.Z + 0.184
+            elif self.family == "hornet":
+                c, d = 0.873, 0.918
             if self.cargo:
                 base += 0.427
 
@@ -569,13 +551,17 @@ class DisplayRig:
                         rows.append([at(t, u, side) for u in us])
                         if self.plan_map:
                             # Project the star at constant scale, despite fin sweep and taper.
-                            us = [
+                            projected = [
                                 (a + (b - a) * t + u * ((d - a) * (1 - t) + (c - b) * t) - a)
                                 / (d - a)
                                 for u in us
                             ]
                             # Outside face carries the registration, inside only the base paint.
-                            uv.append([(0.5 + s * (0.5 - u), (t + int(side == s)) / 2) for u in us])
+                            uv.append(
+                                [(0.5 + s * (0.5 - u), (t + int(side == s)) / 2) for u in projected]
+                            )
+                        elif station and side != s:
+                            uv.append([(0.992, 0.005)] * len(us))
                         else:
                             uv.append([(0.5 + side * (0.5 - u), t) for u in us])
                     m.grid(rows, WHITE, uv)
@@ -587,11 +573,13 @@ class DisplayRig:
             pipe(self.m, [at(i / 16, 0) for i in range(17)], 0.025, TITANIUM)
             if self.flanker or self.series in ("J-20", "F-16D"):
                 x = s * (station * self.S if station else 0.579)
+                # Flanker ventral fins end before the sleeve as well.
+                aft = 0.858 if self.flanker else 0.886
                 z = self.Z - 0.395 * self.R
                 self.m.face(
                     [
                         (x, self.y(0.761), z),
-                        (x, self.y(0.886), z),
+                        (x, self.y(aft), z),
                         (x + s * 0.335, self.y(0.907), z - 0.725),
                         (x + s * 0.30, self.y(0.87), z - 0.675),
                     ],
@@ -599,7 +587,7 @@ class DisplayRig:
                 )
         if not e:
             return
-        r = 0.01 if self.cargo else self.R * 0.324
+        r = 0.01 if self.cargo else jet_detail.nozzle_clearance(self)
         z = (
             self.spec["height"] - 0.247
             if self.cargo
@@ -615,12 +603,14 @@ class DisplayRig:
                 if self.cargo
                 else 0.43
                 if self.large
+                else 0.63
+                if self.family == "gyrfalcon"
                 else 0.55
                 if self.family != "falcon"
                 else 0.587
             ),
             e,
-            0.987 if self.large else 0.944,
+            0.987 if self.large else 0.935 if self.family == "gyrfalcon" else 0.944,
             f,
             g,
             z,
@@ -632,6 +622,9 @@ class DisplayRig:
             self.surface(s, "all moving stabilizer", o, 0.108, -0.15, "stabilator")
 
     def engine(self, x):
+        if self.shaped:
+            jet_detail.inlet(self, x, skin)
+            return
         s = 1 if x >= 0 else -1
         y = self.y
         r = self.spec["diameter"] * 0.5
@@ -655,8 +648,8 @@ class DisplayRig:
         elif self.large:
             t = 0.236
         elif not x:
-            t = 0.267 if self.series == "J-10C" else 0.25
-            z -= 0.665 * self.R
+            t = 0.235 if self.series == "J-10C" else 0.228
+            z -= (0.792 if self.family == "dragon" else 0.749) * self.R
         elif self.family == "leopard":
             t = 0.234
             z -= 0.234
@@ -675,8 +668,8 @@ class DisplayRig:
         # Ramp, lip, recessed throat and transition into the round jet case.
         round_duct = self.large or self.family == "falcon"
         chin = not x
-        height = 0.658 if chin else 0.978
-        width = 1.413 if chin else 1.05
+        height = 0.614 if chin else 0.879 if self.family == "hornet" else 0.978
+        width = 1.219 if chin else 0.914 if self.family == "hornet" else 1.05
         front = (
             x
             if self.large or self.flanker or chin or self.family == "felon"
@@ -719,15 +712,37 @@ class DisplayRig:
 
         def rim(q, k):
             ring = yzring(
-                front, y(t) + q * r, z, r * width * k, r * height * k, 0.99 if round_duct else 0.416
+                front,
+                y(t) + q * r,
+                z,
+                r * width * k,
+                r * height * k,
+                0.99 if round_duct else 0.648 if self.family == "hornet" else 0.416,
             )
             if self.large:
                 return ring
             return [
                 (
-                    u + (0.218 * s * (h - z) if self.stealth else 0),
-                    v + (0.296 if self.stealth or self.family == "eagle" else -0.152) * (h - z),
-                    h,
+                    u
+                    + (
+                        0.218 * s * (h - z)
+                        if self.stealth
+                        else -0.279 * s * (h - z)
+                        if self.family == "hornet"
+                        else 0.04 * s * (h - z)
+                        if self.family == "eagle"
+                        else 0
+                    ),
+                    v
+                    + (
+                        0.438
+                        if self.family == "eagle"
+                        else 0.284
+                        if self.stealth or self.flanker
+                        else -0.152
+                    )
+                    * (h - z),
+                    min(h, z + r * 0.219 * k) if self.family == "falcon" else h,
                 )
                 for u, v, h in ring
             ]
@@ -752,7 +767,8 @@ class DisplayRig:
             )
         fan.tube((0, 0.02, 0), (0, 0.28 * r, 0), 0.145 * r, TITANIUM, 20, 0.03)
         turbine = fan.finish(self.root, "turbine")
-        turbine.setPos(front, y(t) - 1.04 * r, z)
+        # The compressor of a fighter sits behind the intake ramp.
+        turbine.setPos(front, y(t) - (1.04 if self.large else 1.64) * r, z)
         self.fans.append(turbine)
         if self.cargo:
             rows = [
@@ -796,7 +812,10 @@ class DisplayRig:
         skin(case, self.root, "engine case", s)
         _, ey, _ = rows[-1][0]
         ey2 = y(tail)
-        radius = r * (0.664 if self.large else 0.897)
+        if not self.large:
+            jet_detail.nozzle(self, x, ey, ey2, endz, r)
+            return
+        radius = r * 0.664
         self.m.tube(
             (x, ey + 0.016, endz), (x, ey2, endz), radius * 1.109, TITANIUM, 32, radius, caps=False
         )
@@ -849,10 +868,12 @@ class DisplayRig:
             count = a["axles"] if main else 1
             w = 0.282 if multi else 0.158
             twin = multi or (
-                not main and (self.navy or self.flanker or self.stealth or self.family == "dragon")
+                not main
+                and self.series != "J-35A"
+                and (self.navy or self.flanker or self.stealth or self.family == "dragon")
             )
             bay = self.root.attachNewNode("main landing gear" if main else "nose landing gear")
-            top = self.Z - (0.63 if self.large else 0.316)
+            top = self.Z - (0.63 if self.large else 0.035 if main else 0.316)
             if main and self.cargo:
                 top = 2.08
             arm = Mesh()
@@ -923,6 +944,22 @@ class DisplayRig:
                     10,
                 )
             else:
+                if self.series in ("J-15T", "J-35"):
+                    for side in (-1, 1):
+                        arm.tube(
+                            (side * 0.082, 0.025, radius + 0.22),
+                            (side * 0.028, 0.51, radius - 0.051),
+                            0.025,
+                            SHAFT,
+                            10,
+                        )
+                    arm.tube(
+                        (-0.13, 0.51, radius - 0.051),
+                        (0.13, 0.51, radius - 0.051),
+                        0.034,
+                        TITANIUM,
+                        10,
+                    )
                 for dx in (-0.095, 0.095):
                     arm.tube((dx, 0, radius + 0.296), (dx, 0.115, radius + 0.296), 0.059, SEAM, 14)
                     arm.tube(
@@ -938,14 +975,16 @@ class DisplayRig:
                 dx = 0.46 if multi else 0.234
                 leng = radius * (count * 2.23)
                 h = (
-                    a["clearance"]
+                    self.body(a["nose"] / self.L, pi, 1)[2] + 0.009
                     if not main
                     else 1.363
                     if self.cargo
                     else self.Z - 0.766
                     if self.large
-                    else self.Z - 0.335
+                    else self.Z - 0.094
                 )
+                if not main and not a["stations"][0]:
+                    h = min(h, self.engine_pos[2] - 0.303 * a["diameter"])
                 hinge = Hinge(
                     self.root, "gear door", (x + side * dx, y, h), (x + side * dx, y + 1, h)
                 )

@@ -12,6 +12,9 @@ test('Airshow roster, operator filters and equipment are independent',()=>{
   assert.equal(selection(records,'?section=airshow'),'054');
   assert.equal(filterFleet(records,'','俄罗斯勇士','').length,2);
   assert.equal(filterFleet(records,'','','F18').length,1);
+  assert.deepEqual(filterFleet(records,'','','歼-20').map(([id])=>id),['61223']);
+  assert.deepEqual(filterFleet(records,'','','歼35').map(([id])=>id).sort(),['64061','J35-N']);
+  assert.deepEqual(filterFleet(records,'','','歼轰-7').map(([id])=>id),['73177']);
   assert.equal(records['RF-81706'].series,'Su-30SM');
   assert.equal(records['SG-18'],undefined);
   assert.equal(records['677'].series,'F-16D');
@@ -22,6 +25,21 @@ test('Airshow roster, operator filters and equipment are independent',()=>{
     assert(s.contact.massKg>10000);
     const b=gunzipSync(asset(s.rig));
     const doc=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));
+    const count=part=>doc.nodes.filter(node=>node.extras?.part===part).length;
+    if (!['20247','11097'].includes(key)) {
+      assert.equal(count('canopy'),1,key);
+      const glass=doc.materials.find(m=>m.name==='canopy');
+      assert.equal(glass?.alphaMode,'BLEND',key);
+      const opacity=glass.pbrMetallicRoughness.baseColorFactor[3];
+      assert(opacity>0 && opacity<1,key);
+      assert.equal(count('seat and instrument hood'),1,key);
+      assert.equal(count('nozzle petals'),['677','74822'].includes(key)?1:2,key);
+    }
+    if (['61223','J35-N','64061'].includes(key)) {
+      assert.equal(count('inlet lips'),2,key);
+      assert.equal(count('chin glazing'),1,key);
+      assert.equal(count('all moving stabilizer'),key==='61223'?0:2,key);
+    }
     const slots=doc.materials.flatMap(m=>m.extras?.slot?[m.extras.slot]:[]).sort();
     assert.deepEqual(slots,Object.keys(s.slots).sort());
     for(const t of [key+'.webp',...Object.values(s.slots)]) assert(asset(t).length>30);
