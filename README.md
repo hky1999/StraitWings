@@ -16,7 +16,9 @@
 | 在飞行中切换驾驶者 | 桌面训练点左上角 **AI 接管** 或 **手动接管**，厦门场景点左侧同名按钮 | **I** 切换，操作飞行按键直接接管 |
 | 返回主菜单 | 点击 **主菜单**，或暂停后点 **返回主菜单** | **M** 直接返回，**Esc** 暂停或继续 |
 
-**[民航机库 · 80 个注册号](docs/FLEET.md)**　**[军机机库 · 16 型](docs/AIRSHOW.md)**　两个机库分别筛选。军机可选珠海航展苏-57 蓝色 054、勇士队苏-30SM 蓝色 35 和苏-35S 蓝色 52、新加坡空军 F-15SG 和 F-16D、马来西亚空军 F/A-18D，以及 10 型中国军机。点军机索引可以对照游戏三视图和实拍资料。
+**[民航机库 · 80 个注册号](docs/FLEET.md)**　**[军机机库 · 16 型](docs/AIRSHOW.md)**　两个机库分别筛选。军机可选珠海航展苏-57 蓝色 054、勇士队苏-30SM 蓝色 35 和苏-35S 蓝色 52、新加坡空军 F-15SG 和 F-16D、马来西亚空军 F/A-18D，以及 10 型中国军机。点军机索引可以对照游戏渲染和实拍资料。
+
+[查看苏-57 蓝色 054](https://hky1999.github.io/StraitWings/flight.html?aircraft=054)　·　[查看 F-15SG 8325](https://hky1999.github.io/StraitWings/flight.html?aircraft=8325)　·　[座舱盖和进气口修改前后对照](docs/previews/airshow-compare.jpg)
 
 [选机预览](docs/previews/hangar-action.png) · [飞行按钮](docs/previews/flight-controls.png) · [暂停菜单](docs/previews/pause-controls.png) · [擦尾与机翼触地](docs/Dynamics.md#机体接地) · [结构变形及 737 翼根对比](docs/Dynamics.md#弹性与永久变形)
 

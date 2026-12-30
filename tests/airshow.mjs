@@ -33,6 +33,10 @@ test('Airshow roster, operator filters and equipment are independent',()=>{
       const opacity=glass.pbrMetallicRoughness.baseColorFactor[3];
       assert(opacity>0 && opacity<1,key);
       assert.equal(count('seat and instrument hood'),1,key);
+      assert.equal(count('cockpit tub'),1,key);
+      assert.equal(count('ejection seat'),['8325','677','M45-07','RF-81706','71001','73177'].includes(key)?2:1,key);
+      assert.equal(count('inlet lips'),['677','74822'].includes(key)?1:2,key);
+      assert.equal(count('conformal fairing'),key==='8325'?2:0,key);
       assert.equal(count('nozzle petals'),['677','74822'].includes(key)?1:2,key);
     }
     if (['61223','J35-N','64061'].includes(key)) {

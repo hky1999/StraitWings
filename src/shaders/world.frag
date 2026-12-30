@@ -115,7 +115,11 @@ void main(){
         float fres=pow(1.-abs(dot(n,v)),3.);
         vec3 glass=mix(vec3(.024,.06,.095),vec3(.14,.23,.285),smoothstep(-.35,1.,r.z));
         if(kind==17.){
-            frag=vec4(glass+(.048+fres*.25)*sky(r),.40+fres*.48);
+            // Sky and a long overhead softbox reflected by the curved hood.
+            float band = smoothstep(.41,.50,r.z)*(1.-smoothstep(.53,.62,r.z));
+            float light = .12*band + .31*pow(max(0.,dot(r,normalize(vec3(.15,.45,1.)))),48.);
+            vec3 reflection = vec3(.16,.205,.243) + sky(r)*.33 + vec3(.83,.94,1.)*light;
+            frag = vec4(reflection, .30 + .53*fres + .24*light);
             return;
         }
         frag=vec4(glass+(.088+fres*.21)*sky(r)+.035*smoothstep(.28,.56,r.z),1.);

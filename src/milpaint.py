@@ -455,6 +455,13 @@ def chart(key, name, s):
             pen.rectangle((0, 0, 256, 111 if flying else 149), "#67686a")
             for row in (17, 41, 67, 102):
                 pen.line((0, row, 256, row), "#45474a", 3)
+            if jet == "Su-57":
+                pen.rectangle((0, 432, 255, 767), "#adb4b7")
+                for i in (3, 32, 184, 222, 249):
+                    pen.line((i, 453, i, 728), "#8c979a", 1)
+                for j in (507, 602, 688):
+                    pen.line((0, j, 255, j), "#8b959a", 2)
+                pen.rectangle((212, 630, 232, 634), "#985955")
             return mapped(nacelle)
     if dim:
         base = {
@@ -596,10 +603,22 @@ def chart(key, name, s):
             # The upper spine is solid. Step only the boundary with the pale belly.
             for i in range(94):
                 t, step = i / 94, 1 / 94
-                v = 0.494 + (0.16 if 0.19 < t < 0.34 else 0.035 if t < 0.45 else 0)
+                v = (
+                    0.4
+                    if t < 0.199
+                    else 0.419
+                    if t < 0.259
+                    else 0.377
+                    if t < 0.279
+                    else 0.398
+                    if t < 0.34
+                    else 0.432
+                    if t < 0.462
+                    else 0.483
+                )
                 v += (0, 2, -1, -2, 1, 0, 3, -1)[i % 8] * 0.025 if t < 0.43 or t > 0.86 else 0
                 polygon([(t, v), (t + step + 0.0005, v), (t + step + 0.0005, 1), (t, 1)], PORCELAIN)
-                if i in (11, 13, 16, 17, 24, 30, 33, 38, 83, 84, 85):
+                if i in (11, 13, 16, 17, 24, 33, 38, 83, 84, 85):
                     polygon(
                         [
                             (t, v - 0.135),
@@ -644,10 +663,16 @@ def chart(key, name, s):
             insignia(d, code, *at(0.233, 0.478), 24)
             legend(at(0.293, 0.522), "TUDM", 16, INK)
         if code == "rsa":
-            insignia(d, code, *at(0.208, 0.508), 30)
+            insignia(d, code, *at(0.218, 0.457), 34)
+            if jet == "F-15SG":
+                legend(at(0.18, 0.461), number, 13, INK)
+                d.line((at(0.183, 0.595), at(0.243, 0.595)), "#ac9e69", 4)
+                d.line((at(0.249, 0.364), at(0.294, 0.364)), "#31414f", 3)
+                for t in (0.147, 0.182, 0.261):
+                    d.line((at(t, 0.335), at(t, 0.755)), "#505963", 1)
         if jet == "Su-57":
             d.text(
-                at(0.319, 0.371),
+                at(0.302, 0.283),
                 "054",
                 font=font(36, "arialbd.ttf"),
                 anchor="mm",
@@ -655,6 +680,13 @@ def chart(key, name, s):
                 stroke_width=1,
                 stroke_fill="#c1c8c7",
             )
+            # Pale inspection covers and panel seams seen on 054.
+            for t in (0.124, 0.238, 0.269, 0.341):
+                d.line((at(t, 0.416), at(t, 0.793)), "#9da6a6", 1)
+            for t in (0.181, 0.215, 0.328):
+                x, y = at(t, 0.584)
+                d.rounded_rectangle((x - 10, y - 6, x + 10, y + 6), 3, outline="#959c9e", width=1)
+            d.line((at(0.156, 0.726), at(0.249, 0.726)), "#a9ada9", 1)
         if jet == "JH-7A":
             legend(at(0.185, 0.483), number, 32, "#e9c54d")
         if jet == "H-6K":

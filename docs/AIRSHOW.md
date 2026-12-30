@@ -35,6 +35,18 @@
 
 [新加坡空军装备表](https://www.rsaf.gov.sg/rsaf-forces/aircraft/)列出 F-15SG 和 F-16C/D/D+。本机库选用有实拍依据的 8325 与 677。F/A-18D 采用马来西亚 M45-07，已去掉试作的新加坡涂装。
 
+## 苏-57 和 F-15SG 的座舱与进气口
+
+[苏-57 蓝色 054](https://hky1999.github.io/StraitWings/flight.html?aircraft=054) · [新加坡空军 F-15SG 8325](https://hky1999.github.io/StraitWings/flight.html?aircraft=8325) · [放大查看风挡、座椅和进气口的六组对比](previews/airshow-compare.jpg)
+
+左列是上一版，右列是新版。两列使用相同的游戏镜头、光照和机号。旋转到前下方能看到进气口上、下唇的前后关系，转到侧面可对照座舱盖和机背的交界。
+
+[![苏-57 和 F-15SG 修改前后](previews/airshow-cockpits.jpg)](previews/airshow-compare.jpg)
+
+- **苏-57** 对照[珠海航展前侧照片](https://www.21jingji.com/article/20241104/herald/0a19444910dbc9f230706db4120d4dc3.html)和[滑行、起飞照片](https://www.aereo.jor.br/2024/11/03/caca-sukhoi-su-57-russo-chega-ao-aeroporto-de-zhuhai-para-o-airshow-china-2024/)，重画扁平机鼻、前风挡、单座舱盖和翼根边条。进气口在边条下方，下唇前伸，去掉了入口内穿出的圆块。
+- **F-15SG** 以[8325 的实拍](https://www.jetphotos.com/photo/8282333)核对机号，另参考[新加坡空军双座舱的近照](https://defencepioneer.sg/pioneer-articles/F15SG%E6%88%98%E6%96%97%E6%9C%BA-%E4%BF%9D%E5%8D%AB%E6%96%B0%E5%8A%A0%E5%9D%A1%E9%A2%86%E7%A9%BA%E5%8D%81%E8%BD%BD)和[同型机侧面](https://www.nationaldefensemagazine.org/articles/2024/2/21/boeing-using-drones-data-to-revolutionize-aircraft-readiness)。串列座舱有两套座椅和仪表罩，侧面可见独立斜板、分流板和外部整流结构。翼根从入口后方接入。
+- 14 型战斗机都在机身蒙皮上留出座舱开口，舱框、座舱内壁和玻璃在同一组顶点处相接。按机型设置舱盖高度、框架和座位，进气口的轮廓、倾角和位置也按系列区分。照片看不见的进气道深处用暗色曲面封闭。外观座舱和机长视角的通用飞行仪表分别制作。
+
 ## 歼-20 与歼-35 的外形对照
 
 从左到右依次为 [歼-20 61223](https://hky1999.github.io/StraitWings/flight.html?aircraft=61223)、[舰载歼-35](https://hky1999.github.io/StraitWings/flight.html?aircraft=J35-N)、[歼-35A 64061](https://hky1999.github.io/StraitWings/flight.html?aircraft=64061)。每行使用相同方位和按机长换算的相机距离。点图可放大查看游戏内的机头、进气口、座舱和喷口。
@@ -78,7 +90,7 @@
 
 桌面版为这 16 型飞机各生成一份 JSBSim 配置。机体尺度、推力、质量、进近和抬轮速度按机型配置，阻力、升力、失速和操纵响应按游戏训练情景估算。座舱采用通用仪表。起降、接地变形和飞行辅助可以体验，未验证真实飞行包线、材料强度或高迎角特性。这里不提供武器、作战系统或舰载弹射与拦阻。现有 NPU 短时预测网络只在 22 个民航构型上训练，军机不使用这一预测。网页版通过独立的机型参数模拟飞行。
 
-- `assets/airshow.json` 管机体尺寸和飞行参数，`assets/military.json` 维护机号、队伍和公开参考。`src/military.py` 和 `src/jet_detail.py` 生成机体，`src/milpaint.py` 管理涂装，`src/display_deck.py` 绘制驾驶视角。网页版从同一套机体导出。
+- `assets/airshow.json` 管机体尺寸和飞行参数，`assets/military.json` 维护机号、队伍和公开参考。`src/military.py` 和 `src/jet_detail.py` 生成机体，`src/hood.py` 生成座舱开口和舱内组件，`src/intakes.py` 生成进气口、发动机外壳和翼根过渡面，`src/milpaint.py` 管理涂装，`src/display_deck.py` 绘制驾驶视角。网页版从同一套机体导出。
 - 在项目根目录、已安装游戏依赖的环境下按以下顺序重建。最后一行在装有 Blender Python 模块的环境中运行，会创建可编辑的 `dist/054.blend`。替换机号可导出其他机体。
 
 ```powershell

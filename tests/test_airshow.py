@@ -88,6 +88,39 @@ class AirshowTests(unittest.TestCase):
                 self.assertEqual(len(parts("all moving stabilizer")), 0 if jet.duck else 2)
                 jet.root.removeNode()
 
+    def test_cockpit_openings_and_intake_lips(self):
+        def coords(node):
+            data = node.node().getGeom(0).getVertexData()
+            stride = data.getFormat().getArray(0).getStride() // 4
+            return np.frombuffer(data.getArray(0), np.float32).reshape(-1, stride)[:, :3]
+
+        for key, a in MILITARY.items():
+            if a["family"] in ("transport", "badger"):
+                continue
+            with self.subTest(key=key):
+                jet = Airframe(NodePath("world"), reg=key)
+                glass = coords(jet.root.find("**/canopy")).reshape(jet.opening.STEPS + 1, -1, 3)
+                tub = coords(jet.root.find("**/cockpit tub"))[: len(glass) * 10].reshape(-1, 10, 3)
+                np.testing.assert_allclose(glass[:, (0, -1)], tub[:, (0, -1)], atol=1e-5)
+                self.assertEqual(len(jet.root.findAllMatches("**/ejection seat")), a["seats"])
+                # Both outside rails land on the cut hull, with no skin under the glass.
+                for node in jet.root.findAllMatches("**/airshow hull"):
+                    hull = coords(node).reshape(-1, 31, 3)
+                    edge = glass[:, 0 if node.getTag("side") == "1" else -1]
+                    i = int(np.argmin(np.abs(hull[:, 0, 1] - edge[0, 1])))
+                    np.testing.assert_allclose(hull[i : i + len(edge), 0], edge, atol=1e-5)
+                    self.assertGreater(tub[len(tub) // 2, 0, 2] - tub[len(tub) // 2, 5, 2], 0.36)
+                intakes = jet.root.findAllMatches("**/inlet lips")
+                self.assertEqual(len(intakes), a["engines"])
+                if key in ("8325", "054"):
+                    # On 054 the lower lip projects forward, on the SG it recedes.
+                    for node in intakes:
+                        lip = coords(node)[:33]
+                        out = lip[4, 1] - lip[20, 1]
+                        self.assertGreater(out if key == "8325" else -out, 0.15)
+                        self.assertGreater(float(np.ptp(lip[:, 2])), 0.93)
+                jet.root.removeNode()
+
     def test_every_rig(self):
         root = NodePath("world")
         for key, shape in MILITARY.items():

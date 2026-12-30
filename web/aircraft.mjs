@@ -133,7 +133,11 @@ export async function aircraft(scene, spec, { preview = false } = {}) {
       if (part==='canopy') {
         n.material.transparent=true;
         n.material.depthWrite=false;
-        n.material.opacity=.49;
+        n.material.opacity=.37;
+        n.material.color.setRGB(.83,.91,.95);
+        n.material.roughness=.16;
+        n.material.metalness=.17;
+        n.material.emissive.setHex(0x435460);
         n.renderOrder=2;
       }
     }

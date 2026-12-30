@@ -2,9 +2,7 @@
 in aircraft coordinates, not engineering or performance data.
 """
 
-from math import asin, cos, pi, sin, tau
-
-from panda3d.core import TransparencyAttrib
+from math import cos, pi, sin, tau
 
 from .mesh import Mesh
 
@@ -12,6 +10,56 @@ from .mesh import Mesh
 # The J-20 has a long chine and a nearly level spine. The shorter J-35
 # has an earlier break at the cheek and a taller fairing behind the glass.
 FOREBODIES = {
+    # The centrebody runs between the ducts. The underside and radome are
+    # separate curves so that the lip of an intake cannot cut through the nose.
+    "felon": (
+        (0, 0.009, 0.009, 0.009, -0.115),
+        (0.012, 0.129, 0.091, 0.103, -0.112),
+        (0.035, 0.317, 0.206, 0.239, -0.086),
+        (0.072, 0.531, 0.351, 0.404, -0.041),
+        (0.099, 0.647, 0.444, 0.498, -0.014),
+        (0.126, 0.708, 0.535, 0.57, 0),
+        (0.148, 0.734, 0.598, 0.603, 0.013),
+        (0.177, 0.793, 0.629, 0.62, 0.02),
+        (0.218, 0.838, 0.669, 0.623, 0.039),
+        (0.254, 0.859, 0.744, 0.603, 0.053),
+        (0.288, 0.873, 0.813, 0.589, 0.069),
+        (0.323, 0.872, 0.80, 0.543, 0.084),
+        (0.366, 0.912, 0.741, 0.548, 0.085),
+        (0.431, 1.138, 0.631, 0.573, 0.077),
+        (0.532, 1.389, 0.519, 0.532, 0.052),
+        (0.626, 1.422, 0.464, 0.466, 0.032),
+        (0.735, 1.269, 0.415, 0.404, 0.023),
+        (0.81, 0.852, 0.323, 0.334, 0.021),
+        (0.866, 0.468, 0.27, 0.284, 0.034),
+        (0.935, 0.314, 0.238, 0.205, 0.04),
+        (0.97, 0.202, 0.164, 0.14, 0.047),
+        (1, 0.054, 0.042, 0.041, 0.053),
+    ),
+    "eagle": (
+        (0, 0.015, 0.012, 0.012, -0.315),
+        (0.014, 0.168, 0.148, 0.156, -0.272),
+        (0.035, 0.337, 0.295, 0.298, -0.199),
+        (0.064, 0.512, 0.451, 0.463, -0.120),
+        (0.092, 0.655, 0.569, 0.591, -0.067),
+        (0.124, 0.751, 0.687, 0.689, -0.028),
+        (0.151, 0.798, 0.791, 0.729, -0.008),
+        (0.181, 0.831, 0.852, 0.777, 0),
+        (0.211, 0.856, 0.892, 0.799, 0.024),
+        (0.252, 0.879, 0.969, 0.815, 0.027),
+        (0.293, 0.866, 1.066, 0.857, 0.04),
+        (0.337, 0.853, 1.163, 0.87, 0.068),
+        (0.376, 0.885, 1.183, 0.851, 0.073),
+        (0.407, 0.978, 1.138, 0.85, 0.059),
+        (0.457, 1.069, 0.943, 0.847, 0.039),
+        (0.543, 1.18, 0.747, 0.779, 0.009),
+        (0.669, 1.15, 0.617, 0.68, 0),
+        (0.778, 0.944, 0.512, 0.57, 0),
+        (0.851, 0.684, 0.36, 0.411, 0.036),
+        (0.906, 0.421, 0.245, 0.266, 0.013),
+        (0.932, 0.184, 0.116, 0.147, 0.023),
+        (0.959, 0.07, 0.061, 0.068, 0.012),
+    ),
     "mighty": (
         (0, 0.012, 0.012, 0.012, -0.135),
         (0.009, 0.118, 0.092, 0.074, -0.136),
@@ -103,134 +151,6 @@ def optical_window(rig):
     for row in rows[1:-1]:
         trim(mesh, row, 0.009, ALLOY)
     mesh.finish(rig.root, "chin glazing")
-
-
-def cockpit(rig):
-    # Fit both rails to the real loft at each station instead of intersecting
-    # a separate ellipsoid with the nose. Preserve one/two-seat framing.
-    a, b = rig.spec["canopy"]
-    twin = rig.spec["seats"] == 2
-    family = rig.family
-    if family == "mighty":
-        a, b = 0.155, 0.296
-    elif family == "gyrfalcon":
-        a, b = (0.154, 0.316) if rig.navy else (0.147, 0.315)
-    elif family == "dragon":
-        a, b = 0.17, 0.354
-    xscale, crown, peak = {
-        "mighty": (0.491, 0.588, 0.44),
-        "gyrfalcon": (0.466, 0.548, 0.499),
-        "falcon": (0.49, 0.657, 0.385),
-        "eagle": (0.515, 0.63, 0.431),
-        "flanker": (0.499, 0.597, 0.408),
-        "leopard": (0.479, 0.622, 0.458),
-        "hornet": (0.456, 0.576, 0.40),
-        "dragon": (0.47, 0.609, 0.435),
-    }.get(family, (0.473, 0.57, 0.415))
-    frames, glass, interior = Mesh(), Mesh(), Mesh()
-    rails = []
-    for i in range(49):
-        u = i / 48
-        station = a + (b - a) * u
-        width = xscale * (0.06 + 0.94 * sin(pi * u) ** (0.40 if twin else 0.488))
-        width = min(width, rig.body(station, pi / 2, 1)[0] * 0.842)
-        angle = asin(min(1, (width / rig.body(station, pi / 2, 1)[0]) ** (1 / rig.power)))
-        _, y, sill = rig.body(station, angle, 1)
-        roof = rig.body(station, 0, 1)[2]
-        f = u / peak if u < peak else (1 - u) / (1 - peak)
-        lift = crown * (sin(f * pi * 0.5) ** (1.17 if u < peak else 1.48))
-        if twin:
-            lift += 0.146 * sin(pi * u) ** 2 * max(0, sin((u - 0.5) * pi * 2))
-        high = roof + lift + 0.014
-        rails.append((width, y, sill + 0.005, high))
-
-    def arch(i, pad=0):
-        w, y, z, h = rails[i]
-        return [
-            ((w + pad) * cos(v * pi / 32), y, z + (h - z + pad) * sin(v * pi / 32) ** 0.87)
-            for v in range(33)
-        ]
-
-    rows = [arch(i) for i in range(49)]
-    glass.grid(rows, (69, 89, 103))
-    node = glass.finish(rig.root, "canopy", kind=17)
-    node.setTransparency(TransparencyAttrib.MAlpha)
-    node.setDepthWrite(False)
-    node.setBin("transparent", 20)
-    for k in (0, -1):
-        line = [r[k] for r in rows]
-        trim(frames, line, 0.027, SHADE)
-        trim(frames, [(x, y, z + 0.018) for x, y, z in line], 0.009, ALLOY)
-        frames.grid(
-            [[(x, y, z), (x * 0.925, y, z - 0.057), (x * 0.52, y, z - 0.109)] for x, y, z in line],
-            (68, 75, 81),
-        )
-    for i in [0, 48]:
-        strip = rows[i]
-        for p, q in zip(strip, strip[1:], strict=False):
-            frames.face([p, q, (0, p[1], p[2] - 0.034)], SHADE)
-    # Retain the broad aft bow on the J-35. The J-20 canopy is nearly continuous.
-    hoops = {"mighty": (43,), "gyrfalcon": (9, 43), "falcon": (44,)}.get(family, (9, 44))
-    if twin:
-        hoops += (25,)
-    for i in hoops:
-        pad = 0.027 if i > 39 else 0.012
-        trim(frames, arch(i, 0.006), pad, SHADE)
-        trim(frames, arch(i, 0.011), 0.009, ALLOY)
-    deck = []
-    for i in range(2, 47):
-        w, _, _, _ = rails[i]
-        t = a + (b - a) * i / 48
-        rail = asin((w / rig.body(t, pi / 2, 1)[0]) ** (1 / rig.power))
-        deck.append(
-            [
-                rig.body(t, theta * 0.019 * rail, s, 0.011)
-                for theta, s in [(49, -1), (28, -1), (10, -1), (0, 1), (10, 1), (28, 1), (49, 1)]
-            ]
-        )
-    interior.grid(deck, RECESS)
-    for i in [18, 33] if twin else [25]:
-        _, y, _, top = rails[i]
-        z = top - 0.181
-        floor = rig.body(a + (b - a) * i / 48, 0, 1)[2] - 0.035
-        # Mount the headrest, harness and coaming on the deck.
-        interior.box((0, y - 0.043, (floor + z) / 2), (0.368, 0.16, z - floor), SHADE)
-        for side in (-1, 1):
-            interior.tube(
-                (side * 0.17, y + 0.039, floor),
-                (side * 0.14, y + 0.036, z - 0.029),
-                0.021,
-                (95, 98, 95),
-                9,
-            )
-        interior.box((0, y, z - 0.102), (0.343, 0.208, 0.289), SHADE)
-        interior.box((0, y - 0.045, z + 0.065), (0.267, 0.171, 0.103), (68, 70, 70))
-        for s in (-1, 1):
-            interior.tube(
-                (s * 0.151, y + 0.089, z - 0.24),
-                (s * 0.091, y + 0.102, z + 0.036),
-                0.022,
-                (95, 97, 84),
-                7,
-            )
-    _, y, _, h = rails[12]
-    interior.box((0, y, h - 0.327), (0.44, 0.193, 0.38), RECESS)
-    interior.box((0, y - 0.079, h - 0.214), (0.381, 0.083, 0.151), SHADE)
-    for side in (-1, 1):
-        interior.tube(
-            (side * 0.101, y, h - 0.178), (side * 0.101, y - 0.031, h - 0.054), 0.011, ALLOY, 8
-        )
-    interior.face(
-        [
-            (-0.108, y, h - 0.14),
-            (0.108, y, h - 0.14),
-            (0.107, y - 0.044, h - 0.05),
-            (-0.107, y - 0.044, h - 0.05),
-        ],
-        (65, 122, 116),
-    )
-    frames.finish(rig.root, "canopy rails")
-    interior.finish(rig.root, "seat and instrument hood")
 
 
 def nozzle(rig, x, front, back, z, radius):

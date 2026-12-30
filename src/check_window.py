@@ -344,7 +344,7 @@ def verify(g, fly_routes=False):
             assert inside("return d.getElementById('registration').textContent") == "61223"
             until(link_visible, "J-20 military menu")
             capture("web-j20.png")
-            for variant in ("J35-N", "64061"):
+            for variant in ("J35-N", "64061", "8325", "054"):
                 inside("d.getElementById('airshow').click()")
                 until(
                     lambda inside=inside: (
@@ -353,12 +353,13 @@ def verify(g, fly_routes=False):
                     "flight to airshow",
                 )
                 inside(f"""d.querySelector('.choose[href*="aircraft={variant}"]').click()""")
-                until(rendered, "J-35 web preview", 60)
+                until(rendered, f"{variant} web preview", 60)
                 assert inside("return d.getElementById('registration').textContent") == variant
                 until(link_visible, "return to military menu")
                 capture(f"web-{variant}.png")
             print(
-                "Web 320/375, logbook and flight to airshow, 61223 / J35-N / 64061 OK", flush=True
+                "Web 320/375, logbook and flight to airshow, 61223 / J35-N / 64061 / 8325 / 054 OK",
+                flush=True,
             )
         print("Route rendered", pilot, view.Source, flush=True)
         evaluate('document.getElementById("home").click()')
